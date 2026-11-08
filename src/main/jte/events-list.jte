@@ -15,6 +15,8 @@
 @param org.montrealjug.billetterie.email.EmailTexts waitingListTexts
 @param org.montrealjug.billetterie.email.EmailTexts feedbackTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
 @param Map<Long, Long> feedbackRecipients = Map.of()
+@param org.montrealjug.billetterie.email.EmailTexts parentsFeedbackTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@param Map<Long, Long> parentsFeedbackAnswers = Map.of()
 @param Map<Long, Map<Long, org.montrealjug.billetterie.service.ParticipantNoteService.NoteSummary>> noteSummaries = Map.of()
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
 <%-- the volunteer space: the event of the day without the admin actions, with comment / report on each child --%>
@@ -85,6 +87,12 @@
                         !{var feedbackCount = feedbackRecipients.getOrDefault(event.id(), 0L); }
                         <textarea hidden id="email-default-${event.id()}-FEEDBACK-subject">${feedbackDefaults.subject()}</textarea>
                         <textarea hidden id="email-default-${event.id()}-FEEDBACK-body">${feedbackDefaults.body()}</textarea>
+                        <%-- the parents of the children who came (checked in), but the blacklisted ones: same as the server --%>
+                        !{var checkedInParents = event.activities().stream().flatMap(a -> a.participants().stream()).filter(ap -> ap.getCheckInTime() != null).map(ap -> ap.getParticipant().getBooker().getEmail()).filter(email -> !blacklistedEmails.contains(email)).distinct().count(); }
+                        !{var parentsFeedbackDefaults = parentsFeedbackTexts.withVariables(eventVariables); }
+                        !{var parentsAnswers = parentsFeedbackAnswers.getOrDefault(event.id(), 0L); }
+                        <textarea hidden id="email-default-${event.id()}-CHECKED_IN-subject">${parentsFeedbackDefaults.subject()}</textarea>
+                        <textarea hidden id="email-default-${event.id()}-CHECKED_IN-body">${parentsFeedbackDefaults.body()}</textarea>
                         <div class="flex flex-wrap gap-2 text-sm">
                             <button type="button"
                                     data-contact-event="${event.id()}" data-audience="PARTICIPANTS" data-recipients="${participantParents}"
@@ -102,8 +110,19 @@
                                     data-contact-event="${event.id()}" data-audience="FEEDBACK" data-recipients="${feedbackCount}"
                                     title="Ask the volunteers of the event for their feedback"
                                     class="bg-purple-600 text-white px-2.5 py-1 rounded hover:bg-purple-700 focus:outline-none focus:ring focus:ring-purple-300">
-                                ✉ Feedback (${feedbackCount})
+                                ✉ Volunteers' feedback (${feedbackCount})
                             </button>
+                            <button type="button"
+                                    data-contact-event="${event.id()}" data-audience="CHECKED_IN" data-recipients="${checkedInParents}"
+                                    title="Ask the parents of the children who came (checked in) for their feedback"
+                                    class="bg-purple-600 text-white px-2.5 py-1 rounded hover:bg-purple-700 focus:outline-none focus:ring focus:ring-purple-300">
+                                ✉ Parents' feedback (${checkedInParents})
+                            </button>
+                            <a href="/admin/events/${event.id()}/feedback"
+                               title="The parents' answers, with their rating and comment"
+                               class="bg-yellow-500 text-white px-2.5 py-1 rounded hover:bg-yellow-600 focus:outline-none focus:ring focus:ring-yellow-300">
+                                ⭐ Answers (${parentsAnswers})
+                            </a>
                             <a href="/admin/events/${event.id()}/volunteers"
                                title="Volunteers per workshop and their minimum"
                                class="bg-teal-600 text-white px-2.5 py-1 rounded hover:bg-teal-700 focus:outline-none focus:ring focus:ring-teal-300">
@@ -398,6 +417,19 @@
                         hint: "Ready to send. The volunteers sign in to give a rating and a comment. Default texts: Emails page.",
                         url: "/admin/events/" + eventId + "/send-volunteer-feedback",
                         payload: {},
+                    });
+                    return;
+                }
+                if (audience === "CHECKED_IN") {
+                    openEventEmail({
+                        title: "Ask the parents for their feedback",
+                        recipientsText: recipients + " parent(s) of children who came (checked in), blacklisted ones excluded, one email each (with a button to the feedback form).",
+                        recipients: recipients,
+                        subject: defaults("subject"),
+                        body: defaults("body"),
+                        hint: "Ready to send. {link} is the parent's own feedback form; [Text]({link}) is a button. Answers: ⭐ Answers. Default texts: Emails page.",
+                        url: "/admin/events/" + eventId + "/send-email",
+                        payload: { audience: audience },
                     });
                     return;
                 }

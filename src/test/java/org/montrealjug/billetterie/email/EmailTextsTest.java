@@ -109,6 +109,24 @@ class EmailTextsTest {
     }
 
     @Test
+    void every_line_of_the_default_texts_is_a_key_and_its_value() throws java.io.IOException {
+        // a real line break inside a text (instead of `\n`) cuts it and leaves a line without key
+        var lines = new String(
+            getClass().getResourceAsStream("/messages.properties").readAllBytes(),
+            java.nio.charset.StandardCharsets.UTF_8
+        ).lines();
+
+        assertThat(lines.filter(line -> !line.isBlank() && !line.startsWith("#"))).allMatch(line -> line.contains("="));
+    }
+
+    @Test
+    void the_parents_feedback_email_has_a_button_to_the_form() {
+        var defaults = EmailTemplateService.defaults(messageSource, EmailType.BOOKER_FEEDBACK);
+
+        assertThat(defaults.body()).contains("[Donner mon avis / Give my feedback]({link})").contains("Hi {firstName}");
+    }
+
+    @Test
     void write_should_send_the_volunteer_message_with_its_own_subject_and_body() {
         var writer = new EmailWriter(templateEngine, messageSource);
         var volunteer = new Volunteer();

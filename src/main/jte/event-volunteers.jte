@@ -94,7 +94,7 @@
                 Feedback @if(averageRating != null)<span class="font-normal text-gray-600">— average ${averageRating}/5 (${feedbacks.size()})</span>@endif
             </h3>
             @if(feedbacks.isEmpty())
-                <p class="text-sm text-gray-500">No feedback yet. Use « ✉ Feedback » on the Events page to ask the volunteers.</p>
+                <p class="text-sm text-gray-500">No feedback yet. Use « ✉ Volunteers' feedback » on the Events page to ask the volunteers.</p>
             @else
                 <ul class="divide-y divide-gray-200 mt-2">
                     @for(Feedback feedback : feedbacks)

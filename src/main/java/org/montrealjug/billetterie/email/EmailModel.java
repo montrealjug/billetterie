@@ -65,6 +65,8 @@ public class EmailModel {
         // messages to the parents of an event, written by an admin
         BOOKER_PARTICIPANTS,
         BOOKER_WAITING_LIST,
+        // asks the parents of the children who came (checked in) for their feedback (link to the feedback form)
+        BOOKER_FEEDBACK,
         // to every parent (but the blacklisted ones): the active event is open, register your children
         BOOKER_PROMOTION,
         // a free message to one parent: no editable default texts
@@ -88,6 +90,7 @@ public class EmailModel {
             return (
                 this == BOOKER_PARTICIPANTS ||
                 this == BOOKER_WAITING_LIST ||
+                this == BOOKER_FEEDBACK ||
                 this == BOOKER_PROMOTION ||
                 this == BOOKER_DIRECT
             );
@@ -161,6 +164,7 @@ public class EmailModel {
                     VOLUNTEER_FEEDBACK,
                     BOOKER_PARTICIPANTS,
                     BOOKER_WAITING_LIST,
+                    BOOKER_FEEDBACK,
                     BOOKER_PROMOTION,
                     BOOKER_DIRECT -> List.of(
                     "firstName",
@@ -736,14 +740,15 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
-        // the booker's page to manage their children's registrations
-        public String registrationLink() {
-            return baseUrl + "/bookings/" + booker.getEmailSignature();
+        // the feedback form of the event, else the booker's page to manage their children's registrations
+        public String link() {
+            var page = baseUrl + "/bookings/" + booker.getEmailSignature();
+            return type == EmailType.BOOKER_FEEDBACK && event != null ? page + "/feedback/" + event.getId() : page;
         }
 
         @Override
         public Map<String, String> variables() {
-            return Email.bookerVariables(booker, event, registrationLink());
+            return Email.bookerVariables(booker, event, link());
         }
 
         @Override

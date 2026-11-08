@@ -18,12 +18,14 @@ import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
+import org.montrealjug.billetterie.service.BookerFeedbackService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-// emails written by an admin to the parents of an event: all the participants, the waiting list, or one parent
+// emails written by an admin to the parents of an event: all the participants, the waiting list, the ones who came
+// (feedback), or one parent
 @RestController
 @RequestMapping("/admin/events/{eventId}")
 public class EventEmailsController {
@@ -33,6 +35,8 @@ public class EventEmailsController {
         PARTICIPANTS,
         // parents of the children on a waiting list
         WAITING_LIST,
+        // parents of the children who came (checked in), but the blacklisted ones: asked for their feedback
+        CHECKED_IN,
     }
 
     private final EventRepository eventRepository;
@@ -67,10 +71,11 @@ public class EventEmailsController {
             return ResponseEntity.badRequest().body(Map.of("message", "Subject and message are required"));
         }
         var event = event(eventId);
-        var type =
-            sendEmailRequest.audience() == Audience.PARTICIPANTS
-                ? EmailType.BOOKER_PARTICIPANTS
-                : EmailType.BOOKER_WAITING_LIST;
+        var type = switch (sendEmailRequest.audience()) {
+            case PARTICIPANTS -> EmailType.BOOKER_PARTICIPANTS;
+            case WAITING_LIST -> EmailType.BOOKER_WAITING_LIST;
+            case CHECKED_IN -> EmailType.BOOKER_FEEDBACK;
+        };
         var baseUrl = retrieveBaseUrl(request);
         List<Email> emails = recipients(event, sendEmailRequest.audience())
             .stream()
@@ -114,6 +119,9 @@ public class EventEmailsController {
 
     // one email per parent, even with several children in the list
     static List<Booker> recipients(Event event, Audience audience) {
+        if (audience == Audience.CHECKED_IN) {
+            return BookerFeedbackService.recipients(event);
+        }
         Map<String, Booker> bookers = new LinkedHashMap<>();
         event
             .getActivities()

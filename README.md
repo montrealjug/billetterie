@@ -21,7 +21,8 @@ because, well, we can't decide which domain to use 🤷
 - **Parents (bookers)**: register their children to the workshops of the event, with a personal link received
   by email (no password); the home page presents the event (French / English tabs) and its morning and afternoon workshops.
 - **Admins**: manage the events and workshops, check the children in, search them, print the lists, email the
-  parents (all the participants, the waiting list, or one parent), edit the email templates, follow the bookers
+  parents (all the participants, the waiting list, or one parent), ask the parents of the children who came for
+  their feedback, edit the email templates, follow the bookers
   (check-ins, no-shows, blacklist), manage the volunteers (invitations, meals, workshops, expense receipts) and
   look at the data (charts by year or event).
 - **Volunteers**: answer for each event and choose their meal with their personal link; with an account (created
@@ -238,6 +239,9 @@ OWASP cheat sheets (see `SecurityConfiguration`):
 * **Editable emails**: the admins write the whole text of each email (`EmailBody`): the variables, the lists,
   the buttons and the separators are the only markup, everything else is HTML-escaped, and a button only links
   to an `http`/`https` address.
+* **Parents' feedback**: the form is opened with the parent's signed personal link, like their bookings page,
+  and refused to a parent whose children did not come (checked in); one answer per parent and event, the comment
+  (2000 characters at most) is always escaped.
 * **Bulk emails**: the promotion of the active event only goes to confirmed addresses, never to the blacklist.
   A *Delay sending* checkbox spaces the emails out (`app.mail.throttle-per-minute`, `MAIL_THROTTLE_PER_MINUTE`,
   50 per minute by default); the queue is in memory (lost if the app restarts) and a daily cap of the provider

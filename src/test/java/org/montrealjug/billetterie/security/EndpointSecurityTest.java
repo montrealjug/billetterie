@@ -51,6 +51,8 @@ class EndpointSecurityTest {
         "GET /bookings/{signature}",
         "GET /bookings/{signature}/delete",
         "POST /bookings/{signature}/delete",
+        "GET /bookings/{signature}/feedback/{eventId}",
+        "POST /bookings/{signature}/feedback/{eventId}",
         "GET /volunteers/{signature}",
         "POST /volunteers/{signature}/participation",
         "POST /volunteers/{signature}/meal",

@@ -57,7 +57,7 @@ public class EmailTemplatesController {
         ),
         Map.entry(
             EmailType.VOLUNTEER_FEEDBACK,
-            "Default message of « Feedback » of an event: asks its volunteers to rate their workshop (editable before sending)."
+            "Default message of « Volunteers' feedback » of an event: asks its volunteers to rate their workshop (editable before sending)."
         ),
         Map.entry(
             EmailType.VOLUNTEER_INVITATION,
@@ -78,6 +78,10 @@ public class EmailTemplatesController {
         Map.entry(
             EmailType.BOOKER_PARTICIPANTS,
             "Default message of « Contact participants » of an event (parents of the seated children, editable before sending)."
+        ),
+        Map.entry(
+            EmailType.BOOKER_FEEDBACK,
+            "Default message of « Parents' feedback » of an event: asks the parents of the children who came (checked in) to rate it (editable before sending)."
         ),
         Map.entry(
             EmailType.BOOKER_WAITING_LIST,
@@ -297,14 +301,12 @@ public class EmailTemplatesController {
                     default -> Email.volunteerMessage(type, volunteer, event, texts.subject(), texts.body(), baseUrl);
                 };
             }
-            case BOOKER_PARTICIPANTS, BOOKER_WAITING_LIST, BOOKER_PROMOTION, BOOKER_DIRECT -> Email.bookerMessage(
-                type,
-                booker,
-                event,
-                texts.subject(),
-                texts.body(),
-                baseUrl
-            );
+            case
+                BOOKER_PARTICIPANTS,
+                BOOKER_WAITING_LIST,
+                BOOKER_FEEDBACK,
+                BOOKER_PROMOTION,
+                BOOKER_DIRECT -> Email.bookerMessage(type, booker, event, texts.subject(), texts.body(), baseUrl);
         };
     }
 }

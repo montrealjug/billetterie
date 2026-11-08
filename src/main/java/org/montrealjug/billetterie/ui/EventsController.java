@@ -20,6 +20,7 @@ import org.montrealjug.billetterie.exception.RedirectableNotFoundException;
 import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
+import org.montrealjug.billetterie.service.BookerFeedbackService;
 import org.montrealjug.billetterie.service.ParticipantNoteService;
 import org.montrealjug.billetterie.service.VolunteerService;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,7 @@ public class EventsController {
     private final ParticipantNoteService participantNoteService;
     private final VolunteerService volunteerService;
     private final BookerRepository bookerRepository;
+    private final BookerFeedbackService bookerFeedbackService;
 
     public EventsController(
         EventRepository eventRepository,
@@ -46,9 +48,11 @@ public class EventsController {
         EmailTemplateService emailTemplateService,
         ParticipantNoteService participantNoteService,
         VolunteerService volunteerService,
-        BookerRepository bookerRepository
+        BookerRepository bookerRepository,
+        BookerFeedbackService bookerFeedbackService
     ) {
         this.bookerRepository = bookerRepository;
+        this.bookerFeedbackService = bookerFeedbackService;
         this.eventRepository = eventRepository;
         this.activityRepository = activityRepository;
         this.emailTemplateService = emailTemplateService;
@@ -65,6 +69,9 @@ public class EventsController {
         model.addAttribute("blacklistedEmails", blacklistedEmails());
         model.addAttribute("feedbackTexts", emailTemplateService.effective(EmailType.VOLUNTEER_FEEDBACK));
         model.addAttribute("feedbackRecipients", volunteerService.feedbackRecipientCounts(events));
+        // the parents of the children who came are asked for their feedback too; their answers, per event
+        model.addAttribute("parentsFeedbackTexts", emailTemplateService.effective(EmailType.BOOKER_FEEDBACK));
+        model.addAttribute("parentsFeedbackAnswers", bookerFeedbackService.countsByEvent());
         // default messages of the "contact" buttons; each event's values are filled in by the template
         model.addAttribute("participantsTexts", emailTemplateService.effective(EmailType.BOOKER_PARTICIPANTS));
         model.addAttribute("waitingListTexts", emailTemplateService.effective(EmailType.BOOKER_WAITING_LIST));

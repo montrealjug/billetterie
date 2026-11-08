@@ -45,6 +45,17 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   every confirmed parent **except the blacklisted ones**, with or without the ones who registered and never came.
 - *Send reminder* and *Contact recent bookers* show the email in a popup before sending, like in Events.
 
+### Parents' feedback
+
+- A **✉ Parents' feedback** button on each event emails the parents of the children who **came** (checked in),
+  once each, never the blacklisted ones; the email is shown in a popup before sending (template *Booker
+  feedback* in the Emails page).
+- Its button opens the parent's form with their personal link (no account): their children who came and their
+  workshop, a rating from 1 to 5 and a comment; they can change their answer. A parent whose children did not come
+  gets a message, not the form.
+- **⭐ Answers** shows the answers of an event: the average, each rating with the children and their workshop, and
+  the comment. The volunteers' button becomes *✉ Volunteers' feedback*.
+
 ### Volunteers
 
 - **Volunteers** page (admins): create, edit, delete; the number of events of each volunteer; check-in on the event
@@ -112,7 +123,7 @@ sessions*):
   `participant_note`, `email_template`; `volunteer_allergy`; new columns on `activity` and `booker`). A **local** database created
   with an earlier version of the volunteers needs the `ALTER TABLE` of the README (*Database schema changes*).
 - `APP_BASE_URL` is set to `https://billetterie.devoxx4kids.montrealjug.org` in `fly.toml` (see the README).
-- New table `expense_receipt`, new columns of `volunteer` for the invitations, `heading` / `body` of
+- New tables `expense_receipt` and `booker_feedback`, new columns of `volunteer` for the invitations, `heading` / `body` of
   `email_template`: created by Hibernate at startup. A local database of a previous build may keep an unused
   `receipt_file` table and `intro` / `outro` columns: harmless.
 - The emails customized with a previous build of this branch (intro / outro texts) go back to their defaults.
@@ -122,7 +133,7 @@ sessions*):
 
 ### Tests
 
-197 unit and integration tests, among them the editable emails (escaping, buttons), the throttled sending, the
+204 unit and integration tests, among them the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.
