@@ -31,7 +31,10 @@ public class RoleBasedSuccessHandler extends SavedRequestAwareAuthenticationSucc
     public static boolean hasRole(Principal principal, String role) {
         return (
             principal instanceof Authentication authentication &&
-            authentication.getAuthorities().stream().anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()))
+            authentication
+                .getAuthorities()
+                .stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()))
         );
     }
 }

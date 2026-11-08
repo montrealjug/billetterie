@@ -221,14 +221,17 @@ OWASP cheat sheets (see `SecurityConfiguration`):
 * **CSRF**: every change under `/admin` carries the synchronizer token of the session (a hidden field of the
   forms, an `X-CSRF-TOKEN` header of the scripts' requests, both added by `layouts/csrf_script.jte`); the sign in
   form too. The public pages are authorized by the signed personal links, not by a cookie.
-* **Brute force**: a username is locked for 15 minutes after 5 failed sign ins (whether it exists or not, so the
-  lock tells nothing about the accounts); the error message never says which of the username or password is wrong.
+* **Brute force**: 5 failed sign ins for a username from one client (its IP, from the `Fly-Client-IP` header of
+  the proxy) lock this username for this client for 15 minutes; 50 from any clients lock it for everyone. So
+  guessing stops, but nobody can lock the admins out from their own computer. Usernames are locked whether they
+  exist or not (a lock tells nothing about the accounts); the error never says which of the username or password
+  is wrong.
 * **Volunteers' passwords**: BCrypt hashes; 8 characters minimum, 72 bytes maximum (what BCrypt reads), not a
   common password, not containing the username. Changing the password or the username of a volunteer, or deleting
   them, ends their open sessions.
 * **Invitations**: a random token (256 bits), single use, valid 7 days; only its SHA-256 is stored.
 * **Expense receipts**: JPEG, PNG, WebP or PDF recognized by their first bytes (never by their name), 10 MB at
-  most, stored in the database, served with their checked type, `nosniff` and `inline`; a volunteer only reads their
+  most, stored in the database, served with their checked type and `nosniff` (the photos shown, the PDFs downloaded, never opened as a page of the site); a volunteer only reads their
   own receipts. The photos are resized and re-encoded in the browser before sending (no GPS metadata).
 * **Every endpoint**: `EndpointSecurityTest` reads all the routes from Spring MVC and checks that each one under
   `/admin` needs a signed in user and the CSRF token for a change, that a volunteer only reaches their space, and

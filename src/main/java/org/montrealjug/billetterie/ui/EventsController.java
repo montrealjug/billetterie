@@ -249,7 +249,10 @@ public class EventsController {
     // the kind of workshop and the minimum number of volunteers it needs (null: the default of the kind)
     private static void applyVolunteersNeeds(Activity activity, WorkshopType workshopType, Integer minVolunteers) {
         if (minVolunteers != null && minVolunteers < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The minimum number of volunteers can't be negative");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "The minimum number of volunteers can't be negative"
+            );
         }
         activity.setWorkshopType(workshopType);
         activity.setMinVolunteers(minVolunteers);

@@ -73,9 +73,8 @@ public class VolunteersController {
         HttpServletRequest request
     ) {
         var activeEvent = volunteerService.activeEvent().orElse(null);
-        Map<Long, VolunteerParticipation> participations = activeEvent == null
-            ? Map.of()
-            : volunteerService.participationsByVolunteer(activeEvent);
+        Map<Long, VolunteerParticipation> participations =
+            activeEvent == null ? Map.of() : volunteerService.participationsByVolunteer(activeEvent);
         var counts = volunteerService.checkedInEventCounts();
         var pendingReceipts = expenseService.pendingCountsByVolunteer();
         var rows = volunteerService
@@ -98,7 +97,10 @@ public class VolunteersController {
         model.addAttribute("baseUrl", retrieveBaseUrl(request));
         // default message of each "contact" button, editable in the popup: ready to send, with the active event's values
         var eventVariables = Email.eventVariables(activeEvent);
-        model.addAttribute("allTexts", emailTemplateService.effective(EmailType.VOLUNTEER_ALL).withVariables(eventVariables));
+        model.addAttribute(
+            "allTexts",
+            emailTemplateService.effective(EmailType.VOLUNTEER_ALL).withVariables(eventVariables)
+        );
         model.addAttribute(
             "checkedInTexts",
             emailTemplateService.effective(EmailType.VOLUNTEER_CHECKED_IN).withVariables(eventVariables)
@@ -274,14 +276,19 @@ public class VolunteersController {
 
     @PostMapping("/send-email")
     public ResponseEntity<?> sendEmail(@RequestBody SendEmailRequest sendEmailRequest, HttpServletRequest request) {
-        if (sendEmailRequest.audience() == null || isBlank(sendEmailRequest.subject()) || isBlank(sendEmailRequest.body())) {
+        if (
+            sendEmailRequest.audience() == null ||
+            isBlank(sendEmailRequest.subject()) ||
+            isBlank(sendEmailRequest.body())
+        ) {
             return ResponseEntity.badRequest().body(Map.of("message", "Subject and message are required"));
         }
         var activeEvent = volunteerService.activeEvent().orElse(null);
         if (sendEmailRequest.audience() == Audience.CHECKED_IN && activeEvent == null) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "There is no active event"));
         }
-        var type = sendEmailRequest.audience() == Audience.ALL ? EmailType.VOLUNTEER_ALL : EmailType.VOLUNTEER_CHECKED_IN;
+        var type =
+            sendEmailRequest.audience() == Audience.ALL ? EmailType.VOLUNTEER_ALL : EmailType.VOLUNTEER_CHECKED_IN;
         var baseUrl = retrieveBaseUrl(request);
         List<Email> emails = volunteerService
             .recipients(sendEmailRequest.audience())

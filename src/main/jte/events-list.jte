@@ -150,7 +150,7 @@
 
                         <!-- Search: filters activities and participants on child / booker name or email -->
                         <input type="search" data-search
-                               placeholder="Search a child or a booker (name, email)…"
+                               placeholder="${volunteerView ? "Search a child or a parent (name)…" : "Search a child or a booker (name, email)…"}"
                                aria-label="Search participants"
                                class="w-full bg-white border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring focus:ring-blue-300">
 

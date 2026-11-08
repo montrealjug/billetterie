@@ -79,7 +79,8 @@ Following the OWASP ASVS and cheat sheets (details in the README, *What protects
 sessions*):
 
 - **CSRF protection** of every change under `/admin`, the sign in form included; the logout is a `POST`.
-- **Brute force protection**: a username is locked 15 minutes after 5 failed sign ins.
+- **Brute force protection**: 5 failed sign ins for a username from one client lock it for this client for 15
+  minutes (50 from any clients lock it for everyone): nobody can lock the admins out from their own computer.
 - **Passwords of the volunteers**: BCrypt, 8 characters minimum, 72 bytes maximum, no common password, not the
   username. A new password, a new username or the deletion of a volunteer **ends their sessions**.
 - A volunteer only gives a feedback on an event they came to; a volunteer who can't sign in anymore is refused

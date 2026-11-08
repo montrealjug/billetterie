@@ -129,7 +129,9 @@ class EndpointSecurityTest {
     void the_public_endpoints_are_the_reviewed_ones() {
         var publicEndpoints = endpoints()
             .stream()
-            .filter(endpoint -> !endpoint.pattern().startsWith("/admin/") || PUBLIC_ENDPOINTS.contains(endpoint.toString()))
+            .filter(
+                endpoint -> !endpoint.pattern().startsWith("/admin/") || PUBLIC_ENDPOINTS.contains(endpoint.toString())
+            )
             .map(Endpoint::toString)
             .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
 
@@ -145,7 +147,9 @@ class EndpointSecurityTest {
             // with the CSRF token of an anonymous session: refused for the missing authentication, not the token
             var response = call(given().spec(anonymous), endpoint);
             var location = response.header("Location");
-            if (response.statusCode() != 302 || location == null || !location.endsWith(SecurityConfiguration.LOGIN_PAGE)) {
+            if (
+                response.statusCode() != 302 || location == null || !location.endsWith(SecurityConfiguration.LOGIN_PAGE)
+            ) {
                 failures.add(endpoint + " -> " + response.statusCode() + " " + location);
             }
         }
@@ -179,7 +183,11 @@ class EndpointSecurityTest {
             }
             var response = call(given().spec(session), endpoint);
             var location = response.header("Location");
-            if (response.statusCode() != 302 || location == null || !location.endsWith(SecurityConfiguration.VOLUNTEER_SPACE)) {
+            if (
+                response.statusCode() != 302 ||
+                location == null ||
+                !location.endsWith(SecurityConfiguration.VOLUNTEER_SPACE)
+            ) {
                 failures.add(endpoint + " -> " + response.statusCode() + " " + location);
             }
         }
@@ -194,7 +202,9 @@ class EndpointSecurityTest {
     private List<Endpoint> adminEndpoints() {
         return endpoints()
             .stream()
-            .filter(endpoint -> endpoint.pattern().startsWith("/admin/") && !PUBLIC_ENDPOINTS.contains(endpoint.toString()))
+            .filter(
+                endpoint -> endpoint.pattern().startsWith("/admin/") && !PUBLIC_ENDPOINTS.contains(endpoint.toString())
+            )
             .toList();
     }
 

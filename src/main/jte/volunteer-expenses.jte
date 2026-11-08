@@ -51,7 +51,7 @@
                 </div>
                 <div>
                     <label for="purchaseDate" class="block text-sm text-gray-700 mb-1">Date du reçu / Receipt date</label>
-                    <input type="date" id="purchaseDate" name="purchaseDate" required max="${java.time.LocalDate.now().toString()}"
+                    <input type="date" id="purchaseDate" name="purchaseDate" required max="${java.time.LocalDate.now(Event.ZONE).toString()}"
                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring focus:ring-orange-300 focus:outline-none">
                 </div>
             </div>

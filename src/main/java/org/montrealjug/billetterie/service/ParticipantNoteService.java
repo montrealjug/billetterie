@@ -35,7 +35,14 @@ public class ParticipantNoteService {
      * @param author null when written by an admin
      */
     @Transactional
-    public ParticipantNote add(Event event, long participantId, Volunteer author, String authorName, String text, boolean alert) {
+    public ParticipantNote add(
+        Event event,
+        long participantId,
+        Volunteer author,
+        String authorName,
+        String text,
+        boolean alert
+    ) {
         var cleanText = text == null ? "" : text.strip();
         if (cleanText.isEmpty()) {
             throw new IllegalArgumentException("The comment is empty");
@@ -89,7 +96,9 @@ public class ParticipantNoteService {
         return noteRepository
             .findByAlertTrueAndResolvedTimeIsNull()
             .stream()
-            .collect(Collectors.groupingBy(note -> note.getParticipant().getBooker().getEmail(), Collectors.counting()));
+            .collect(
+                Collectors.groupingBy(note -> note.getParticipant().getBooker().getEmail(), Collectors.counting())
+            );
     }
 
     public List<ParticipantNote> notesOfParticipant(long participantId) {

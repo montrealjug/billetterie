@@ -14,10 +14,7 @@ class VolunteerCsvParserTest {
     void parse_should_read_one_full_name_per_line_last_name_first() {
         var rows = VolunteerCsvParser.parse("Tremblay Julie\nDybman Lloret Olivia\n", LAST_NAME_FIRST);
 
-        assertThat(rows).containsExactly(
-            new Row("Julie", "Tremblay", null),
-            new Row("Olivia", "Dybman Lloret", null)
-        );
+        assertThat(rows).containsExactly(new Row("Julie", "Tremblay", null), new Row("Olivia", "Dybman Lloret", null));
     }
 
     @Test
@@ -49,16 +46,17 @@ class VolunteerCsvParserTest {
 
     @Test
     void parse_should_find_the_separator_after_a_header_line_without_separator() {
-        assertThat(VolunteerCsvParser.parse("Nom et prénom\nRoy Camille\nTremblay Julie;julie@example.com", LAST_NAME_FIRST))
-            .containsExactly(new Row("Camille", "Roy", null), new Row("Julie", "Tremblay", "julie@example.com"));
+        assertThat(
+            VolunteerCsvParser.parse("Nom et prénom\nRoy Camille\nTremblay Julie;julie@example.com", LAST_NAME_FIRST)
+        ).containsExactly(new Row("Camille", "Roy", null), new Row("Julie", "Tremblay", "julie@example.com"));
     }
 
     @Test
     void parse_should_use_the_comma_of_a_name_to_split_last_and_first_names() {
         // quoted, in a ; separated file
-        assertThat(VolunteerCsvParser.parse("\"Gagnon, Marie-Ève\";marie@example.com", FIRST_NAME_FIRST)).containsExactly(
-            new Row("Marie-Ève", "Gagnon", "marie@example.com")
-        );
+        assertThat(
+            VolunteerCsvParser.parse("\"Gagnon, Marie-Ève\";marie@example.com", FIRST_NAME_FIRST)
+        ).containsExactly(new Row("Marie-Ève", "Gagnon", "marie@example.com"));
         // not quoted, in a comma separated file: the second cell is not an email, it is the first name
         assertThat(VolunteerCsvParser.parse("Gagnon, Marie-Ève", FIRST_NAME_FIRST)).containsExactly(
             new Row("Marie-Ève", "Gagnon", null)
@@ -80,16 +78,21 @@ class VolunteerCsvParserTest {
 
     @Test
     void decode_should_read_utf8_and_fall_back_to_the_excel_encoding() {
-        assertThat(VolunteerCsvParser.decode("Côté Hélène".getBytes(java.nio.charset.StandardCharsets.UTF_8))).isEqualTo(
-            "Côté Hélène"
-        );
-        assertThat(VolunteerCsvParser.decode("Côté Hélène".getBytes(java.nio.charset.Charset.forName("windows-1252"))))
-            .isEqualTo("Côté Hélène");
+        assertThat(
+            VolunteerCsvParser.decode("Côté Hélène".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+        ).isEqualTo("Côté Hélène");
+        assertThat(
+            VolunteerCsvParser.decode("Côté Hélène".getBytes(java.nio.charset.Charset.forName("windows-1252")))
+        ).isEqualTo("Côté Hélène");
     }
 
     @Test
     void split_should_handle_quotes_and_escaped_quotes() {
-        assertThat(VolunteerCsvParser.split("\"a;b\";\"say \"\"hi\"\"\";c", ';')).containsExactly("a;b", "say \"hi\"", "c");
+        assertThat(VolunteerCsvParser.split("\"a;b\";\"say \"\"hi\"\"\";c", ';')).containsExactly(
+            "a;b",
+            "say \"hi\"",
+            "c"
+        );
     }
 
     @Test

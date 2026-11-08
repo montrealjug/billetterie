@@ -17,7 +17,11 @@ class BaseUrlFilterTest {
     void the_links_use_the_configured_address_whatever_the_host_of_the_request() throws Exception {
         var request = forgedRequest();
 
-        new BaseUrlFilter("https://billetterie.example.org/").doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        new BaseUrlFilter("https://billetterie.example.org/").doFilter(
+            request,
+            new MockHttpServletResponse(),
+            new MockFilterChain()
+        );
 
         assertThat(RegistrationController.retrieveBaseUrl(request)).isEqualTo("https://billetterie.example.org");
     }
@@ -32,14 +36,24 @@ class BaseUrlFilterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "billetterie.example.org", "ftp://billetterie.example.org", "https://", "https://x.org/?a=b", "https://x.org/#top" })
+    @ValueSource(
+        strings = {
+            "billetterie.example.org",
+            "ftp://billetterie.example.org",
+            "https://",
+            "https://x.org/?a=b",
+            "https://x.org/#top",
+        }
+    )
     void a_wrong_address_stops_the_app_at_startup(String baseUrl) {
         assertThatThrownBy(() -> new BaseUrlFilter(baseUrl)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void the_address_may_have_a_path() {
-        assertThat(BaseUrlFilter.normalize(" https://example.org/billetterie// ")).isEqualTo("https://example.org/billetterie");
+        assertThat(BaseUrlFilter.normalize(" https://example.org/billetterie// ")).isEqualTo(
+            "https://example.org/billetterie"
+        );
         assertThat(BaseUrlFilter.normalize(null)).isNull();
     }
 

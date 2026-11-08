@@ -30,7 +30,9 @@ public final class VolunteerCsvParser {
     public record Row(String firstName, String lastName, String email) {}
 
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
-    private static final Pattern HEADER = Pattern.compile("(?i).*\\b(nom|name|pr[eé]nom|b[eé]n[eé]vole|volunteer)s?\\b.*");
+    private static final Pattern HEADER = Pattern.compile(
+        "(?i).*\\b(nom|name|pr[eé]nom|b[eé]n[eé]vole|volunteer)s?\\b.*"
+    );
 
     private VolunteerCsvParser() {}
 
@@ -54,7 +56,11 @@ public final class VolunteerCsvParser {
         if (content == null || content.isBlank()) {
             return List.of();
         }
-        var lines = content.replace("﻿", "").lines().filter(line -> !line.isBlank()).toList();
+        var lines = content
+            .replace("﻿", "")
+            .lines()
+            .filter(line -> !line.isBlank())
+            .toList();
         if (lines.isEmpty()) {
             return List.of();
         }
@@ -91,8 +97,13 @@ public final class VolunteerCsvParser {
         if (name == null) {
             return List.of();
         }
-        var normalized = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
-        return Arrays.stream(normalized.split("[\\s,]+")).filter(word -> !word.isEmpty()).sorted().toList();
+        var normalized = Normalizer.normalize(name, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(Locale.ROOT);
+        return Arrays.stream(normalized.split("[\\s,]+"))
+            .filter(word -> !word.isEmpty())
+            .sorted()
+            .toList();
     }
 
     private static Row toRow(String name, String email, NameOrder nameOrder) {
@@ -108,7 +119,11 @@ public final class VolunteerCsvParser {
         if (nameOrder == NameOrder.FIRST_NAME_FIRST) {
             return new Row(words[0], String.join(" ", Arrays.copyOfRange(words, 1, words.length)), email);
         }
-        return new Row(words[words.length - 1], String.join(" ", Arrays.copyOfRange(words, 0, words.length - 1)), email);
+        return new Row(
+            words[words.length - 1],
+            String.join(" ", Arrays.copyOfRange(words, 0, words.length - 1)),
+            email
+        );
     }
 
     private static char separator(List<String> lines) {

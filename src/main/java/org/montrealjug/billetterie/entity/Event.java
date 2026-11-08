@@ -3,10 +3,14 @@ package org.montrealjug.billetterie.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 @Entity
 public class Event {
+
+    // the time zone of the events (Montréal): "today", the dates of the emails and of the receipts
+    public static final ZoneId ZONE = ZoneId.of("America/Toronto");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

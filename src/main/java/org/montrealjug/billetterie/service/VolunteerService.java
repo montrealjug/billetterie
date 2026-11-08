@@ -39,6 +39,9 @@ public class VolunteerService {
         CHECKED_IN,
     }
 
+    // the columns hold 255 characters: longer values are refused with a message, not a database error
+    static final int MAX_NAME_LENGTH = 100;
+    static final int MAX_DIET_NOTES_LENGTH = 255;
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     private final VolunteerRepository volunteerRepository;
@@ -100,6 +103,9 @@ public class VolunteerService {
         if (firstName == null && lastName == null) {
             throw new IllegalArgumentException("A name is required");
         }
+        if (length(firstName) > MAX_NAME_LENGTH || length(lastName) > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("The name is too long (" + MAX_NAME_LENGTH + " characters max.)");
+        }
         volunteer.setFirstName(firstName == null ? "" : firstName);
         volunteer.setLastName(lastName == null ? "" : lastName);
         applyEmail(volunteer, form.email());
@@ -133,6 +139,9 @@ public class VolunteerService {
             }
         }
         volunteer.setEmail(normalizedEmail);
+        // an invitation was sent to the previous address: it must not create the account of the new one
+        volunteer.setAccountTokenHash(null);
+        volunteer.setAccountTokenExpiry(null);
         // the personal link follows the email; prefixed so it can never be used as a booker link
         volunteer.setEmailSignature(normalizedEmail == null ? null : sign("volunteer:" + normalizedEmail));
     }
@@ -156,6 +165,9 @@ public class VolunteerService {
         if (password != null && !password.isEmpty()) {
             PasswordPolicy.check(cleanUsername, password);
             volunteer.setPasswordHash(passwordEncoder.encode(password));
+            // the admin created the account: a pending invitation must not replace it
+            volunteer.setAccountTokenHash(null);
+            volunteer.setAccountTokenExpiry(null);
         } else if (volunteer.getPasswordHash() == null) {
             throw new IllegalArgumentException("A password is required to sign in");
         }
@@ -165,14 +177,33 @@ public class VolunteerService {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
+    private static int length(String value) {
+        return value == null ? 0 : value.length();
+    }
+
     // set by the volunteer on their personal page
     @Transactional
-    public Volunteer updateDiet(Volunteer volunteer, Volunteer.Diet diet, Set<Volunteer.Allergy> allergies, String dietNotes) {
+    public Volunteer updateDiet(
+        Volunteer volunteer,
+        Volunteer.Diet diet,
+        Set<Volunteer.Allergy> allergies,
+        String dietNotes
+    ) {
         applyDiet(volunteer, diet, allergies, dietNotes);
         return volunteerRepository.save(volunteer);
     }
 
-    private static void applyDiet(Volunteer volunteer, Volunteer.Diet diet, Set<Volunteer.Allergy> allergies, String dietNotes) {
+    private static void applyDiet(
+        Volunteer volunteer,
+        Volunteer.Diet diet,
+        Set<Volunteer.Allergy> allergies,
+        String dietNotes
+    ) {
+        if (length(strip(dietNotes)) > MAX_DIET_NOTES_LENGTH) {
+            throw new IllegalArgumentException(
+                "The dietary notes are too long (" + MAX_DIET_NOTES_LENGTH + " characters max.)"
+            );
+        }
         volunteer.setDiet(diet);
         volunteer.setAllergies(allergies);
         volunteer.setDietNotes(dietNotes == null || dietNotes.isBlank() ? null : dietNotes.strip());
@@ -417,14 +448,12 @@ public class VolunteerService {
     }
 
     private VolunteerParticipation participation(Volunteer volunteer, Event event) {
-        return participationRepository
-            .findByVolunteerAndEvent(volunteer, event)
-            .orElseGet(() -> {
-                var participation = new VolunteerParticipation();
-                participation.setVolunteer(volunteer);
-                participation.setEvent(event);
-                return participation;
-            });
+        return participationRepository.findByVolunteerAndEvent(volunteer, event).orElseGet(() -> {
+            var participation = new VolunteerParticipation();
+            participation.setVolunteer(volunteer);
+            participation.setEvent(event);
+            return participation;
+        });
     }
 
     private String sign(String content) {

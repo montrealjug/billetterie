@@ -94,11 +94,15 @@ public class VolunteerAccountService {
         if (token == null || token.length() > 100) {
             return Optional.empty();
         }
-        return volunteerRepository
-            .findByAccountTokenHash(hash(token))
-            .filter(volunteer -> volunteer.getAccountTokenExpiry() != null)
-            .filter(volunteer -> clock.instant().isBefore(volunteer.getAccountTokenExpiry()))
-            .filter(Volunteer::hasEmail);
+        return (
+            volunteerRepository
+                .findByAccountTokenHash(hash(token))
+                .filter(volunteer -> volunteer.getAccountTokenExpiry() != null)
+                .filter(volunteer -> clock.instant().isBefore(volunteer.getAccountTokenExpiry()))
+                .filter(Volunteer::hasEmail)
+                // an account created meanwhile (by an admin) is never replaced
+                .filter(volunteer -> !volunteer.canSignIn())
+        );
     }
 
     /**

@@ -4,9 +4,11 @@ package org.montrealjug.billetterie.ui;
 import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.service.VolunteerService;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 // the personal page of a volunteer, reached with their signed link (no password, like the bookers):
 // they answer if they come to the active event and choose their meal
@@ -45,7 +47,14 @@ public class VolunteerPageController {
     @PostMapping("/meal")
     public String meal(@PathVariable String signature, @RequestParam long mealOptionId) {
         var volunteer = volunteer(signature);
-        volunteerService.activeEvent().ifPresent(event -> volunteerService.chooseMeal(volunteer, event, mealOptionId));
+        try {
+            volunteerService
+                .activeEvent()
+                .ifPresent(event -> volunteerService.chooseMeal(volunteer, event, mealOptionId));
+        } catch (IllegalArgumentException e) {
+            // an option of another event
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
         return "redirect:/volunteers/" + signature + "?saved=true";
     }
 
@@ -56,7 +65,11 @@ public class VolunteerPageController {
         @RequestParam(required = false) java.util.Set<Volunteer.Allergy> allergies,
         @RequestParam(required = false) String dietNotes
     ) {
-        volunteerService.updateDiet(volunteer(signature), diet, allergies, dietNotes);
+        try {
+            volunteerService.updateDiet(volunteer(signature), diet, allergies, dietNotes);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
         return "redirect:/volunteers/" + signature + "?saved=true";
     }
 

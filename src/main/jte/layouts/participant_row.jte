@@ -14,8 +14,10 @@
 !{var booker = participant.getBooker(); }
 !{var childName = participant.getFirstName() + " " + participant.getLastName(); }
 !{var bookerName = booker.getFirstName() + " " + booker.getLastName(); }
+<%-- searched by name (and email for the admins): the volunteers never get the parents' email addresses,
+     not even in the page source --%>
 <li class="flex flex-wrap sm:flex-nowrap justify-between items-start gap-2 text-xs ${waiting ? "text-orange-600" : ""}"
-    data-participant="${childName} ${bookerName} ${booker.getEmail()}">
+    data-participant="${childName} ${bookerName}${volunteerView ? "" : " " + booker.getEmail()}">
     <span class="flex items-start gap-2 min-w-0">
         @if(!volunteerView)
             @template.layouts.checkin_checkbox(activityId = activityId, activityParticipant = activityParticipant)

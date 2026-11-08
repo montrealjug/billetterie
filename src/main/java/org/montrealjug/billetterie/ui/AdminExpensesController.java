@@ -12,18 +12,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.hibernate.Hibernate;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailModel.EmailType;
 import org.montrealjug.billetterie.email.EmailService;
 import org.montrealjug.billetterie.email.EmailTemplateService;
 import org.montrealjug.billetterie.email.EmailTexts;
-import org.hibernate.Hibernate;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.ExpenseReceipt;
 import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.service.ExpenseService;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -145,7 +144,9 @@ public class AdminExpensesController {
 
     private ReceiptView view(ExpenseReceipt receipt, EmailTexts rejectionTexts) {
         var volunteer = receipt.getVolunteer();
-        var variables = new HashMap<>(Email.variablesOf(volunteer.getFirstName(), volunteer.getLastName(), receipt.getEvent()));
+        var variables = new HashMap<>(
+            Email.variablesOf(volunteer.getFirstName(), volunteer.getLastName(), receipt.getEvent())
+        );
         variables.putAll(variables(receipt));
         // the reason is typed in the popup
         variables.remove("reason");
@@ -163,7 +164,7 @@ public class AdminExpensesController {
             receipt.getReviewer(),
             "/admin/expenses/" + receipt.getId() + "/file",
             receipt.getFileType().isImage(),
-            DATE.format(receipt.getCreationTime().atZone(java.time.ZoneId.of("America/Montreal"))),
+            DATE.format(receipt.getCreationTime().atZone(Event.ZONE)),
             Map.of("subject", texts.subject(), "body", texts.intro())
         );
     }

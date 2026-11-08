@@ -84,12 +84,19 @@ public class EventVolunteersController {
         model.addAttribute("staffings", staffings);
         model.addAttribute("withoutWorkshop", withoutWorkshop);
         model.addAttribute("comingCount", coming.size());
-        model.addAttribute("noAnswerCount", volunteerService.volunteers().size() - participations
-            .stream()
-            .filter(p -> p.getAttending() != null || p.getCheckInTime() != null)
-            .count());
+        model.addAttribute(
+            "noAnswerCount",
+            volunteerService.volunteers().size() -
+                participations
+                    .stream()
+                    .filter(p -> p.getAttending() != null || p.getCheckInTime() != null)
+                    .count()
+        );
         model.addAttribute("feedbacks", feedbacks);
-        model.addAttribute("averageRating", averageRating.isPresent() ? "%.1f".formatted(averageRating.getAsDouble()) : null);
+        model.addAttribute(
+            "averageRating",
+            averageRating.isPresent() ? "%.1f".formatted(averageRating.getAsDouble()) : null
+        );
         return "event-volunteers";
     }
 
@@ -129,14 +136,15 @@ public class EventVolunteersController {
 
     static WorkshopStaffing staffing(Activity activity, List<VolunteerParticipation> coming) {
         var type = activity.getEffectiveWorkshopType().orElse(null);
-        var volunteers = type == null
-            ? List.<Volunteer>of()
-            : coming
-                .stream()
-                .filter(p -> p.getEffectiveWorkshopType() == type)
-                .map(VolunteerParticipation::getVolunteer)
-                .sorted(Comparator.comparing(Volunteer::getFullName, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+        var volunteers =
+            type == null
+                ? List.<Volunteer>of()
+                : coming
+                      .stream()
+                      .filter(p -> p.getEffectiveWorkshopType() == type)
+                      .map(VolunteerParticipation::getVolunteer)
+                      .sorted(Comparator.comparing(Volunteer::getFullName, String.CASE_INSENSITIVE_ORDER))
+                      .toList();
         return new WorkshopStaffing(activity, type, volunteers, activity.getEffectiveMinVolunteers());
     }
 

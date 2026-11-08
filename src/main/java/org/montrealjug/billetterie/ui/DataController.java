@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/admin/data")
 public class DataController {
 
-    private static final ZoneId EVENT_ZONE = ZoneId.of("America/Toronto");
+    private static final ZoneId EVENT_ZONE = Event.ZONE;
 
     private final EventRepository eventRepository;
     private final VolunteerParticipationRepository volunteerParticipationRepository;
@@ -112,21 +112,31 @@ public class DataController {
         var childAges = new HashMap<Long, Integer>();
         var families = new HashSet<String>();
         for (var event : allEvents) {
-            var seated = event.getActivities().stream().flatMap(a -> a.getNonWaitingParticipants().stream()).toList();
-            var waiting = event.getActivities().stream().flatMap(a -> a.getWaitingParticipants().stream()).toList();
+            var seated = event
+                .getActivities()
+                .stream()
+                .flatMap(a -> a.getNonWaitingParticipants().stream())
+                .toList();
+            var waiting = event
+                .getActivities()
+                .stream()
+                .flatMap(a -> a.getWaitingParticipants().stream())
+                .toList();
             var eventFamilies = seated
                 .stream()
                 .map(ap -> ap.getParticipant().getBooker().getEmail())
                 .collect(Collectors.toSet());
-            var inRange = eventId != null
-                ? event.getId() == eventId
-                : year == null || event.getDate().getYear() == year;
+            var inRange =
+                eventId != null ? event.getId() == eventId : year == null || event.getDate().getYear() == year;
             if (inRange) {
                 var past = event.getDate().isBefore(today);
                 var checkedIn = (int) java.util.stream.Stream.concat(seated.stream(), waiting.stream())
                     .filter(ap -> ap.getCheckInTime() != null)
                     .count();
-                var seatedNoShows = (int) seated.stream().filter(ap -> ap.getCheckInTime() == null).count();
+                var seatedNoShows = (int) seated
+                    .stream()
+                    .filter(ap -> ap.getCheckInTime() == null)
+                    .count();
                 var eventVolunteers = volunteerParticipations
                     .stream()
                     .filter(p -> p.getEvent().getId() == event.getId())
@@ -142,8 +152,14 @@ public class DataController {
                         waiting.size(),
                         eventFamilies.size(),
                         (int) eventFamilies.stream().filter(seenFamilies::contains).count(),
-                        eventVolunteers.stream().filter(p -> Boolean.TRUE.equals(p.getAttending())).count(),
-                        eventVolunteers.stream().filter(p -> p.getCheckInTime() != null).count()
+                        eventVolunteers
+                            .stream()
+                            .filter(p -> Boolean.TRUE.equals(p.getAttending()))
+                            .count(),
+                        eventVolunteers
+                            .stream()
+                            .filter(p -> p.getCheckInTime() != null)
+                            .count()
                     )
                 );
                 families.addAll(eventFamilies);
@@ -159,7 +175,10 @@ public class DataController {
 
         var pastStats = stats.stream().filter(EventStats::past).toList();
         var pastSeats = pastStats.stream().mapToInt(EventStats::seats).sum();
-        var pastNoShows = pastStats.stream().mapToInt(s -> s.noShows() == null ? 0 : s.noShows()).sum();
+        var pastNoShows = pastStats
+            .stream()
+            .mapToInt(s -> s.noShows() == null ? 0 : s.noShows())
+            .sum();
         var totalFamilies = stats.stream().mapToInt(EventStats::families).sum();
         var totalReturning = stats.stream().mapToInt(EventStats::returning).sum();
         var kpis = new Kpis(
@@ -185,28 +204,42 @@ public class DataController {
 
         // workshops of the most recent filtered event
         var latest = stats.isEmpty() ? null : stats.getLast().event();
-        var workshops = latest == null
-            ? List.<WorkshopStats>of()
-            : latest
-                .getActivities()
-                .stream()
-                .sorted(Comparator.comparing(Activity::getStartTime, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(activity ->
-                    new WorkshopStats(
-                        activity.getTitle(),
-                        activity.getStartTime() == null ? "" : activity.getStartTime().toLocalTime().toString(),
-                        activity.getMaxParticipants(),
-                        activity.getNonWaitingParticipants().size(),
-                        (int) activity.getParticipants().stream().filter(ap -> ap.getCheckInTime() != null).count(),
-                        activity.getWaitingParticipants().size()
-                    )
-                )
-                .toList();
+        var workshops =
+            latest == null
+                ? List.<WorkshopStats>of()
+                : latest
+                      .getActivities()
+                      .stream()
+                      .sorted(
+                          Comparator.comparing(Activity::getStartTime, Comparator.nullsLast(Comparator.naturalOrder()))
+                      )
+                      .map(activity ->
+                          new WorkshopStats(
+                              activity.getTitle(),
+                              activity.getStartTime() == null ? "" : activity.getStartTime().toLocalTime().toString(),
+                              activity.getMaxParticipants(),
+                              activity.getNonWaitingParticipants().size(),
+                              (int) activity
+                                  .getParticipants()
+                                  .stream()
+                                  .filter(ap -> ap.getCheckInTime() != null)
+                                  .count(),
+                              activity.getWaitingParticipants().size()
+                          )
+                      )
+                      .toList();
 
         // filter choices: the years with events, and the events (most recent first)
         var eventsNewestFirst = new ArrayList<>(allEvents);
         Collections.reverse(eventsNewestFirst);
-        model.addAttribute("years", eventsNewestFirst.stream().map(e -> e.getDate().getYear()).distinct().toList());
+        model.addAttribute(
+            "years",
+            eventsNewestFirst
+                .stream()
+                .map(e -> e.getDate().getYear())
+                .distinct()
+                .toList()
+        );
         model.addAttribute("events", eventsNewestFirst);
         model.addAttribute("selectedYear", eventId == null ? year : null);
         model.addAttribute("selectedEvent", eventId);
@@ -219,6 +252,6 @@ public class DataController {
     }
 
     static int percent(int part, int total) {
-        return total == 0 ? 0 : Math.round(part * 100f / total);
+        return total == 0 ? 0 : Math.round((part * 100f) / total);
     }
 }

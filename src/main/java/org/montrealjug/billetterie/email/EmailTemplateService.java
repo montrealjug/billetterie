@@ -52,7 +52,9 @@ public class EmailTemplateService {
         return customization(type)
             .map(custom ->
                 new EmailTexts(
-                    custom.getSubject() == null || custom.getSubject().isBlank() ? defaults.subject() : custom.getSubject(),
+                    custom.getSubject() == null || custom.getSubject().isBlank()
+                        ? defaults.subject()
+                        : custom.getSubject(),
                     custom.getIntro() == null ? defaults.intro() : custom.getIntro(),
                     custom.getOutro() == null ? defaults.outro() : custom.getOutro()
                 )

@@ -31,9 +31,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
 import org.springframework.security.web.csrf.CsrfException;
-import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
@@ -126,14 +126,15 @@ public class SecurityConfiguration {
                     .loginPage(LOGIN_PAGE)
                     // the page asked before signing in (e.g. the feedback link of an email), else the home of the role
                     .successHandler((request, response, authentication) -> {
-                        loginAttemptService.succeeded(authentication.getName());
+                        loginAttemptService.succeeded(authentication.getName(), LoginAttemptService.clientOf(request));
                         roleBasedSuccessHandler.onAuthenticationSuccess(request, response, authentication);
                     })
                     // the same message whether the username exists or not
                     .failureHandler((request, response, exception) -> {
                         var username = request.getParameter("username");
-                        loginAttemptService.failed(username);
-                        var target = loginAttemptService.isLocked(username)
+                        var client = LoginAttemptService.clientOf(request);
+                        loginAttemptService.failed(username, client);
+                        var target = loginAttemptService.isLocked(username, client)
                             ? LoginThrottlingFilter.LOCKED_URL
                             : LOGIN_PAGE + "?error";
                         response.sendRedirect(request.getContextPath() + target);
@@ -184,10 +185,15 @@ public class SecurityConfiguration {
                     .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
                     // the TLS ends at the proxy (`fly.toml`, `force_https`): the requests look insecure to the app
                     .httpStrictTransportSecurity(hsts ->
-                        hsts.requestMatcher(AnyRequestMatcher.INSTANCE).maxAgeInSeconds(Duration.ofDays(365).toSeconds())
+                        hsts
+                            .requestMatcher(AnyRequestMatcher.INSTANCE)
+                            .maxAgeInSeconds(Duration.ofDays(365).toSeconds())
                     )
                     .addHeaderWriter(
-                        new StaticHeadersWriter("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+                        new StaticHeadersWriter(
+                            "Permissions-Policy",
+                            "camera=(), microphone=(), geolocation=(), payment=()"
+                        )
                     )
             )
             // no need for CORS for our `app`, so let's be sure its forbidden

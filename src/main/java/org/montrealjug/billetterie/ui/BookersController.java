@@ -49,7 +49,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 public class BookersController {
 
     // the events take place in Montréal
-    private static final ZoneId EVENT_ZONE = ZoneId.of("America/Toronto");
+    private static final ZoneId EVENT_ZONE = Event.ZONE;
 
     private final BookerRepository bookerRepository;
     private final SignatureService signatureService;
@@ -153,7 +153,9 @@ public class BookersController {
         @PathVariable String email,
         @RequestBody BlacklistRequest blacklistRequest
     ) {
-        var booker = bookerRepository.findById(email).orElseThrow(() -> new EntityNotFoundException("Booker not found"));
+        var booker = bookerRepository
+            .findById(email)
+            .orElseThrow(() -> new EntityNotFoundException("Booker not found"));
         booker.setBlacklisted(blacklistRequest.blacklisted());
         bookerRepository.save(booker);
         return ResponseEntity.ok(Map.of("blacklisted", booker.isBlacklisted()));
@@ -183,7 +185,10 @@ public class BookersController {
 
     public static CheckInStats checkInStats(PresentationBookerWithParticipants booker) {
         var registrations = registrationsToPastEvents(booker);
-        var checkedIn = registrations.stream().filter(registration -> registration.getCheckInTime() != null).count();
+        var checkedIn = registrations
+            .stream()
+            .filter(registration -> registration.getCheckInTime() != null)
+            .count();
         var notCheckedIn = registrations
             .stream()
             .filter(registration -> registration.getCheckInTime() == null && !isWaiting(registration))

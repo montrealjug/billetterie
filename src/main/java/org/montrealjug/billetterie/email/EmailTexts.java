@@ -21,7 +21,11 @@ public record EmailTexts(String subject, String intro, String outro) {
     }
 
     public EmailTexts withVariables(Map<String, String> variables) {
-        return new EmailTexts(substitute(subject, variables), substitute(intro, variables), substitute(outro, variables));
+        return new EmailTexts(
+            substitute(subject, variables),
+            substitute(intro, variables),
+            substitute(outro, variables)
+        );
     }
 
     public boolean hasIntro() {

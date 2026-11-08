@@ -36,7 +36,7 @@ public class EmailModel {
     );
 
     // the events take place in Montréal
-    private static final ZoneId EVENT_ZONE = ZoneId.of("America/Toronto");
+    private static final ZoneId EVENT_ZONE = Event.ZONE;
 
     private EmailModel() {
         // model class
@@ -121,13 +121,13 @@ public class EmailModel {
                     "reason",
                     "link"
                 );
-                case VOLUNTEER_ALL, VOLUNTEER_CHECKED_IN, VOLUNTEER_FEEDBACK, BOOKER_PARTICIPANTS, BOOKER_WAITING_LIST, BOOKER_DIRECT -> List.of(
-                    "firstName",
-                    "lastName",
-                    "event",
-                    "eventDate",
-                    "link"
-                );
+                case
+                    VOLUNTEER_ALL,
+                    VOLUNTEER_CHECKED_IN,
+                    VOLUNTEER_FEEDBACK,
+                    BOOKER_PARTICIPANTS,
+                    BOOKER_WAITING_LIST,
+                    BOOKER_DIRECT -> List.of("firstName", "lastName", "event", "eventDate", "link");
                 default -> List.of("firstName", "lastName", "event", "eventDate");
             };
         }
@@ -269,7 +269,14 @@ public class EmailModel {
             return new VolunteerMessageEmail(type, volunteer, event, subject, body, baseUrl, linkPath, moreVariables);
         }
 
-        static Email bookerMessage(EmailType type, Booker booker, Event event, String subject, String body, String baseUrl) {
+        static Email bookerMessage(
+            EmailType type,
+            Booker booker,
+            Event event,
+            String subject,
+            String body,
+            String baseUrl
+        ) {
             if (!type.isBookerMessage()) {
                 throw new IllegalArgumentException("Not a booker message type: " + type);
             }

@@ -19,11 +19,11 @@ import org.montrealjug.billetterie.security.RoleBasedSuccessHandler;
 import org.montrealjug.billetterie.service.ExpenseService;
 import org.montrealjug.billetterie.service.ParticipantNoteService;
 import org.montrealjug.billetterie.service.VolunteerService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -143,11 +143,7 @@ public class VolunteerSpaceController {
     // the expenses of the volunteer: the form to send a receipt, and the receipts already sent with their status
     @GetMapping("/expenses")
     @Transactional(readOnly = true)
-    public String expenses(
-        @RequestParam(required = false) Boolean sent,
-        Principal principal,
-        Model model
-    ) {
+    public String expenses(@RequestParam(required = false) Boolean sent, Principal principal, Model model) {
         var volunteer = currentVolunteer(principal);
         if (volunteer.isEmpty()) {
             // an admin: the receipts are reviewed from the volunteers' list
@@ -192,7 +188,9 @@ public class VolunteerSpaceController {
     public ResponseEntity<byte[]> expenseFile(@PathVariable long receiptId, Principal principal) {
         var ownerId = currentVolunteer(principal).map(Volunteer::getId).orElse(null);
         if (ownerId == null) {
-            return ResponseEntity.status(HttpStatus.SEE_OTHER).header("Location", "/admin/expenses/" + receiptId + "/file").build();
+            return ResponseEntity.status(HttpStatus.SEE_OTHER)
+                .header("Location", "/admin/expenses/" + receiptId + "/file")
+                .build();
         }
         return expenseService
             .file(receiptId, ownerId)

@@ -40,10 +40,15 @@ public class EventMealsController {
         var options = volunteerService.mealOptions(event);
         var participations = new ArrayList<>(volunteerService.participations(event));
         participations.sort(
-            Comparator.comparing((VolunteerParticipation p) -> p.getVolunteer().getLastName(), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(p -> p.getVolunteer().getFirstName(), String.CASE_INSENSITIVE_ORDER)
+            Comparator.comparing(
+                (VolunteerParticipation p) -> p.getVolunteer().getLastName(),
+                String.CASE_INSENSITIVE_ORDER
+            ).thenComparing(p -> p.getVolunteer().getFirstName(), String.CASE_INSENSITIVE_ORDER)
         );
-        var attending = participations.stream().filter(p -> Boolean.TRUE.equals(p.getAttending())).toList();
+        var attending = participations
+            .stream()
+            .filter(p -> Boolean.TRUE.equals(p.getAttending()))
+            .toList();
 
         Map<Long, MealGroup> groups = new LinkedHashMap<>();
         options.forEach(option -> groups.put(option.getId(), new MealGroup(option, new ArrayList<>())));
@@ -69,7 +74,11 @@ public class EventMealsController {
     @PostMapping("")
     public String addOptions(@PathVariable long eventId, @RequestParam String labels) {
         var event = event(eventId);
-        labels.lines().map(String::strip).filter(label -> !label.isEmpty()).forEach(label -> volunteerService.addMealOption(event, label));
+        labels
+            .lines()
+            .map(String::strip)
+            .filter(label -> !label.isEmpty())
+            .forEach(label -> volunteerService.addMealOption(event, label));
         return redirect(eventId);
     }
 

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +26,9 @@ import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.MealOptionRepository;
 import org.montrealjug.billetterie.repository.VolunteerRepository;
+import org.montrealjug.billetterie.security.TestSessions;
 import org.montrealjug.billetterie.service.VolunteerForm;
 import org.montrealjug.billetterie.service.VolunteerService;
-import io.restassured.specification.RequestSpecification;
-import org.montrealjug.billetterie.security.TestSessions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -72,7 +72,9 @@ class VolunteersControllerTest {
     @AfterEach
     void tearDown() {
         // participations, meal options and allergies go with their volunteer / event
-        createdVolunteerEmails.forEach(email -> volunteerRepository.findByEmailIgnoreCase(email).ifPresent(volunteerRepository::delete));
+        createdVolunteerEmails.forEach(email ->
+            volunteerRepository.findByEmailIgnoreCase(email).ifPresent(volunteerRepository::delete)
+        );
         mealOptionRepository.deleteAllById(createdMealOptionIds);
         eventRepository.deleteAllById(createdEventIds);
         emailTemplateService.reset(EmailType.VOLUNTEER_CHECKED_IN);
@@ -100,7 +102,10 @@ class VolunteersControllerTest {
         assertThat(volunteer.getEmail()).isEqualTo("julie.volunteer@test.org");
         assertThat(volunteer.getEmailSignature()).isNotBlank();
         assertThat(volunteer.getDiet()).isEqualTo(Volunteer.Diet.VEGAN);
-        assertThat(volunteer.getAllergies()).containsExactlyInAnyOrder(Volunteer.Allergy.PEANUTS, Volunteer.Allergy.SESAME);
+        assertThat(volunteer.getAllergies()).containsExactlyInAnyOrder(
+            Volunteer.Allergy.PEANUTS,
+            Volunteer.Allergy.SESAME
+        );
         assertThat(adminPage("/admin/volunteers")).contains("julie.volunteer@test.org");
 
         var duplicate = given()
@@ -156,8 +161,20 @@ class VolunteersControllerTest {
         createdMealOptionIds.add(salad.getId());
         var link = "/volunteers/" + volunteer.getEmailSignature();
 
-        given().redirects().follow(false).formParam("attending", "true").post(link + "/participation").then().statusCode(302);
-        given().redirects().follow(false).formParam("mealOptionId", salad.getId()).post(link + "/meal").then().statusCode(302);
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("attending", "true")
+            .post(link + "/participation")
+            .then()
+            .statusCode(302);
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("mealOptionId", salad.getId())
+            .post(link + "/meal")
+            .then()
+            .statusCode(302);
         given()
             .redirects()
             .follow(false)
@@ -229,7 +246,9 @@ class VolunteersControllerTest {
             .then()
             .statusCode(302);
 
-        assertThat(emailTemplateService.effective(EmailType.VOLUNTEER_CHECKED_IN).subject()).isEqualTo("Merci {firstName} !");
+        assertThat(emailTemplateService.effective(EmailType.VOLUNTEER_CHECKED_IN).subject()).isEqualTo(
+            "Merci {firstName} !"
+        );
         assertThat(adminPage("/admin/email-templates")).contains("Merci {firstName} !", "customized");
 
         given()
@@ -248,18 +267,16 @@ class VolunteersControllerTest {
     }
 
     private Event activeEvent() {
-        return eventRepository
-            .findByActiveIsTrue()
-            .orElseGet(() -> {
-                var event = new Event();
-                event.setTitle("Active test event");
-                event.setDescription("Test Description");
-                event.setActive(true);
-                event.setDate(LocalDate.now().plusDays(10));
-                event = eventRepository.save(event);
-                createdEventIds.add(event.getId());
-                return event;
-            });
+        return eventRepository.findByActiveIsTrue().orElseGet(() -> {
+            var event = new Event();
+            event.setTitle("Active test event");
+            event.setDescription("Test Description");
+            event.setActive(true);
+            event.setDate(LocalDate.now().plusDays(10));
+            event = eventRepository.save(event);
+            createdEventIds.add(event.getId());
+            return event;
+        });
     }
 
     private String adminPage(String path) {

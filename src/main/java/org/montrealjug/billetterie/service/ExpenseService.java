@@ -5,7 +5,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,7 +37,6 @@ public class ExpenseService {
     static final int MAX_REASON = 1000;
     // the receipts of the last year only
     static final int MAX_AGE_DAYS = 366;
-    private static final ZoneId ZONE = ZoneId.of("America/Montreal");
 
     private final ExpenseReceiptRepository receiptRepository;
     private final ReceiptFileRepository fileRepository;
@@ -51,7 +49,7 @@ public class ExpenseService {
         ReceiptFileRepository fileRepository,
         EventRepository eventRepository
     ) {
-        this(receiptRepository, fileRepository, eventRepository, Clock.system(ZONE));
+        this(receiptRepository, fileRepository, eventRepository, Clock.system(Event.ZONE));
     }
 
     ExpenseService(
@@ -66,7 +64,13 @@ public class ExpenseService {
         this.clock = clock;
     }
 
-    public record Submission(BigDecimal amount, String description, LocalDate purchaseDate, Long eventId, byte[] content) {}
+    public record Submission(
+        BigDecimal amount,
+        String description,
+        LocalDate purchaseDate,
+        Long eventId,
+        byte[] content
+    ) {}
 
     /**
      * Saves the expense of a volunteer, to be reviewed.
@@ -86,7 +90,9 @@ public class ExpenseService {
         }
         var today = LocalDate.now(clock);
         var purchaseDate = submission.purchaseDate();
-        if (purchaseDate == null || purchaseDate.isAfter(today) || purchaseDate.isBefore(today.minusDays(MAX_AGE_DAYS))) {
+        if (
+            purchaseDate == null || purchaseDate.isAfter(today) || purchaseDate.isBefore(today.minusDays(MAX_AGE_DAYS))
+        ) {
             throw new IllegalArgumentException("Date du reçu invalide / Invalid receipt date");
         }
         var content = submission.content();
@@ -97,13 +103,16 @@ public class ExpenseService {
             throw new IllegalArgumentException("Fichier trop gros (10 Mo max.) / File too big (10 MB max.)");
         }
         var fileType = FileType.detect(content).orElseThrow(() ->
-            new IllegalArgumentException("Envoyez une photo (JPEG, PNG, WebP) ou un PDF / Send a photo (JPEG, PNG, WebP) or a PDF")
+            new IllegalArgumentException(
+                "Envoyez une photo (JPEG, PNG, WebP) ou un PDF / Send a photo (JPEG, PNG, WebP) or a PDF"
+            )
         );
-        Event event = submission.eventId() == null
-            ? null
-            : eventRepository
-                .findById(submission.eventId())
-                .orElseThrow(() -> new IllegalArgumentException("Événement inconnu / Unknown event"));
+        Event event =
+            submission.eventId() == null
+                ? null
+                : eventRepository
+                      .findById(submission.eventId())
+                      .orElseThrow(() -> new IllegalArgumentException("Événement inconnu / Unknown event"));
 
         var receipt = new ExpenseReceipt();
         receipt.setVolunteer(volunteer);

@@ -58,13 +58,18 @@ public class EventEmailsController {
         @RequestBody SendEmailRequest sendEmailRequest,
         HttpServletRequest request
     ) {
-        if (sendEmailRequest.audience() == null || isBlank(sendEmailRequest.subject()) || isBlank(sendEmailRequest.body())) {
+        if (
+            sendEmailRequest.audience() == null ||
+            isBlank(sendEmailRequest.subject()) ||
+            isBlank(sendEmailRequest.body())
+        ) {
             return ResponseEntity.badRequest().body(Map.of("message", "Subject and message are required"));
         }
         var event = event(eventId);
-        var type = sendEmailRequest.audience() == Audience.PARTICIPANTS
-            ? EmailType.BOOKER_PARTICIPANTS
-            : EmailType.BOOKER_WAITING_LIST;
+        var type =
+            sendEmailRequest.audience() == Audience.PARTICIPANTS
+                ? EmailType.BOOKER_PARTICIPANTS
+                : EmailType.BOOKER_WAITING_LIST;
         var baseUrl = retrieveBaseUrl(request);
         List<Email> emails = recipients(event, sendEmailRequest.audience())
             .stream()
@@ -114,8 +119,9 @@ public class EventEmailsController {
             .stream()
             .flatMap(activity ->
                 (audience == Audience.PARTICIPANTS
-                        ? activity.getNonWaitingParticipants()
-                        : activity.getWaitingParticipants()).stream()
+                    ? activity.getNonWaitingParticipants()
+                    : activity.getWaitingParticipants()
+                ).stream()
             )
             .map(ActivityParticipant::getParticipant)
             .forEach(participant -> bookers.putIfAbsent(participant.getBooker().getEmail(), participant.getBooker()));

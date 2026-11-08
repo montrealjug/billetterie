@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,11 +35,10 @@ import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.ParticipantRepository;
 import org.montrealjug.billetterie.repository.VolunteerRepository;
+import org.montrealjug.billetterie.security.TestSessions;
 import org.montrealjug.billetterie.service.ParticipantNoteService;
 import org.montrealjug.billetterie.service.VolunteerForm;
 import org.montrealjug.billetterie.service.VolunteerService;
-import io.restassured.specification.RequestSpecification;
-import org.montrealjug.billetterie.security.TestSessions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -152,7 +152,10 @@ class VolunteerSpaceTest {
             .statusCode(200)
             .extract()
             .jsonPath();
-        assertThat(notes.getList("text")).containsExactlyInAnyOrder("Needs help with the stairs", "Very good at Scratch");
+        assertThat(notes.getList("text")).containsExactlyInAnyOrder(
+            "Needs help with the stairs",
+            "Very good at Scratch"
+        );
         // the volunteers can't read the notes: admin only
         given()
             .spec(session)
@@ -168,6 +171,52 @@ class VolunteerSpaceTest {
             .then()
             .statusCode(200);
         assertThat(participantNoteService.openAlertsByBooker()).doesNotContainKey(booker.getEmail());
+    }
+
+    @Test
+    void the_volunteers_never_get_the_emails_of_the_parents() {
+        var event = activeEvent();
+        var booker = createBooker("private-parent@test.org");
+        register(booker, createActivity(event, 12));
+        var volunteer = createVolunteer("discreet-volunteer", "discreet-volunteer@test.org");
+
+        var page = given()
+            .spec(signIn(volunteer.getUsername(), PASSWORD))
+            .get("/admin/volunteer-space")
+            .then()
+            .statusCode(200)
+            .extract()
+            .asString();
+
+        assertThat(page).contains("Parent Test").doesNotContain("private-parent@test.org");
+        // the admins search the parents by email
+        assertThat(given().spec(adminSession()).get("/admin/events").then().extract().asString()).contains(
+            "private-parent@test.org"
+        );
+    }
+
+    @Test
+    void the_public_volunteer_link_refuses_bad_input_with_a_bad_request() {
+        activeEvent();
+        var volunteer = createVolunteer("careless-volunteer", "careless-volunteer@test.org");
+        var link = "/volunteers/" + volunteer.getEmailSignature();
+
+        // a meal option that does not exist (or of another event)
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("mealOptionId", Long.MAX_VALUE)
+            .post(link + "/meal")
+            .then()
+            .statusCode(400);
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("dietNotes", "x".repeat(300))
+            .post(link + "/diet")
+            .then()
+            .statusCode(400);
+        assertThat(volunteerRepository.findById(volunteer.getId()).orElseThrow().getDietNotes()).isNull();
     }
 
     @Test
@@ -296,7 +345,13 @@ class VolunteerSpaceTest {
         assertThat(participation.getFeedbackRating()).isEqualTo(4);
         assertThat(participation.getFeedbackComment()).isEqualTo("Great kids");
         assertThat(
-            given().spec(adminSession()).get("/admin/events/" + event.getId() + "/volunteers").then().statusCode(200).extract().asString()
+            given()
+                .spec(adminSession())
+                .get("/admin/events/" + event.getId() + "/volunteers")
+                .then()
+                .statusCode(200)
+                .extract()
+                .asString()
         ).contains("Great kids");
     }
 
@@ -343,7 +398,11 @@ class VolunteerSpaceTest {
         assertThat(staffing.missing()).isEqualTo(3);
         assertThat(staffing.isStaffed()).isFalse();
 
-        given().spec(adminSession()).get("/admin/events/" + event.getId() + "/volunteers").then().statusCode(200);
+        given()
+            .spec(adminSession())
+            .get("/admin/events/" + event.getId() + "/volunteers")
+            .then()
+            .statusCode(200);
     }
 
     @Test
@@ -379,9 +438,9 @@ class VolunteerSpaceTest {
             .then()
             .statusCode(403);
         assertThat(bookerRepository.findById(booker.getEmail()).orElseThrow().isBlacklisted()).isTrue();
-        assertThat(given().spec(adminSession()).get("/admin/bookers?blacklistedOnly=true").then().extract().asString()).contains(
-            booker.getEmail()
-        );
+        assertThat(
+            given().spec(adminSession()).get("/admin/bookers?blacklistedOnly=true").then().extract().asString()
+        ).contains(booker.getEmail());
     }
 
     @Test
@@ -398,10 +457,13 @@ class VolunteerSpaceTest {
             .toList();
         imported.forEach(volunteer -> createdVolunteerIds.add(volunteer.getId()));
         assertThat(imported).extracting(Volunteer::getFirstName).containsExactlyInAnyOrder("Alice", "Bob");
-        assertThat(imported).filteredOn(v -> "Alice".equals(v.getFirstName())).singleElement().satisfies(alice -> {
-            assertThat(alice.hasEmail()).isFalse();
-            assertThat(alice.getEmailSignature()).isNull();
-        });
+        assertThat(imported)
+            .filteredOn(v -> "Alice".equals(v.getFirstName()))
+            .singleElement()
+            .satisfies(alice -> {
+                assertThat(alice.hasEmail()).isFalse();
+                assertThat(alice.getEmailSignature()).isNull();
+            });
     }
 
     @Test
@@ -437,7 +499,9 @@ class VolunteerSpaceTest {
                 .asString()
         ).contains("This username is reserved");
         // the password is never stored in clear
-        assertThat(volunteerRepository.findById(volunteer.getId()).orElseThrow().getPasswordHash()).doesNotContain(PASSWORD);
+        assertThat(volunteerRepository.findById(volunteer.getId()).orElseThrow().getPasswordHash()).doesNotContain(
+            PASSWORD
+        );
     }
 
     @Test
@@ -446,7 +510,11 @@ class VolunteerSpaceTest {
         var volunteer = createVolunteer("absent-volunteer", "absent-volunteer@test.org");
         var session = signIn(volunteer.getUsername(), PASSWORD);
 
-        given().spec(session).get("/admin/volunteer-space/feedback/" + event.getId()).then().statusCode(403);
+        given()
+            .spec(session)
+            .get("/admin/volunteer-space/feedback/" + event.getId())
+            .then()
+            .statusCode(403);
         given()
             .spec(session)
             .redirects()
@@ -573,13 +641,11 @@ class VolunteerSpaceTest {
     }
 
     private Event activeEvent() {
-        return eventRepository
-            .findByActiveIsTrue()
-            .orElseGet(() -> {
-                var event = createEvent();
-                event.setActive(true);
-                return eventRepository.save(event);
-            });
+        return eventRepository.findByActiveIsTrue().orElseGet(() -> {
+            var event = createEvent();
+            event.setActive(true);
+            return eventRepository.save(event);
+        });
     }
 
     private Event createEvent() {

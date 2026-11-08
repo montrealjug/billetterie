@@ -4,7 +4,6 @@ package org.montrealjug.billetterie.ui;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.after;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
@@ -92,11 +91,17 @@ class VolunteerExpensesAndAccountTest {
         assertThat(created.statusCode()).isEqualTo(302);
         assertThat(created.header("Location")).endsWith("/admin/login?created");
         // the username is the email address
-        assertThat(TestSessions.postLogin("invited@test.org", PASSWORD).header("Location")).endsWith("/admin/volunteer-space");
+        assertThat(TestSessions.postLogin("invited@test.org", PASSWORD).header("Location")).endsWith(
+            "/admin/volunteer-space"
+        );
         // the link works once; an account can't be invited again
         assertThat(given().get(path).then().extract().statusCode()).isEqualTo(404);
         assertThat(createAccount(path, "another-password-1", "another-password-1").statusCode()).isEqualTo(404);
-        given().spec(admin()).post("/admin/volunteers/" + volunteer.getId() + "/invite").then().statusCode(409);
+        given()
+            .spec(admin())
+            .post("/admin/volunteers/" + volunteer.getId() + "/invite")
+            .then()
+            .statusCode(409);
     }
 
     @Test
@@ -106,13 +111,18 @@ class VolunteerExpensesAndAccountTest {
         var second = invite(volunteer);
 
         // only the last link works
-        given().get(first.substring(first.indexOf("/volunteer-account/"))).then().statusCode(404);
+        given()
+            .get(first.substring(first.indexOf("/volunteer-account/")))
+            .then()
+            .statusCode(404);
         var path = second.substring(second.indexOf("/volunteer-account/"));
         given().get(path).then().statusCode(200);
 
         var stored = volunteerRepository.findById(volunteer.getId()).orElseThrow();
         // the token itself is never stored
-        assertThat(stored.getAccountTokenHash()).hasSize(64).doesNotContain(path.substring(path.lastIndexOf('/') + 1));
+        assertThat(stored.getAccountTokenHash())
+            .hasSize(64)
+            .doesNotContain(path.substring(path.lastIndexOf('/') + 1));
         stored.setAccountTokenExpiry(Instant.now().minusSeconds(1));
         volunteerRepository.save(stored);
         given().get(path).then().statusCode(404);
@@ -120,11 +130,69 @@ class VolunteerExpensesAndAccountTest {
     }
 
     @Test
+    void an_invitation_stops_working_when_the_email_or_the_credentials_change() {
+        var corrected = createVolunteer("typo@test.org", null);
+        var oldLink = invite(corrected);
+        volunteerService.save(corrected.getId(), VolunteerForm.of("Test", "typo", "fixed@test.org"));
+        given()
+            .get(oldLink.substring(oldLink.indexOf("/volunteer-account/")))
+            .then()
+            .statusCode(404);
+
+        var manual = createVolunteer("manual@test.org", null);
+        var link = invite(manual);
+        volunteerService.save(
+            manual.getId(),
+            new VolunteerForm(
+                "Test",
+                "manual",
+                "manual@test.org",
+                Volunteer.Diet.NONE,
+                null,
+                null,
+                "manual",
+                PASSWORD,
+                WorkshopType.ROBOTICS
+            )
+        );
+        // the account set by the admin is kept
+        assertThat(
+            createAccount(
+                link.substring(link.indexOf("/volunteer-account/")),
+                "another-long-pass",
+                "another-long-pass"
+            ).statusCode()
+        ).isEqualTo(404);
+        assertThat(TestSessions.postLogin("manual", PASSWORD).header("Location")).endsWith("/admin/volunteer-space");
+    }
+
+    @Test
+    void a_pdf_receipt_is_downloaded_not_opened() {
+        var volunteer = createVolunteer("receipt-pdf@test.org", "receipt-pdf");
+        sendReceipt(TestSessions.signIn("receipt-pdf", PASSWORD), "9.99", "PDF", "%PDF-1.7\n%%EOF".getBytes())
+            .then()
+            .statusCode(302);
+        var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId()).getFirst();
+
+        given()
+            .spec(admin())
+            .get("/admin/expenses/" + receipt.getId() + "/file")
+            .then()
+            .statusCode(200)
+            .contentType("application/pdf")
+            .header("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment"));
+    }
+
+    @Test
     void a_volunteer_without_email_can_not_be_invited() {
         var volunteer = volunteerService.save(null, VolunteerForm.of("No", "Email", null));
         createdVolunteerIds.add(volunteer.getId());
 
-        given().spec(admin()).post("/admin/volunteers/" + volunteer.getId() + "/invite").then().statusCode(409);
+        given()
+            .spec(admin())
+            .post("/admin/volunteers/" + volunteer.getId() + "/invite")
+            .then()
+            .statusCode(409);
     }
 
     @Test
@@ -136,7 +204,9 @@ class VolunteerExpensesAndAccountTest {
 
         var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId()).getFirst();
         assertThat(receipt.getStatus()).isEqualTo(ExpenseReceipt.Status.PENDING);
-        assertThat(given().spec(session).get("/admin/volunteer-space/expenses").then().statusCode(200).extract().asString())
+        assertThat(
+            given().spec(session).get("/admin/volunteer-space/expenses").then().statusCode(200).extract().asString()
+        )
             .contains("Collations")
             .contains("TVQ");
         // the volunteer and the admins read the file, with its checked type
@@ -149,19 +219,43 @@ class VolunteerExpensesAndAccountTest {
             .header("X-Content-Type-Options", "nosniff")
             .header("Content-Disposition", org.hamcrest.Matchers.startsWith("inline"));
         var admin = admin();
-        given().spec(admin).get("/admin/expenses/" + receipt.getId() + "/file").then().statusCode(200);
+        given()
+            .spec(admin)
+            .get("/admin/expenses/" + receipt.getId() + "/file")
+            .then()
+            .statusCode(200);
         // the list shows the volunteers with receipts to review
-        assertThat(given().spec(admin).get("/admin/volunteers?pendingReceiptsOnly=true").then().statusCode(200).extract().asString())
-            .contains("receipt-ok@test.org");
-        var receipts = given().spec(admin).get("/admin/volunteers/" + volunteer.getId() + "/expenses").then().statusCode(200).extract().jsonPath();
+        assertThat(
+            given()
+                .spec(admin)
+                .get("/admin/volunteers?pendingReceiptsOnly=true")
+                .then()
+                .statusCode(200)
+                .extract()
+                .asString()
+        ).contains("receipt-ok@test.org");
+        var receipts = given()
+            .spec(admin)
+            .get("/admin/volunteers/" + volunteer.getId() + "/expenses")
+            .then()
+            .statusCode(200)
+            .extract()
+            .jsonPath();
         assertThat(receipts.getString("[0].status")).isEqualTo("PENDING");
         assertThat(receipts.getString("[0].rejection.body")).contains("Collations").contains("{reason}");
 
-        given().spec(admin).post("/admin/expenses/" + receipt.getId() + "/approve").then().statusCode(200);
+        given()
+            .spec(admin)
+            .post("/admin/expenses/" + receipt.getId() + "/approve")
+            .then()
+            .statusCode(200);
 
-        assertThat(receiptRepository.findById(receipt.getId()).orElseThrow().getStatus()).isEqualTo(ExpenseReceipt.Status.APPROVED);
-        assertThat(given().spec(admin).get("/admin/volunteers?pendingReceiptsOnly=true").then().extract().asString())
-            .doesNotContain("receipt-ok@test.org");
+        assertThat(receiptRepository.findById(receipt.getId()).orElseThrow().getStatus()).isEqualTo(
+            ExpenseReceipt.Status.APPROVED
+        );
+        assertThat(
+            given().spec(admin).get("/admin/volunteers?pendingReceiptsOnly=true").then().extract().asString()
+        ).doesNotContain("receipt-ok@test.org");
     }
 
     @Test
@@ -173,7 +267,10 @@ class VolunteerExpensesAndAccountTest {
 
         // a reason is required
         reject(admin, receipt.getId(), " ", false).then().statusCode(400);
-        reject(admin, receipt.getId(), "only the bank statement line", true).then().statusCode(200).body("emailed", org.hamcrest.Matchers.is(true));
+        reject(admin, receipt.getId(), "only the bank statement line", true)
+            .then()
+            .statusCode(200)
+            .body("emailed", org.hamcrest.Matchers.is(true));
 
         var stored = receiptRepository.findById(receipt.getId()).orElseThrow();
         assertThat(stored.getStatus()).isEqualTo(ExpenseReceipt.Status.REJECTED);
@@ -197,9 +294,14 @@ class VolunteerExpensesAndAccountTest {
         sendReceipt(TestSessions.signIn("receipt-silent", PASSWORD), "3.00", "Pain", JPEG).then().statusCode(302);
         var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId()).getFirst();
 
-        reject(admin(), receipt.getId(), "duplicate", false).then().statusCode(200).body("emailed", org.hamcrest.Matchers.is(false));
+        reject(admin(), receipt.getId(), "duplicate", false)
+            .then()
+            .statusCode(200)
+            .body("emailed", org.hamcrest.Matchers.is(false));
 
-        verify(emailService, after(500).never()).sendEmail(ArgumentMatchers.argThat(email -> email.type() == EmailType.VOLUNTEER_RECEIPT_REJECTED));
+        verify(emailService, after(500).never()).sendEmail(
+            ArgumentMatchers.argThat(email -> email.type() == EmailType.VOLUNTEER_RECEIPT_REJECTED)
+        );
     }
 
     @Test
@@ -207,7 +309,9 @@ class VolunteerExpensesAndAccountTest {
         var volunteer = createVolunteer("receipt-fake@test.org", "receipt-fake");
         var session = TestSessions.signIn("receipt-fake", PASSWORD);
 
-        assertThat(sendReceipt(session, "5.00", "Fake", FAKE_IMAGE).then().statusCode(400).extract().asString()).contains("JPEG, PNG, WebP");
+        assertThat(
+            sendReceipt(session, "5.00", "Fake", FAKE_IMAGE).then().statusCode(400).extract().asString()
+        ).contains("JPEG, PNG, WebP");
         sendReceipt(session, "-5", "Negative", JPEG).then().statusCode(400);
         sendReceipt(session, "5.00", "   ", JPEG).then().statusCode(400);
         assertThat(receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId())).isEmpty();
@@ -221,15 +325,40 @@ class VolunteerExpensesAndAccountTest {
         var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(owner.getId()).getFirst();
         var other = TestSessions.signIn("receipt-other", PASSWORD);
 
-        given().spec(other).get("/admin/volunteer-space/expenses/" + receipt.getId() + "/file").then().statusCode(404);
-        assertThat(given().spec(other).get("/admin/volunteer-space/expenses").then().extract().asString()).doesNotContain("Private");
+        given()
+            .spec(other)
+            .get("/admin/volunteer-space/expenses/" + receipt.getId() + "/file")
+            .then()
+            .statusCode(404);
+        assertThat(
+            given().spec(other).get("/admin/volunteer-space/expenses").then().extract().asString()
+        ).doesNotContain("Private");
         // the admin endpoints are refused to the volunteers
-        given().spec(other).redirects().follow(false).get("/admin/expenses/" + receipt.getId() + "/file").then().statusCode(302);
-        given().spec(other).redirects().follow(false).post("/admin/expenses/" + receipt.getId() + "/approve").then().statusCode(302);
-        assertThat(receiptRepository.findById(receipt.getId()).orElseThrow().getStatus()).isEqualTo(ExpenseReceipt.Status.PENDING);
+        given()
+            .spec(other)
+            .redirects()
+            .follow(false)
+            .get("/admin/expenses/" + receipt.getId() + "/file")
+            .then()
+            .statusCode(302);
+        given()
+            .spec(other)
+            .redirects()
+            .follow(false)
+            .post("/admin/expenses/" + receipt.getId() + "/approve")
+            .then()
+            .statusCode(302);
+        assertThat(receiptRepository.findById(receipt.getId()).orElseThrow().getStatus()).isEqualTo(
+            ExpenseReceipt.Status.PENDING
+        );
     }
 
-    private io.restassured.response.Response sendReceipt(RequestSpecification session, String amount, String description, byte[] file) {
+    private io.restassured.response.Response sendReceipt(
+        RequestSpecification session,
+        String amount,
+        String description,
+        byte[] file
+    ) {
         return given()
             .spec(session)
             .redirects()
@@ -241,7 +370,12 @@ class VolunteerExpensesAndAccountTest {
             .post("/admin/volunteer-space/expenses");
     }
 
-    private io.restassured.response.Response reject(RequestSpecification admin, long receiptId, String reason, boolean sendEmail) {
+    private io.restassured.response.Response reject(
+        RequestSpecification admin,
+        long receiptId,
+        String reason,
+        boolean sendEmail
+    ) {
         return given()
             .spec(admin)
             .contentType(ContentType.JSON)
@@ -252,7 +386,11 @@ class VolunteerExpensesAndAccountTest {
     // invites the volunteer and returns the link of the email
     private String invite(Volunteer volunteer) {
         org.mockito.Mockito.clearInvocations(emailService);
-        given().spec(admin()).post("/admin/volunteers/" + volunteer.getId() + "/invite").then().statusCode(201);
+        given()
+            .spec(admin())
+            .post("/admin/volunteers/" + volunteer.getId() + "/invite")
+            .then()
+            .statusCode(201);
         var captor = ArgumentCaptor.forClass(Email.class);
         verify(emailService, timeout(2000)).sendEmail(captor.capture());
         var email = (VolunteerMessageEmail) captor.getValue();

@@ -81,12 +81,18 @@ public class SecurityTest {
     void a_username_is_locked_after_too_many_failures_even_with_the_right_password() {
         // the volunteers and the admin share the sign in form: a username that does not exist is locked too
         var username = "brute-forced-" + System.nanoTime();
-        for (int i = 1; i < LoginAttemptService.MAX_FAILURES; i++) {
-            assertThat(TestSessions.postLogin(username, "guess-" + i).header("Location")).endsWith("/admin/login?error");
+        for (int i = 1; i < LoginAttemptService.MAX_FAILURES_PER_CLIENT; i++) {
+            assertThat(TestSessions.postLogin(username, "guess-" + i).header("Location")).endsWith(
+                "/admin/login?error"
+            );
         }
         assertThat(TestSessions.postLogin(username, "last-guess").header("Location")).endsWith("/admin/login?locked");
         assertThat(TestSessions.postLogin(username, "any").header("Location")).endsWith("/admin/login?locked");
-        given().get("/admin/login?locked").then().statusCode(200).body(org.hamcrest.Matchers.containsString("Too many attempts"));
+        given()
+            .get("/admin/login?locked")
+            .then()
+            .statusCode(200)
+            .body(org.hamcrest.Matchers.containsString("Too many attempts"));
     }
 
     @ParameterizedTest
@@ -181,7 +187,13 @@ public class SecurityTest {
     void logout_should_logout_and_redirect_to_index() {
         var session = TestSessions.admin();
         // a link (GET) can't sign out
-        given().spec(session).redirects().follow(false).get("/admin/logout").then().statusCode(org.hamcrest.Matchers.not(302));
+        given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .get("/admin/logout")
+            .then()
+            .statusCode(org.hamcrest.Matchers.not(302));
         given().spec(session).get("/admin/events").then().statusCode(200);
         // logout, posted with the token
         var logout = given()
@@ -249,6 +261,10 @@ public class SecurityTest {
             .then()
             .statusCode(200);
         // 403 with admin credentials
-        given().spec(TestSessions.admin()).get("http://localhost:" + port + "/actuator").then().statusCode(403);
+        given()
+            .spec(TestSessions.admin())
+            .get("http://localhost:" + port + "/actuator")
+            .then()
+            .statusCode(403);
     }
 }

@@ -32,7 +32,10 @@ public class EmailTemplatesController {
 
     // what each email is for, shown in the list
     static final Map<EmailType, String> DESCRIPTIONS = Map.ofEntries(
-        Map.entry(EmailType.AFTER_REGISTRATION, "Sent when a new booker registers their email: link to validate and book."),
+        Map.entry(
+            EmailType.AFTER_REGISTRATION,
+            "Sent when a new booker registers their email: link to validate and book."
+        ),
         Map.entry(EmailType.RETURNING_BOOKER, "Sent when a known booker comes back: link to book."),
         Map.entry(EmailType.AFTER_BOOKING, "Booking confirmation."),
         Map.entry(
@@ -172,15 +175,13 @@ public class EmailTemplatesController {
 
     // fictional data, never saved: only used to render the preview
     private Email sample(EmailType type, EmailTexts texts) {
-        var event = eventRepository
-            .findByActiveIsTrue()
-            .orElseGet(() -> {
-                var fake = new Event();
-                fake.setTitle("Atelier Devoxx4Kids");
-                fake.setDate(LocalDate.now().plusDays(14));
-                fake.setLocation("Montréal");
-                return fake;
-            });
+        var event = eventRepository.findByActiveIsTrue().orElseGet(() -> {
+            var fake = new Event();
+            fake.setTitle("Atelier Devoxx4Kids");
+            fake.setDate(LocalDate.now().plusDays(14));
+            fake.setLocation("Montréal");
+            return fake;
+        });
         var booker = new Booker();
         booker.setFirstName("Julie");
         booker.setLastName("Exemple");
@@ -211,7 +212,13 @@ public class EmailTemplatesController {
         return switch (type) {
             case AFTER_BOOKING -> Email.afterBooking(booker, event, new TreeSet<>());
             case AFTER_REGISTRATION -> Email.afterRegistration(booker, baseUrl);
-            case AFTER_PARTICIPANTS_CHANGES -> Email.afterParticipantsChanges(booker, List.of(registration), event, baseUrl, noQrCode);
+            case AFTER_PARTICIPANTS_CHANGES -> Email.afterParticipantsChanges(
+                booker,
+                List.of(registration),
+                event,
+                baseUrl,
+                noQrCode
+            );
             case PARTICIPANT_UPGRADED -> Email.participantUpgraded(booker, registration, event, baseUrl, noQrCode);
             case RETURNING_BOOKER -> Email.returningBooker(booker, baseUrl);
             case LAST_REMINDER -> Email.lastReminder(booker, List.of(registration), event, baseUrl, noQrCode);
@@ -219,7 +226,12 @@ public class EmailTemplatesController {
                 booker.setCreationTime(java.time.Instant.now());
                 yield Email.noParticipantReminder(booker, event, baseUrl);
             }
-            case VOLUNTEER_ALL, VOLUNTEER_CHECKED_IN, VOLUNTEER_FEEDBACK, VOLUNTEER_INVITATION, VOLUNTEER_RECEIPT_REJECTED -> {
+            case
+                VOLUNTEER_ALL,
+                VOLUNTEER_CHECKED_IN,
+                VOLUNTEER_FEEDBACK,
+                VOLUNTEER_INVITATION,
+                VOLUNTEER_RECEIPT_REJECTED -> {
                 var volunteer = new Volunteer();
                 volunteer.setFirstName("Julie");
                 volunteer.setLastName("Exemple");

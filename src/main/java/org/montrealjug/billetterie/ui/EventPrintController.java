@@ -29,9 +29,10 @@ public class EventPrintController {
             .getActivities()
             .stream()
             .sorted(
-                Comparator.comparing(Activity::getStartTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(
-                    Activity::getId
-                )
+                Comparator.comparing(
+                    Activity::getStartTime,
+                    Comparator.nullsLast(Comparator.naturalOrder())
+                ).thenComparing(Activity::getId)
             )
             .toList();
         model.addAttribute("event", event);
