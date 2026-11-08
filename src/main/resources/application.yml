@@ -60,6 +60,9 @@ management:
         enabled: on
 
 app:
+  # the team's inbox: the volunteers' PDF receipts are emailed there (the site does not keep them)
+  expenses:
+    receipts-email: ${EXPENSES_EMAIL:quebec@devoxx4kids.org}
   # the address of the site in the emails' links; set it in production (never taken from the request's Host)
   base-url: ${APP_BASE_URL:}
   admin:

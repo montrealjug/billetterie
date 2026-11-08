@@ -2,13 +2,19 @@
 package org.montrealjug.billetterie.service;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.montrealjug.billetterie.email.EmailModel.Email;
+import org.montrealjug.billetterie.email.EmailModel.ExpenseReceiptEmail;
+import org.montrealjug.billetterie.email.EmailService;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.ExpenseReceipt;
 import org.montrealjug.billetterie.entity.ExpenseReceipt.FileType;
@@ -20,6 +26,7 @@ import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.ExpenseReceiptRepository;
 import org.montrealjug.billetterie.repository.ReceiptFileRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,30 +45,45 @@ public class ExpenseService {
     // the receipts of the last year only
     static final int MAX_AGE_DAYS = 366;
 
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private final ExpenseReceiptRepository receiptRepository;
     private final ReceiptFileRepository fileRepository;
     private final EventRepository eventRepository;
+    private final EmailService emailService;
+    // the team's inbox: the PDF receipts are emailed there, never kept by the site
+    private final String receiptsEmail;
     private final Clock clock;
 
     @Autowired
     public ExpenseService(
         ExpenseReceiptRepository receiptRepository,
         ReceiptFileRepository fileRepository,
-        EventRepository eventRepository
+        EventRepository eventRepository,
+        EmailService emailService,
+        @Value("${app.expenses.receipts-email:quebec@devoxx4kids.org}") String receiptsEmail
     ) {
-        this(receiptRepository, fileRepository, eventRepository, Clock.system(Event.ZONE));
+        this(receiptRepository, fileRepository, eventRepository, emailService, receiptsEmail, Clock.system(Event.ZONE));
     }
 
     ExpenseService(
         ExpenseReceiptRepository receiptRepository,
         ReceiptFileRepository fileRepository,
         EventRepository eventRepository,
+        EmailService emailService,
+        String receiptsEmail,
         Clock clock
     ) {
         this.receiptRepository = receiptRepository;
         this.fileRepository = fileRepository;
         this.eventRepository = eventRepository;
+        this.emailService = emailService;
+        this.receiptsEmail = receiptsEmail;
         this.clock = clock;
+    }
+
+    public String receiptsEmail() {
+        return receiptsEmail;
     }
 
     public record Submission(
@@ -74,10 +96,12 @@ public class ExpenseService {
 
     /**
      * Saves the expense of a volunteer, to be reviewed.
+     * A PDF is emailed to the team's inbox, with the expense, and not kept; a photo is kept for the review page.
      * @throws IllegalArgumentException with a message for the volunteer when something is missing or wrong
+     * @throws IllegalStateException when the PDF could not be emailed (nothing is saved)
      */
     @Transactional
-    public ExpenseReceipt submit(Volunteer volunteer, Submission submission) {
+    public ExpenseReceipt submit(Volunteer volunteer, Submission submission, String baseUrl) {
         var amount = submission.amount();
         if (amount == null || amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0 || amount.scale() > 2) {
             throw new IllegalArgumentException("Montant invalide / Invalid amount");
@@ -122,8 +146,27 @@ public class ExpenseService {
         receipt.setPurchaseDate(purchaseDate);
         receipt.setFileType(fileType);
         receipt = receiptRepository.save(receipt);
-        fileRepository.save(new ReceiptFile(receipt, content));
+        if (fileType == FileType.PDF) {
+            // emailed now: if it fails, nothing is saved and the volunteer is told to try again
+            emailService.sendNow(Email.expenseReceipt(receiptsEmail, emailValues(receipt), content, baseUrl));
+        } else {
+            fileRepository.save(new ReceiptFile(receipt, content));
+        }
         return receipt;
+    }
+
+    private static ExpenseReceiptEmail.Receipt emailValues(ExpenseReceipt receipt) {
+        var volunteer = receipt.getVolunteer();
+        return new ExpenseReceiptEmail.Receipt(
+            receipt.getId(),
+            volunteer.getFirstName(),
+            volunteer.getLastName(),
+            volunteer.getEmail(),
+            NumberFormat.getCurrencyInstance(Locale.CANADA_FRENCH).format(receipt.getAmount()),
+            receipt.getDescription(),
+            DATE.format(receipt.getPurchaseDate()),
+            receipt.getEvent() == null ? null : receipt.getEvent().getTitle()
+        );
     }
 
     @Transactional(readOnly = true)

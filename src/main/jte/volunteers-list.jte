@@ -361,13 +361,15 @@
         if (receipt.reviewer) details.append(text("p", "Reviewed by " + receipt.reviewer, "text-xs text-gray-500"));
         const actions = document.createElement("div");
         actions.className = "flex flex-wrap gap-2 pt-1";
-        const open = document.createElement("a");
-        open.href = receipt.fileUrl;
-        open.target = "_blank";
-        open.rel = "noopener";
-        open.textContent = receipt.image ? "Open the photo" : "Open the PDF";
-        open.className = "text-xs bg-gray-200 px-2.5 py-1 rounded hover:bg-gray-300";
-        actions.append(open);
+        if (receipt.fileUrl) {
+            const open = document.createElement("a");
+            open.href = receipt.fileUrl;
+            open.target = "_blank";
+            open.rel = "noopener";
+            open.textContent = "Open the photo";
+            open.className = "text-xs bg-gray-200 px-2.5 py-1 rounded hover:bg-gray-300";
+            actions.append(open);
+        }
         if (receipt.status !== "APPROVED") {
             const approve = text("button", "✓ Approve", "text-xs bg-green-600 text-white px-2.5 py-1 rounded hover:bg-green-700");
             approve.type = "button";
@@ -390,12 +392,14 @@
             actions.append(reject);
         }
         details.append(actions);
-        const preview = document.createElement("a");
-        preview.href = receipt.fileUrl;
-        preview.target = "_blank";
-        preview.rel = "noopener";
+        const preview = document.createElement(receipt.fileUrl ? "a" : "div");
+        if (receipt.fileUrl) {
+            preview.href = receipt.fileUrl;
+            preview.target = "_blank";
+            preview.rel = "noopener";
+        }
         preview.className = "block border border-gray-200 rounded bg-gray-50 overflow-hidden";
-        if (receipt.image) {
+        if (receipt.fileUrl) {
             const img = document.createElement("img");
             img.src = receipt.fileUrl;
             img.alt = "Receipt: " + receipt.description;
@@ -403,7 +407,8 @@
             img.className = "w-full max-h-72 object-contain";
             preview.append(img);
         } else {
-            preview.append(text("span", "📄 PDF", "block p-6 text-center text-gray-600"));
+            // the PDF is not kept by the site: it was emailed to the team
+            preview.append(text("span", "📧 PDF emailed to " + receipt.emailedTo, "block p-6 text-center text-sm text-gray-600 break-words"));
         }
         item.append(details, preview);
         return item;

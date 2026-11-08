@@ -58,6 +58,9 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - **Expenses**: in their space, the volunteers send the photo (or PDF) of their receipts, with the amount, the date,
   a description and the event. The page says what the photo must show: the **complete, itemized receipt** with the
   GST and QST, not a bank statement line. The photos are resized before sending and lose their metadata.
+  A **PDF is not kept by the site**: it is emailed, attached, to **quebec@devoxx4kids.org** (`EXPENSES_EMAIL`)
+  with the expense's details; the expense is still listed for the review. If the email fails, nothing is saved
+  and the volunteer is asked to try again.
 - **Receipts review**: a *Receipts to review only* checkbox in the Volunteers page shows the volunteers with
   receipts to review; their 🧾 badge opens the receipts to **approve** or **reject**. A rejection opens the
   rejection email (a template, filled with the amount, the description and the reason), sent as is, edited, or

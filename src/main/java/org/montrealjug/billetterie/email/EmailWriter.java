@@ -37,7 +37,7 @@ class EmailWriter {
         var subject = email.subjectOverride().orElse(resolvedTexts.subject());
         var plainText = this.writeTemplate(emailType.plainTextTemplate(), email, resolvedTexts);
         var htmlText = this.writeTemplate(emailType.htmlTextTemplate(), email, resolvedTexts);
-        return new EmailToSend(email.to(), subject, plainText, htmlText, email.qrCode());
+        return new EmailToSend(email.to(), subject, plainText, htmlText, email.attachment());
     }
 
     private String writeTemplate(String templateName, Email email, EmailTexts texts) {

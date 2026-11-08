@@ -59,6 +59,8 @@ public class EmailModel {
         VOLUNTEER_INVITATION("volunteer_message"),
         // tells a volunteer why their expense receipt was refused (link to their expenses)
         VOLUNTEER_RECEIPT_REJECTED("volunteer_message"),
+        // a PDF receipt sent by a volunteer, emailed to the team (the PDF is not kept by the site)
+        EXPENSE_RECEIPT_PDF("expense_receipt"),
         // messages to the parents of an event, written by an admin
         BOOKER_PARTICIPANTS("booker_message"),
         BOOKER_WAITING_LIST("booker_message"),
@@ -112,6 +114,16 @@ public class EmailModel {
             return switch (this) {
                 case AFTER_REGISTRATION, RETURNING_BOOKER -> List.of("firstName", "lastName");
                 case VOLUNTEER_INVITATION -> List.of("firstName", "lastName", "username", "link");
+                case EXPENSE_RECEIPT_PDF -> List.of(
+                    "firstName",
+                    "lastName",
+                    "volunteerEmail",
+                    "amount",
+                    "description",
+                    "receiptDate",
+                    "event",
+                    "link"
+                );
                 case VOLUNTEER_RECEIPT_REJECTED -> List.of(
                     "firstName",
                     "lastName",
@@ -139,6 +151,11 @@ public class EmailModel {
 
         default Optional<byte[]> qrCode() {
             return Optional.empty();
+        }
+
+        // the file attached to the email: the QR code of the check-in, unless the email has another one
+        default Optional<Attachment> attachment() {
+            return qrCode().map(Attachment::qrCode);
         }
 
         // values of the `{variable}` placeholders of the editable texts
@@ -267,6 +284,15 @@ public class EmailModel {
                 throw new IllegalArgumentException("Not a volunteer message type: " + type);
             }
             return new VolunteerMessageEmail(type, volunteer, event, subject, body, baseUrl, linkPath, moreVariables);
+        }
+
+        // `to`: the team's address, from the configuration
+        static Email expenseReceipt(String to, ExpenseReceiptEmail.Receipt receipt, byte[] pdf, String baseUrl) {
+            try {
+                return new ExpenseReceiptEmail(new InternetAddress(to, true), receipt, pdf, baseUrl);
+            } catch (jakarta.mail.internet.AddressException e) {
+                throw new IllegalArgumentException("Invalid address of the receipts: " + to, e);
+            }
         }
 
         static Email bookerMessage(
@@ -599,11 +625,75 @@ public class EmailModel {
         }
     }
 
+    // a file attached to an email
+    public record Attachment(String fileName, String contentType, byte[] content) {
+        static Attachment qrCode(byte[] content) {
+            return new Attachment("qrCode.jpg", "image/jpeg", content);
+        }
+
+        @Override
+        public String toString() {
+            // the logs (no-op sender) show the file, never its bytes
+            return "Attachment[" + fileName + ", " + contentType + ", " + content.length + " bytes]";
+        }
+    }
+
+    /**
+     * A PDF receipt sent by a volunteer from their space, emailed to the team with the PDF attached: the site keeps
+     * the expense (amount, date, status) but never the PDF. The values are copied when sending (no lazy entity).
+     */
+    public record ExpenseReceiptEmail(
+        InternetAddress to,
+        Receipt receipt,
+        byte[] pdf,
+        String baseUrl
+    ) implements Email {
+        public record Receipt(
+            long id,
+            String firstName,
+            String lastName,
+            String volunteerEmail,
+            String amount,
+            String description,
+            String receiptDate,
+            String event
+        ) {}
+
+        @Override
+        public EmailType type() {
+            return EmailType.EXPENSE_RECEIPT_PDF;
+        }
+
+        // where the admins approve or reject it
+        public String reviewLink() {
+            return baseUrl + "/admin/volunteers?pendingReceiptsOnly=true";
+        }
+
+        @Override
+        public Map<String, String> variables() {
+            var variables = new HashMap<String, String>();
+            variables.put("firstName", receipt.firstName());
+            variables.put("lastName", receipt.lastName());
+            variables.put("volunteerEmail", Objects.requireNonNullElse(receipt.volunteerEmail(), ""));
+            variables.put("amount", receipt.amount());
+            variables.put("description", receipt.description());
+            variables.put("receiptDate", receipt.receiptDate());
+            variables.put("event", Objects.requireNonNullElse(receipt.event(), ""));
+            variables.put("link", reviewLink());
+            return variables;
+        }
+
+        @Override
+        public Optional<Attachment> attachment() {
+            return Optional.of(new Attachment("recu-" + receipt.id() + ".pdf", "application/pdf", pdf));
+        }
+    }
+
     record EmailToSend(
         InternetAddress to,
         String subject,
         String plainText,
         String html,
-        Optional<byte[]> attachment
+        Optional<Attachment> attachment
     ) {}
 }

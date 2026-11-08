@@ -3,7 +3,9 @@ package org.montrealjug.billetterie.ui;
 
 import static org.montrealjug.billetterie.security.SecurityConfiguration.ADMIN_ROLE;
 import static org.montrealjug.billetterie.security.SecurityConfiguration.VOLUNTEER_SPACE;
+import static org.montrealjug.billetterie.ui.RegistrationController.retrieveBaseUrl;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -163,6 +165,7 @@ public class VolunteerSpaceController {
         @RequestParam(required = false) MultipartFile file,
         Principal principal,
         Model model,
+        HttpServletRequest request,
         HttpServletResponse response
     ) throws IOException {
         var volunteer = currentVolunteer(principal).orElseThrow(() ->
@@ -172,11 +175,22 @@ public class VolunteerSpaceController {
             var content = file == null || file.isEmpty() ? null : file.getBytes();
             expenseService.submit(
                 volunteer,
-                new ExpenseService.Submission(amount, description, purchaseDate, eventId, content)
+                new ExpenseService.Submission(amount, description, purchaseDate, eventId, content),
+                retrieveBaseUrl(request)
             );
         } catch (IllegalArgumentException e) {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             fillExpensesPage(model, volunteer, false, e.getMessage());
+            return "volunteer-expenses";
+        } catch (IllegalStateException e) {
+            // the PDF could not be emailed: nothing was saved
+            response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+            fillExpensesPage(
+                model,
+                volunteer,
+                false,
+                "Le reçu n'a pas pu être envoyé, réessayez dans quelques minutes. / The receipt could not be sent, please try again in a few minutes."
+            );
             return "volunteer-expenses";
         }
         return "redirect:" + VOLUNTEER_SPACE + "/expenses?sent=true";
@@ -205,6 +219,7 @@ public class VolunteerSpaceController {
         model.addAttribute("sent", sent);
         model.addAttribute("error", error);
         model.addAttribute("maxFileBytes", ExpenseService.MAX_FILE_BYTES);
+        model.addAttribute("receiptsEmail", expenseService.receiptsEmail());
     }
 
     // empty for an admin browsing the volunteer space; a volunteer who can't sign in anymore (deleted, no

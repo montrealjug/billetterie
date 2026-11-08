@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailModel.EmailType;
+import org.montrealjug.billetterie.email.EmailModel.ExpenseReceiptEmail;
 import org.montrealjug.billetterie.email.EmailModel.VolunteerMessageEmail;
 import org.montrealjug.billetterie.email.EmailService;
 import org.montrealjug.billetterie.entity.ExpenseReceipt;
@@ -167,20 +168,55 @@ class VolunteerExpensesAndAccountTest {
     }
 
     @Test
-    void a_pdf_receipt_is_downloaded_not_opened() {
+    void a_pdf_receipt_is_emailed_to_the_team_and_not_kept() {
         var volunteer = createVolunteer("receipt-pdf@test.org", "receipt-pdf");
-        sendReceipt(TestSessions.signIn("receipt-pdf", PASSWORD), "9.99", "PDF", "%PDF-1.7\n%%EOF".getBytes())
-            .then()
-            .statusCode(302);
-        var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId()).getFirst();
+        var pdf = "%PDF-1.7\n%%EOF".getBytes();
+        org.mockito.Mockito.doNothing().when(emailService).sendNow(ArgumentMatchers.any());
 
+        sendReceipt(TestSessions.signIn("receipt-pdf", PASSWORD), "9.99", "Piles", pdf).then().statusCode(302);
+
+        var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId()).getFirst();
+        var captor = ArgumentCaptor.forClass(Email.class);
+        verify(emailService).sendNow(captor.capture());
+        var email = (ExpenseReceiptEmail) captor.getValue();
+        assertThat(email.to().getAddress()).isEqualTo("quebec@devoxx4kids.org");
+        assertThat(email.receipt().amount()).contains("9,99");
+        assertThat(email.receipt().volunteerEmail()).isEqualTo("receipt-pdf@test.org");
+        assertThat(email.attachment()).hasValueSatisfying(attachment -> {
+            assertThat(attachment.contentType()).isEqualTo("application/pdf");
+            assertThat(attachment.content()).isEqualTo(pdf);
+        });
+        // the site keeps the expense to review it, never the PDF
         given()
             .spec(admin())
             .get("/admin/expenses/" + receipt.getId() + "/file")
             .then()
-            .statusCode(200)
-            .contentType("application/pdf")
-            .header("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment"));
+            .statusCode(404);
+        var receipts = given()
+            .spec(admin())
+            .get("/admin/volunteers/" + volunteer.getId() + "/expenses")
+            .then()
+            .extract()
+            .jsonPath();
+        assertThat(receipts.getString("[0].emailedTo")).isEqualTo("quebec@devoxx4kids.org");
+        assertThat(receipts.getString("[0].fileUrl")).isNull();
+    }
+
+    @Test
+    void a_pdf_that_could_not_be_emailed_is_not_saved() {
+        var volunteer = createVolunteer("receipt-lost@test.org", "receipt-lost");
+        org.mockito.Mockito.doThrow(new IllegalStateException("SMTP down"))
+            .when(emailService)
+            .sendNow(ArgumentMatchers.any());
+
+        assertThat(
+            sendReceipt(TestSessions.signIn("receipt-lost", PASSWORD), "5.00", "Piles", "%PDF-1.7".getBytes())
+                .then()
+                .statusCode(503)
+                .extract()
+                .asString()
+        ).contains("réessayez");
+        assertThat(receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId())).isEmpty();
     }
 
     @Test

@@ -231,8 +231,10 @@ OWASP cheat sheets (see `SecurityConfiguration`):
   them, ends their open sessions.
 * **Invitations**: a random token (256 bits), single use, valid 7 days; only its SHA-256 is stored.
 * **Expense receipts**: JPEG, PNG, WebP or PDF recognized by their first bytes (never by their name), 10 MB at
-  most, stored in the database, served with their checked type and `nosniff` (the photos shown, the PDFs downloaded, never opened as a page of the site); a volunteer only reads their
-  own receipts. The photos are resized and re-encoded in the browser before sending (no GPS metadata).
+  most. The photos are stored in the database and served with their checked type and `nosniff`; a volunteer only
+  reads their own receipts. The photos are resized and re-encoded in the browser before sending (no GPS metadata).
+  The PDFs are never stored: they are emailed, attached, to `EXPENSES_EMAIL` (default `quebec@devoxx4kids.org`),
+  synchronously, so a failed email saves nothing and the volunteer is asked to try again.
 * **Every endpoint**: `EndpointSecurityTest` reads all the routes from Spring MVC and checks that each one under
   `/admin` needs a signed in user and the CSRF token for a change, that a volunteer only reaches their space, and
   that the public routes are exactly the reviewed ones: a new public route fails the test until it is reviewed.

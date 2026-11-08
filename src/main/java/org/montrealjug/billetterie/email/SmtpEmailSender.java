@@ -37,7 +37,11 @@ class SmtpEmailSender implements EmailSender {
         helper.setText(email.plainText(), email.html());
         if (email.attachment().isPresent()) {
             var attachment = email.attachment().get();
-            helper.addAttachment("qrCode.jpg", () -> new ByteArrayInputStream(attachment), "image/jpeg");
+            helper.addAttachment(
+                attachment.fileName(),
+                () -> new ByteArrayInputStream(attachment.content()),
+                attachment.contentType()
+            );
         }
         LOGGER.info("Sending email with subject {} to {}", email.subject(), email.to());
         this.javaMailSender.send(msg);

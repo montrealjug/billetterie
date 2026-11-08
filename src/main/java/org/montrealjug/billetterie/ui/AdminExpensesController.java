@@ -61,8 +61,10 @@ public class AdminExpensesController {
         String status,
         String reason,
         String reviewer,
+        // the photo; null for a PDF, emailed to `emailedTo` and not kept by the site
         String fileUrl,
         boolean image,
+        String emailedTo,
         String submitted,
         Map<String, String> rejection
     ) {}
@@ -162,8 +164,9 @@ public class AdminExpensesController {
             receipt.getStatus().name(),
             receipt.getRejectionReason(),
             receipt.getReviewer(),
-            "/admin/expenses/" + receipt.getId() + "/file",
+            receipt.getFileType().isImage() ? "/admin/expenses/" + receipt.getId() + "/file" : null,
             receipt.getFileType().isImage(),
+            receipt.getFileType().isImage() ? null : expenseService.receiptsEmail(),
             DATE.format(receipt.getCreationTime().atZone(Event.ZONE)),
             Map.of("subject", texts.subject(), "body", texts.intro())
         );

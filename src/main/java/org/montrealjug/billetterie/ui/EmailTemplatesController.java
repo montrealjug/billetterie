@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import org.montrealjug.billetterie.email.EmailModel;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailModel.EmailType;
 import org.montrealjug.billetterie.email.EmailService;
@@ -64,6 +65,10 @@ public class EmailTemplatesController {
         Map.entry(
             EmailType.VOLUNTEER_RECEIPT_REJECTED,
             "Default message when an admin rejects an expense receipt (Volunteers page, editable before sending)."
+        ),
+        Map.entry(
+            EmailType.EXPENSE_RECEIPT_PDF,
+            "Sent to the team when a volunteer sends a PDF receipt: the PDF is attached, the site does not keep it."
         ),
         Map.entry(
             EmailType.BOOKER_PARTICIPANTS,
@@ -211,6 +216,21 @@ public class EmailTemplatesController {
         var noQrCode = new byte[0];
         return switch (type) {
             case AFTER_BOOKING -> Email.afterBooking(booker, event, new TreeSet<>());
+            case EXPENSE_RECEIPT_PDF -> Email.expenseReceipt(
+                "quebec@devoxx4kids.org",
+                new EmailModel.ExpenseReceiptEmail.Receipt(
+                    42,
+                    "Julie",
+                    "Exemple",
+                    "julie.exemple@example.com",
+                    "42,50 $",
+                    "Collations / Snacks",
+                    "07/11/2026",
+                    event.getTitle()
+                ),
+                new byte[0],
+                baseUrl
+            );
             case AFTER_REGISTRATION -> Email.afterRegistration(booker, baseUrl);
             case AFTER_PARTICIPANTS_CHANGES -> Email.afterParticipantsChanges(
                 booker,

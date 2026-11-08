@@ -9,6 +9,7 @@
 @param boolean sent = false
 @param String error = null
 @param int maxFileBytes
+@param String receiptsEmail = ""
 
 !{var dates = DateTimeFormatter.ofPattern("dd/MM/yyyy"); }
 !{var money = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.CANADA_FRENCH); }
@@ -76,6 +77,7 @@
                 <input type="file" id="file" name="file" required accept="image/jpeg,image/png,image/webp,application/pdf"
                        class="block w-full text-sm text-gray-700 file:mr-3 file:px-3 file:py-2 file:rounded-md file:border-0 file:bg-orange-100 file:text-orange-800">
                 <p class="text-xs text-gray-500 mt-1" id="file-help">10 Mo maximum. Les photos sont réduites avant l'envoi. / 10 MB max. Photos are resized before sending.</p>
+                <p class="text-xs text-gray-500 mt-1">📧 Un PDF n'est pas gardé par le site : il est envoyé directement par courriel à <b>${receiptsEmail}</b>. / A PDF is not kept by the site: it is emailed directly to <b>${receiptsEmail}</b>.</p>
                 <img id="file-preview" alt="Aperçu du reçu / Receipt preview" class="mt-2 max-h-64 rounded border border-gray-200" hidden>
             </div>
             <button type="submit" id="expense-submit"
@@ -97,8 +99,12 @@
                             <p class="font-medium">${money.format(receipt.getAmount())} · ${receipt.getDescription()}</p>
                             <p class="text-xs text-gray-500">
                                 ${receipt.getPurchaseDate().format(dates)}@if(receipt.getEvent() != null) · ${receipt.getEvent().getTitle()}@endif
-                                · <a class="text-blue-600 hover:underline" target="_blank" rel="noopener"
-                                     href="/admin/volunteer-space/expenses/${receipt.getId()}/file">voir / view</a>
+                                @if(receipt.getFileType().isImage())
+                                    · <a class="text-blue-600 hover:underline" target="_blank" rel="noopener"
+                                         href="/admin/volunteer-space/expenses/${receipt.getId()}/file">voir / view</a>
+                                @else
+                                    · 📧 PDF envoyé par courriel / PDF emailed
+                                @endif
                             </p>
                             @if(receipt.getStatus() == ExpenseReceipt.Status.REJECTED && receipt.getRejectionReason() != null)
                                 <p class="text-sm text-red-700 mt-1">${receipt.getRejectionReason()}</p>

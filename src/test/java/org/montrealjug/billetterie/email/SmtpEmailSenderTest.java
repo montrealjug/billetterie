@@ -217,7 +217,7 @@ class SmtpEmailSenderTest {
             withoutAttachment.subject(),
             withoutAttachment.plainText(),
             withoutAttachment.html(),
-            Optional.of(attachment)
+            Optional.of(EmailModel.Attachment.qrCode(attachment))
         );
     }
 }

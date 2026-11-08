@@ -36,6 +36,20 @@ public class EmailService {
         }
     }
 
+    /**
+     * Sends an email now, in the caller's thread: for the emails that must not be lost silently (a receipt the site
+     * does not keep), so the caller can tell the user and let them try again.
+     * @throws IllegalStateException if the email could not be sent
+     */
+    public void sendNow(Email email) {
+        try {
+            this.emailSender.send(this.emailWriter.write(email));
+        } catch (Exception e) {
+            LOGGER.error("error while sending email", e);
+            throw new IllegalStateException("The email could not be sent", e);
+        }
+    }
+
     // renders an email without sending it, with the given (possibly unsaved) texts: used by the admin preview
     public EmailPreview preview(Email email, EmailTexts texts) {
         var written = this.emailWriter.write(email, texts);
