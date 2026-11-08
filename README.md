@@ -26,7 +26,7 @@ because, well, we can't decide which domain to use 🤷
   look at the data (charts by year or event).
 - **Volunteers**: answer for each event and choose their meal with their personal link; with an account (created
   from an emailed invitation), they sign in to the event of the day, comment on the children or report an issue to
-  the admins, give their feedback, and send the photos of their expense receipts.
+  the admins, give their feedback, and send their expense receipts (emailed to the team, never stored).
 
 See [RELEASE_NOTES.md](./RELEASE_NOTES.md) for the details of the latest features.
 
@@ -230,11 +230,18 @@ OWASP cheat sheets (see `SecurityConfiguration`):
   common password, not containing the username. Changing the password or the username of a volunteer, or deleting
   them, ends their open sessions.
 * **Invitations**: a random token (256 bits), single use, valid 7 days; only its SHA-256 is stored.
-* **Expense receipts**: JPEG, PNG, WebP or PDF recognized by their first bytes (never by their name), 10 MB at
-  most. The photos are stored in the database and served with their checked type and `nosniff`; a volunteer only
-  reads their own receipts. The photos are resized and re-encoded in the browser before sending (no GPS metadata).
-  The PDFs are never stored: they are emailed, attached, to `EXPENSES_EMAIL` (default `quebec@devoxx4kids.org`),
-  synchronously, so a failed email saves nothing and the volunteer is asked to try again.
+* **Expense receipts**: required, JPEG, PNG, WebP or PDF recognized by their first bytes (never by their name),
+  10 MB at most, 20 per day and per volunteer. **No receipt is stored**, photo or PDF: it is emailed, attached, to
+  `EXPENSES_EMAIL` (default `quebec@devoxx4kids.org`), synchronously, so a failed email saves nothing and the
+  volunteer is asked to try again. The photos are resized and re-encoded in the browser before sending (no GPS
+  metadata).
+* **Editable emails**: the admins write the whole text of each email (`EmailBody`): the variables, the lists,
+  the buttons and the separators are the only markup, everything else is HTML-escaped, and a button only links
+  to an `http`/`https` address.
+* **Bulk emails**: the promotion of the active event only goes to confirmed addresses, never to the blacklist.
+  A *Delay sending* checkbox spaces the emails out (`app.mail.throttle-per-minute`, `MAIL_THROTTLE_PER_MINUTE`,
+  50 per minute by default); the queue is in memory (lost if the app restarts) and a daily cap of the provider
+  is not enforced.
 * **Every endpoint**: `EndpointSecurityTest` reads all the routes from Spring MVC and checks that each one under
   `/admin` needs a signed in user and the CSRF token for a change, that a volunteer only reaches their space, and
   that the public routes are exactly the reviewed ones: a new public route fails the test until it is reviewed.

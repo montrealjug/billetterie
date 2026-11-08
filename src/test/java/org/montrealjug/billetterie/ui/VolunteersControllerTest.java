@@ -240,14 +240,17 @@ class VolunteersControllerTest {
             .redirects()
             .follow(false)
             .formParam("subject", "Merci {firstName} !")
-            .formParam("intro", "Custom thanks")
-            .formParam("outro", "")
+            .formParam("heading", "Merci !")
+            .formParam("body", "Custom thanks {firstName}\n[Ma page]({link})")
             .post("/admin/email-templates/VOLUNTEER_CHECKED_IN")
             .then()
             .statusCode(302);
 
         assertThat(emailTemplateService.effective(EmailType.VOLUNTEER_CHECKED_IN).subject()).isEqualTo(
             "Merci {firstName} !"
+        );
+        assertThat(emailTemplateService.effective(EmailType.VOLUNTEER_CHECKED_IN).body()).isEqualTo(
+            "Custom thanks {firstName}\n[Ma page]({link})"
         );
         assertThat(adminPage("/admin/email-templates")).contains("Merci {firstName} !", "customized");
 

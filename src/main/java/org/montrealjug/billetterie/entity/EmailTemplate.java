@@ -4,7 +4,7 @@ package org.montrealjug.billetterie.entity;
 import jakarta.persistence.*;
 import java.time.Instant;
 
-// admin customization of an email type (subject, intro and outro texts); no row = the default texts are used
+// admin customization of an email type: the whole email (subject, heading, body); no row = the default texts
 @Entity
 public class EmailTemplate {
 
@@ -15,11 +15,12 @@ public class EmailTemplate {
     @Column(length = 500)
     private String subject;
 
-    @Column(columnDefinition = "TEXT")
-    private String intro;
+    // the big title of the HTML version
+    @Column(length = 500)
+    private String heading;
 
     @Column(columnDefinition = "TEXT")
-    private String outro;
+    private String body;
 
     private Instant updateTime = Instant.now();
 
@@ -39,20 +40,20 @@ public class EmailTemplate {
         this.subject = subject;
     }
 
-    public String getIntro() {
-        return intro;
+    public String getHeading() {
+        return heading;
     }
 
-    public void setIntro(String intro) {
-        this.intro = intro;
+    public void setHeading(String heading) {
+        this.heading = heading;
     }
 
-    public String getOutro() {
-        return outro;
+    public String getBody() {
+        return body;
     }
 
-    public void setOutro(String outro) {
-        this.outro = outro;
+    public void setBody(String body) {
+        this.body = body;
     }
 
     public Instant getUpdateTime() {

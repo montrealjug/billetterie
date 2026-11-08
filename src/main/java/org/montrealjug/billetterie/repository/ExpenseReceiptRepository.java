@@ -11,10 +11,18 @@ public interface ExpenseReceiptRepository extends CrudRepository<ExpenseReceipt,
     @EntityGraph(attributePaths = { "event", "volunteer" })
     List<ExpenseReceipt> findByVolunteerIdOrderByCreationTimeDesc(long volunteerId);
 
-    // the number of receipts to review, per volunteer id
+    // per volunteer id and status, the number of receipts still to handle: to review, or approved and not reimbursed
     @Query(
-        "select r.volunteer.id, count(r) from ExpenseReceipt r " +
-            "where r.status = org.montrealjug.billetterie.entity.ExpenseReceipt.Status.PENDING group by r.volunteer.id"
+        "select r.volunteer.id, r.status, count(r) from ExpenseReceipt r " +
+            "where r.reimbursedTime is null " +
+            "and r.status <> org.montrealjug.billetterie.entity.ExpenseReceipt.Status.REJECTED " +
+            "group by r.volunteer.id, r.status"
     )
-    List<Object[]> countPendingByVolunteer();
+    List<Object[]> countToHandleByVolunteerAndStatus();
+
+    long countByVolunteerIdAndCreationTimeAfter(long volunteerId, java.time.Instant since);
+
+    // all the receipts, with their event: the Data page
+    @EntityGraph(attributePaths = { "event" })
+    List<ExpenseReceipt> findAllByOrderByPurchaseDateAsc();
 }

@@ -183,7 +183,7 @@ public class VolunteerSpaceController {
             fillExpensesPage(model, volunteer, false, e.getMessage());
             return "volunteer-expenses";
         } catch (IllegalStateException e) {
-            // the PDF could not be emailed: nothing was saved
+            // the receipt could not be emailed: nothing was saved
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
             fillExpensesPage(
                 model,
@@ -194,22 +194,6 @@ public class VolunteerSpaceController {
             return "volunteer-expenses";
         }
         return "redirect:" + VOLUNTEER_SPACE + "/expenses?sent=true";
-    }
-
-    // the file of one of the volunteer's own receipts
-    @GetMapping("/expenses/{receiptId}/file")
-    @ResponseBody
-    public ResponseEntity<byte[]> expenseFile(@PathVariable long receiptId, Principal principal) {
-        var ownerId = currentVolunteer(principal).map(Volunteer::getId).orElse(null);
-        if (ownerId == null) {
-            return ResponseEntity.status(HttpStatus.SEE_OTHER)
-                .header("Location", "/admin/expenses/" + receiptId + "/file")
-                .build();
-        }
-        return expenseService
-            .file(receiptId, ownerId)
-            .map(ReceiptFiles::response)
-            .orElseThrow(() -> new EntityNotFoundException("Receipt not found"));
     }
 
     private void fillExpensesPage(Model model, Volunteer volunteer, boolean sent, String error) {

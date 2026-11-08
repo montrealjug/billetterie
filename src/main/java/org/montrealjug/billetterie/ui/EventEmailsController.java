@@ -49,7 +49,8 @@ public class EventEmailsController {
         this.emailService = emailService;
     }
 
-    public record SendEmailRequest(Audience audience, String subject, String body) {}
+    // `throttled`: sent gradually (see `EmailService.sendEmails`)
+    public record SendEmailRequest(Audience audience, String subject, String body, Boolean throttled) {}
 
     @PostMapping("/send-email")
     @Transactional(readOnly = true)
@@ -77,7 +78,7 @@ public class EventEmailsController {
                 Email.bookerMessage(type, booker, event, sendEmailRequest.subject(), sendEmailRequest.body(), baseUrl)
             )
             .toList();
-        emailService.sendEmails(emails);
+        emailService.sendEmails(emails, null, Boolean.TRUE.equals(sendEmailRequest.throttled()));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", emails.size()));
     }
 

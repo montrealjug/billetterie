@@ -6,11 +6,9 @@ import static org.montrealjug.billetterie.ui.Utils.isBlank;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
-import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.hibernate.Hibernate;
 import org.montrealjug.billetterie.email.EmailModel.Email;
@@ -21,8 +19,8 @@ import org.montrealjug.billetterie.email.EmailTexts;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.ExpenseReceipt;
 import org.montrealjug.billetterie.entity.Volunteer;
-import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.service.ExpenseService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -61,11 +59,13 @@ public class AdminExpensesController {
         String status,
         String reason,
         String reviewer,
-        // the photo; null for a PDF, emailed to `emailedTo` and not kept by the site
-        String fileUrl,
-        boolean image,
+        // the receipt is not kept by the site: it was emailed there when the expense was sent
         String emailedTo,
+        String fileType,
         String submitted,
+        boolean toReimburse,
+        String reimbursedBy,
+        String reimbursedOn,
         Map<String, String> rejection
     ) {}
 
@@ -76,22 +76,39 @@ public class AdminExpensesController {
         return expenseService
             .receiptsOf(volunteerId)
             .stream()
-            .sorted((a, b) -> Boolean.compare(b.isPending(), a.isPending()))
+            // what is left to do first: to review, then to reimburse
+            .sorted((a, b) -> Integer.compare(rank(a), rank(b)))
             .map(receipt -> view(receipt, texts))
             .toList();
     }
 
-    @GetMapping("/expenses/{receiptId}/file")
-    public ResponseEntity<byte[]> file(@PathVariable long receiptId) {
-        return expenseService
-            .file(receiptId, null)
-            .map(ReceiptFiles::response)
-            .orElseThrow(() -> new EntityNotFoundException("Receipt not found"));
+    private static int rank(ExpenseReceipt receipt) {
+        return receipt.isPending() ? 0 : receipt.isToReimburse() ? 1 : 2;
     }
 
     @PostMapping("/expenses/{receiptId}/approve")
-    public ReceiptView approve(@PathVariable long receiptId, Principal principal) {
-        return view(expenseService.approve(receiptId, principal.getName()), EmailTexts.NONE);
+    public ResponseEntity<?> approve(@PathVariable long receiptId, Principal principal) {
+        try {
+            return ResponseEntity.ok(view(expenseService.approve(receiptId, principal.getName()), EmailTexts.NONE));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    public record ReimburseRequest(String reimbursedBy) {}
+
+    // an organizer paid back an approved expense: who (their first name, free text)
+    @PostMapping("/expenses/{receiptId}/reimburse")
+    public ResponseEntity<?> reimburse(@PathVariable long receiptId, @RequestBody ReimburseRequest reimburseRequest) {
+        try {
+            return ResponseEntity.ok(
+                view(expenseService.reimburse(receiptId, reimburseRequest.reimbursedBy()), EmailTexts.NONE)
+            );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+        }
     }
 
     public record RejectRequest(String reason, boolean sendEmail, String subject, String body) {}
@@ -112,6 +129,8 @@ public class AdminExpensesController {
             receipt = expenseService.reject(receiptId, principal.getName(), rejectRequest.reason());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
         }
         // the email is written after this request (asynchronously): no lazy proxies in it
         var volunteer = (Volunteer) Hibernate.unproxy(receipt.getVolunteer());
@@ -137,7 +156,7 @@ public class AdminExpensesController {
     // the values of the rejection email's `{variables}`
     static Map<String, String> variables(ExpenseReceipt receipt) {
         var variables = new HashMap<String, String>();
-        variables.put("amount", NumberFormat.getCurrencyInstance(Locale.CANADA_FRENCH).format(receipt.getAmount()));
+        variables.put("amount", ExpenseService.money(receipt.getAmount()));
         variables.put("description", receipt.getDescription());
         variables.put("receiptDate", DATE.format(receipt.getPurchaseDate()));
         variables.put("reason", receipt.getRejectionReason() == null ? "" : receipt.getRejectionReason());
@@ -164,11 +183,13 @@ public class AdminExpensesController {
             receipt.getStatus().name(),
             receipt.getRejectionReason(),
             receipt.getReviewer(),
-            receipt.getFileType().isImage() ? "/admin/expenses/" + receipt.getId() + "/file" : null,
-            receipt.getFileType().isImage(),
-            receipt.getFileType().isImage() ? null : expenseService.receiptsEmail(),
+            expenseService.receiptsEmail(),
+            receipt.getFileType().isImage() ? "photo" : "PDF",
             DATE.format(receipt.getCreationTime().atZone(Event.ZONE)),
-            Map.of("subject", texts.subject(), "body", texts.intro())
+            receipt.isToReimburse(),
+            receipt.getReimbursedBy(),
+            receipt.isReimbursed() ? DATE.format(receipt.getReimbursedTime().atZone(Event.ZONE)) : null,
+            Map.of("subject", texts.subject(), "body", texts.body())
         );
     }
 }

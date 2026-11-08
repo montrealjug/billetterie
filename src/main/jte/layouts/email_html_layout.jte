@@ -129,11 +129,6 @@
                   <h1>${h1}</h1>
                 </td>
               </tr>
-              <tr>
-                <td>
-                  <span class="italic-grey">The English version will follow</span>
-                </td>
-              </tr>
             </tbody>
           </table>
         </header>

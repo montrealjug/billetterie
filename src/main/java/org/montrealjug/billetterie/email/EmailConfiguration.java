@@ -60,11 +60,12 @@ class EmailConfiguration {
     EmailService emailService(
         EmailSender emailSender,
         TemplateEngine templateEngine,
-        EmailTemplateService emailTemplateService
+        EmailTemplateService emailTemplateService,
+        EmailProperties emailProperties
     ) {
         // the texts edited by the admins are used when sending
         var emailWriter = new EmailWriter(templateEngine, emailTemplateService::effective);
-        return new EmailService(emailSender, emailWriter);
+        return new EmailService(emailSender, emailWriter, emailProperties.throttlePerMinute());
     }
 
     @Validated
@@ -72,7 +73,9 @@ class EmailConfiguration {
     record EmailProperties(
         @DefaultValue("SMTP") EmailMode mode,
         @Valid @NotNull @NestedConfigurationProperty EmailAddress from,
-        @Valid @NotNull @NestedConfigurationProperty EmailAddress replyTo
+        @Valid @NotNull @NestedConfigurationProperty EmailAddress replyTo,
+        // a throttled sending (the option of the sending popups) sends at most this number of emails per minute
+        @DefaultValue("50") int throttlePerMinute
     ) {}
 
     enum EmailMode {

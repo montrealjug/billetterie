@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import gg.jte.TemplateEngine;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.montrealjug.billetterie.email.EmailModel.Email;
@@ -15,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
-// the texts editable by the admins: subject, intro and outro around the generated content
+// the whole email is editable by the admins: subject, heading and body, with variables, lists and buttons
 @SpringBootTest
 class EmailTextsTest {
 
@@ -33,13 +34,48 @@ class EmailTextsTest {
     }
 
     @Test
-    void toHtml_should_escape_and_keep_line_breaks() {
-        assertThat(EmailTexts.toHtml("<b>a</b>\r\nb")).isEqualTo("&lt;b&gt;a&lt;/b&gt;<br>b");
+    void the_body_has_paragraphs_lists_buttons_and_separators() {
+        var body = EmailBody.render(
+            "Bonjour {firstName},\nligne 2\n\n{children}\n[Voir <mes> enfants]({link})\n---\nHi",
+            Map.of("firstName", "Julie", "link", "https://billetterie.test/bookings/abc"),
+            Map.of("children", EmailBody.Block.list(List.of("Léa (7 ans)", "Tom <script>")))
+        );
+
+        assertThat(body.html())
+            .contains("<tr><td>Bonjour Julie,<br>ligne 2</td></tr>")
+            .contains("<li>L&eacute;a (7 ans)</li><li>Tom &lt;script&gt;</li>")
+            .contains("href=\"https://billetterie.test/bookings/abc\"")
+            .contains(">Voir &lt;mes&gt; enfants</a>")
+            .contains("<hr");
+        assertThat(body.plain())
+            .contains("Bonjour Julie,\nligne 2")
+            .contains("- Léa (7 ans)\n- Tom <script>")
+            .contains("Voir <mes> enfants : https://billetterie.test/bookings/abc")
+            .contains("---\nHi");
     }
 
     @Test
-    void write_should_use_custom_subject_intro_and_outro_with_variables() {
-        var custom = new EmailTexts("Bonjour {firstName}", "Intro pour {firstName} {lastName}", "Outro <signature>");
+    void the_text_of_the_admins_and_users_is_never_read_as_html() {
+        var body = EmailBody.render(
+            "<b>{firstName}</b>\n[Click](javascript:alert(1))",
+            Map.of("firstName", "<img src=x onerror=alert(1)>"),
+            Map.of()
+        );
+
+        assertThat(body.html())
+            .contains("&lt;b&gt;&lt;img src=x onerror=alert(1)&gt;&lt;/b&gt;")
+            // a button only links to a web page: anything else stays text
+            .doesNotContain("href=\"javascript")
+            .contains("[Click](javascript:alert(1))");
+    }
+
+    @Test
+    void write_should_use_the_custom_subject_heading_and_body_with_variables() {
+        var custom = new EmailTexts(
+            "Bonjour {firstName}",
+            "Titre de {firstName}",
+            "Texte pour {firstName} {lastName}\n\n[Inscrire mes enfants]({link})"
+        );
         var writer = new EmailWriter(templateEngine, type -> custom);
         var email = EmailWriterTest.forReturningBooker();
         var variables = email.variables();
@@ -49,12 +85,27 @@ class EmailTextsTest {
         var firstName = variables.get("firstName");
         assertThat(written.subject()).isEqualTo("Bonjour " + firstName);
         assertThat(written.plainText().strip())
-            .startsWith("Intro pour " + firstName + " " + variables.get("lastName"))
-            .contains("Outro <signature>");
+            .startsWith("Texte pour " + firstName + " " + variables.get("lastName"))
+            .contains("Inscrire mes enfants : " + variables.get("link"));
         assertThat(written.html())
-            .contains("Intro pour " + firstName)
-            // the admin's text is escaped in html
-            .contains("Outro &lt;signature&gt;");
+            .contains("<h1>Titre de " + firstName + "</h1>")
+            .contains("Inscrire mes enfants</a>");
+    }
+
+    @Test
+    void every_email_type_has_default_texts_with_a_body() {
+        for (var type : EmailType.values()) {
+            var defaults = EmailTemplateService.defaults(messageSource, type);
+            assertThat(defaults.subject())
+                .as(type + " subject")
+                .isNotBlank();
+            assertThat(defaults.heading())
+                .as(type + " heading")
+                .isNotBlank();
+            assertThat(defaults.body())
+                .as(type + " body")
+                .isNotBlank();
+        }
     }
 
     @Test
@@ -73,7 +124,7 @@ class EmailTextsTest {
             volunteer,
             event,
             "Aide pour {event}",
-            "Bonjour {firstName}, rendez-vous le {eventDate} : {link}",
+            "Bonjour {firstName}, rendez-vous le {eventDate}\n[Ma page]({link})",
             "https://billetterie.test"
         );
 
@@ -81,9 +132,8 @@ class EmailTextsTest {
 
         assertThat(written.subject()).isEqualTo("Aide pour Atelier de mai");
         assertThat(written.plainText())
-            .contains("Bonjour Julie, rendez-vous le 16/05/2026 : https://billetterie.test/volunteers/signature")
-            // default signature from messages.properties
-            .contains("L'équipe Devoxx4Kids Québec");
+            .contains("Bonjour Julie, rendez-vous le 16/05/2026")
+            .contains("Ma page : https://billetterie.test/volunteers/signature");
         assertThat(written.html()).contains("https://billetterie.test/volunteers/signature");
         assertThat(written.to().getAddress()).isEqualTo("julie@example.com");
     }

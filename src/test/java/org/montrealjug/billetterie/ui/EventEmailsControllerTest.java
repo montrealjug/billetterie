@@ -120,7 +120,7 @@ class EventEmailsControllerTest {
         assertThat(email.type()).isEqualTo(EmailType.BOOKER_DIRECT);
         assertThat(email.subjectOverride()).contains("Question");
         // a direct message is only what the admin wrote
-        assertThat(email.withRegistrationLink()).isFalse();
+        assertThat(email.bodyText()).isEqualTo("Hello");
     }
 
     private int send(Event event, String audience) {

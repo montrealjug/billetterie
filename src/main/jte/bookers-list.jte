@@ -13,6 +13,13 @@
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
 <%-- number of open alerts (reported by the volunteers) of each booker: one ⚠️ each --%>
 @param java.util.Map<String, Long> openAlerts = java.util.Map.of()
+<%-- the emails of the sending popups (subject and body), with the active event's values --%>
+@param org.montrealjug.billetterie.email.EmailTexts reminderTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@param org.montrealjug.billetterie.email.EmailTexts noParticipantTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@param org.montrealjug.billetterie.email.EmailTexts promotionTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@param int promotionCount = 0
+@param long promotionNoShowCount = 0
+@param int throttlePerMinute = 50
 
 @template.layouts.admin_layout(title = "Booker List",content = @`
 
@@ -49,11 +56,15 @@
                    class="bg-green-500 text-white font-medium px-3 py-1.5 rounded hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
                     Add booker
                 </a>
-                <button onclick="displayReminderEmailModal('participants')"
+                <button type="button" onclick="openBookersEmail('promotion')"
+                   class="bg-orange-500 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
+                    Contact all bookers for the active event
+                </button>
+                <button type="button" onclick="openBookersEmail('participants')"
                    class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
                     Send reminder to all bookers for active event
                 </button>
-                <button onclick="displayReminderEmailModal('noParticipants')"
+                <button type="button" onclick="openBookersEmail('noParticipants')"
                    class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
                     Contact recent bookers without registrations
                 </button>
@@ -146,6 +157,46 @@
 </div>
 
 @template.layouts.volunteer_note_script()
+<%-- the emails sent from this page (see openBookersEmail) --%>
+<div hidden id="bookers-email-data" data-promotion-count="${promotionCount}" data-promotion-no-show-count="${promotionNoShowCount}"></div>
+<textarea hidden id="bookers-email-default-promotion-subject">${promotionTexts.subject()}</textarea>
+<textarea hidden id="bookers-email-default-promotion-body">${promotionTexts.body()}</textarea>
+<textarea hidden id="bookers-email-default-participants-subject">${reminderTexts.subject()}</textarea>
+<textarea hidden id="bookers-email-default-participants-body">${reminderTexts.body()}</textarea>
+<textarea hidden id="bookers-email-default-noParticipants-subject">${noParticipantTexts.subject()}</textarea>
+<textarea hidden id="bookers-email-default-noParticipants-body">${noParticipantTexts.body()}</textarea>
+<div id="bookers-email-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-2">
+    <div class="bg-white rounded shadow-lg w-full max-w-2xl max-h-[92vh] overflow-y-auto p-4 space-y-3">
+        <h2 class="text-lg font-semibold text-gray-800" id="bookers-email-title"></h2>
+        <p class="text-sm text-gray-600" id="bookers-email-recipients"></p>
+        <label id="bookers-email-no-shows-row" class="flex items-center gap-2 text-sm cursor-pointer select-none">
+            <input type="checkbox" id="bookers-email-no-shows" class="h-4 w-4 cursor-pointer" checked>
+            <span>Include the bookers registered but who never came (no check-in)</span>
+        </label>
+        <div>
+            <label for="bookers-email-subject" class="block text-sm text-gray-700 mb-1">Subject</label>
+            <input type="text" id="bookers-email-subject"
+                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring focus:ring-blue-300">
+        </div>
+        <div>
+            <label for="bookers-email-body" class="block text-sm text-gray-700 mb-1">Email</label>
+            <textarea id="bookers-email-body" rows="14"
+                      class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring focus:ring-blue-300"></textarea>
+            <p class="text-xs text-gray-500">{firstName}, {link}, the lists of children... are replaced for each booker. The default email is edited in the Emails page.</p>
+        </div>
+        <label class="flex items-center gap-2 text-sm cursor-pointer select-none">
+            <input type="checkbox" id="bookers-email-throttled" class="h-4 w-4 cursor-pointer">
+            <span>Send gradually (${throttlePerMinute} emails per minute at most), to stay under the limits of the email provider</span>
+        </label>
+        <p class="text-sm hidden" id="bookers-email-message"></p>
+        <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeBookersEmail()" class="bg-gray-200 text-gray-800 px-3 py-1.5 rounded hover:bg-gray-300">Close</button>
+            <button type="button" id="bookers-email-send" onclick="sendBookersEmail()"
+                    class="bg-red-500 text-white px-3 py-1.5 rounded hover:bg-red-600">Send</button>
+        </div>
+    </div>
+</div>
+
 <%-- notes of the volunteers about the booker's children --%>
 <div id="booker-notes-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-2">
     <div class="bg-white rounded-lg shadow-md p-4 md:p-6 w-full max-w-lg max-h-full overflow-y-auto">
@@ -228,94 +279,88 @@
         });
     })();
 
-    // the reminder emails that can be sent from this page
-    const REMINDERS = {
+    // the emails sent from this page: shown (and editable) before sending, as the ones of the Events page
+    const BOOKER_EMAILS = {
+        promotion: {
+            title: "Contact all bookers for the active event",
+            recipients: includeNoShows => (includeNoShows ? PROMOTION_COUNT : PROMOTION_COUNT - PROMOTION_NO_SHOW_COUNT)
+                + " booker(s): everyone with a confirmed email, but the blacklisted ones",
+            url: "/admin/bookers/contactAllBookers",
+            withNoShows: true,
+        },
         participants: {
-            title: "Send Reminder Email",
-            question: "Are you sure you want to send a reminder email to all bookers registered for the active event?",
+            title: "Send the last reminder",
+            recipients: () => "The bookers with children registered to the active event (with their list of children and their QR code)",
             url: "/admin/bookers/sendReminderEmail",
-            successMessage: () => "Successfully triggered reminder emails",
+            withNoShows: false,
         },
         noParticipants: {
-            title: "Contact Recent Bookers",
-            question: "Are you sure you want to send an email to all bookers who registered their email since the previous event, but no participant to the active event?",
+            title: "Contact recent bookers without registrations",
+            recipients: () => "The bookers who registered their email since the previous event, but no child to the active event (not the blacklisted ones)",
             url: "/admin/bookers/sendNoParticipantReminderEmail",
-            successMessage: (body) => "Successfully triggered " + body.count + " email(s)",
+            withNoShows: false,
         },
     };
-    let currentReminder = null;
+    const PROMOTION_COUNT = Number(document.getElementById("bookers-email-data").dataset.promotionCount);
+    const PROMOTION_NO_SHOW_COUNT = Number(document.getElementById("bookers-email-data").dataset.promotionNoShowCount);
+    const bookersEmailModal = document.getElementById("bookers-email-modal");
+    let currentBookersEmail = null;
 
-    function displayReminderEmailModal(reminderKey) {
-        currentReminder = REMINDERS[reminderKey];
-        // Create the modal elements
-        const modal = document.createElement("div");
-        modal.id = "reminder-email-modal";
-        modal.className = "fixed inset-0 flex items-center justify-center bg-black/50 z-50";
-        @raw
-        modal.innerHTML = `
-        <div class="bg-white rounded-lg shadow-md p-6 w-96">
-            <h2 id="reminder-email-title" class="text-lg font-semibold text-gray-800 mb-4"></h2>
-            <p id="reminder-email-question" class="text-gray-800 text-sm mb-4"></p>
-            <div id="modal-message" class="text-green-500 text-sm mb-4 hidden"></div>
-            <div class="flex justify-end gap-2">
-                <button id="reminder-email-cancel" type="button" onclick="closeReminderEmailModal()" class="bg-gray-300 text-gray-700 px-3 py-1 rounded hover:bg-gray-400 focus:outline-none focus:ring">Cancel</button>
-                <button id="reminder-email-send" type="button" onclick="sendReminderEmail()" class="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">Send</button>
-            </div>
-        </div>
-        `;
-        @endraw
-        modal.querySelector("#reminder-email-title").textContent = currentReminder.title;
-        modal.querySelector("#reminder-email-question").textContent = currentReminder.question;
-        // add the modal in DOM
-        document.body.appendChild(modal);
+    function openBookersEmail(key) {
+        currentBookersEmail = { key, ...BOOKER_EMAILS[key] };
+        document.getElementById("bookers-email-title").textContent = currentBookersEmail.title;
+        document.getElementById("bookers-email-subject").value = document.getElementById("bookers-email-default-" + key + "-subject").value;
+        document.getElementById("bookers-email-body").value = document.getElementById("bookers-email-default-" + key + "-body").value;
+        document.getElementById("bookers-email-no-shows-row").hidden = !currentBookersEmail.withNoShows;
+        document.getElementById("bookers-email-no-shows").checked = true;
+        document.getElementById("bookers-email-throttled").checked = false;
+        updateBookersRecipients();
+        const message = document.getElementById("bookers-email-message");
+        message.className = "text-sm hidden";
+        document.getElementById("bookers-email-send").disabled = false;
+        bookersEmailModal.classList.replace("hidden", "flex");
     }
 
-    function closeReminderEmailModal() {
-        const modal = document.getElementById("reminder-email-modal");
-        if (modal) {
-            modal.remove();
+    function updateBookersRecipients() {
+        document.getElementById("bookers-email-recipients").textContent =
+            currentBookersEmail.recipients(document.getElementById("bookers-email-no-shows").checked);
+    }
+    document.getElementById("bookers-email-no-shows").addEventListener("change", updateBookersRecipients);
+
+    function closeBookersEmail() {
+        bookersEmailModal.classList.replace("flex", "hidden");
+    }
+
+    async function sendBookersEmail() {
+        const message = document.getElementById("bookers-email-message");
+        const send = document.getElementById("bookers-email-send");
+        const subject = document.getElementById("bookers-email-subject").value.trim();
+        const body = document.getElementById("bookers-email-body").value;
+        if (!subject || !body.trim()) {
+            message.textContent = "Subject and message are required.";
+            message.className = "text-sm text-red-600";
+            return;
         }
-    }
-
-    function showReminderError(message) {
-        const modalMessage = document.getElementById("modal-message");
-        modalMessage.textContent = message;
-        modalMessage.classList.remove("hidden");
-        modalMessage.classList.add("text-red-500");
-        modalMessage.classList.remove("text-green-500");
-        document.getElementById("reminder-email-send").disabled = false;
-        document.getElementById("reminder-email-cancel").disabled = false;
-    }
-
-    async function sendReminderEmail() {
-        const sendButton = document.getElementById("reminder-email-send");
-        const cancelButton = document.getElementById("reminder-email-cancel");
-        const modalMessage = document.getElementById("modal-message");
-        try {
-            // Disable buttons while processing
-            sendButton.disabled = true;
-            cancelButton.disabled = true;
-
-            const response = await fetch(currentReminder.url, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                }
-            });
-
-            if (response.status === 201) {
-                const body = await response.json().catch(() => ({}));
-                modalMessage.textContent = currentReminder.successMessage(body);
-                modalMessage.classList.remove("hidden");
-                // the emails are sent: only allow closing the modal
-                cancelButton.disabled = false;
-                sendButton.disabled = true;
-            } else {
-                showReminderError("Error sending reminder emails. Please try again.");
-            }
-        } catch (error) {
-            console.error("Error sending reminder emails:", error);
-            showReminderError("An error occurred. Please try again.");
+        send.disabled = true;
+        const response = await fetch(currentBookersEmail.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                subject,
+                body,
+                throttled: document.getElementById("bookers-email-throttled").checked,
+                includeNoShows: document.getElementById("bookers-email-no-shows").checked,
+            }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 201) {
+            message.textContent = result.count + " email(s) on their way"
+                + (document.getElementById("bookers-email-throttled").checked ? ", sent gradually" : "") + ".";
+            message.className = "text-sm text-green-700";
+        } else {
+            message.textContent = result.message || "The emails could not be sent. Please try again.";
+            message.className = "text-sm text-red-600";
+            send.disabled = false;
         }
     }
 </script>

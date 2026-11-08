@@ -76,11 +76,11 @@ public class VolunteersController {
         Map<Long, VolunteerParticipation> participations =
             activeEvent == null ? Map.of() : volunteerService.participationsByVolunteer(activeEvent);
         var counts = volunteerService.checkedInEventCounts();
-        var pendingReceipts = expenseService.pendingCountsByVolunteer();
+        var receiptsToHandle = expenseService.toHandleByVolunteer();
         var rows = volunteerService
             .volunteers()
             .stream()
-            .filter(volunteer -> !pendingReceiptsOnly || pendingReceipts.containsKey(volunteer.getId()))
+            .filter(volunteer -> !pendingReceiptsOnly || receiptsToHandle.containsKey(volunteer.getId()))
             .map(volunteer ->
                 new VolunteerRow(
                     volunteer,
@@ -90,7 +90,7 @@ public class VolunteersController {
             )
             .toList();
         model.addAttribute("rows", rows);
-        model.addAttribute("pendingReceipts", pendingReceipts);
+        model.addAttribute("receiptsToHandle", receiptsToHandle);
         model.addAttribute("pendingReceiptsOnly", pendingReceiptsOnly);
         model.addAttribute("activeEvent", activeEvent);
         model.addAttribute("mealOptions", activeEvent == null ? List.of() : volunteerService.mealOptions(activeEvent));
@@ -263,7 +263,7 @@ public class VolunteersController {
                 volunteer,
                 null,
                 texts.subject(),
-                texts.intro(),
+                texts.body(),
                 retrieveBaseUrl(request),
                 invitation.linkPath(),
                 Map.of("username", volunteer.getEmail())
@@ -272,7 +272,7 @@ public class VolunteersController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("email", volunteer.getEmail()));
     }
 
-    public record SendEmailRequest(@NotNull Audience audience, String subject, String body) {}
+    public record SendEmailRequest(@NotNull Audience audience, String subject, String body, Boolean throttled) {}
 
     @PostMapping("/send-email")
     public ResponseEntity<?> sendEmail(@RequestBody SendEmailRequest sendEmailRequest, HttpServletRequest request) {
@@ -304,7 +304,7 @@ public class VolunteersController {
                 )
             )
             .toList();
-        emailService.sendEmails(emails);
+        emailService.sendEmails(emails, null, Boolean.TRUE.equals(sendEmailRequest.throttled()));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", emails.size()));
     }
 }

@@ -15,6 +15,7 @@
 @param Map<Integer, Long> ages
 @param Event latest = null
 @param List<WorkshopStats> workshops
+@param org.montrealjug.billetterie.ui.ExpenseStats expenses
 
 !{var shortDate = DateTimeFormatter.ofPattern("MM/yy"); }
 !{var fullDate = DateTimeFormatter.ofPattern("dd/MM/yyyy"); }
@@ -178,6 +179,84 @@
                 </section>
             @endif
         </div>
+
+        <%-- the volunteers' expenses: left to review, to reimburse, reimbursed (and by whom) --%>
+        <section class="mt-8 border-t border-gray-200 pt-6">
+            <h3 class="text-sm font-semibold text-gray-700 mb-3">Volunteers' expenses</h3>
+            @if(expenses.isEmpty())
+                <p class="text-sm text-gray-500">No expense for this period.</p>
+            @else
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                    <div class="rounded bg-gray-50 p-3">
+                        <p class="text-xs text-gray-500">To review</p>
+                        <p class="text-xl font-semibold tabular-nums">${expenses.toReview().money()}</p>
+                        <p class="text-xs text-gray-500">${expenses.toReview().count()} receipt(s)</p>
+                    </div>
+                    <div class="rounded bg-gray-50 p-3">
+                        <p class="text-xs text-gray-500">Approved, to reimburse</p>
+                        <p class="text-xl font-semibold tabular-nums" style="color: var(--series-2)">${expenses.toReimburse().money()}</p>
+                        <p class="text-xs text-gray-500">${expenses.toReimburse().count()} receipt(s)</p>
+                    </div>
+                    <div class="rounded bg-gray-50 p-3">
+                        <p class="text-xs text-gray-500">Reimbursed</p>
+                        <p class="text-xl font-semibold tabular-nums" style="color: var(--series-1)">${expenses.reimbursed().money()}</p>
+                        <p class="text-xs text-gray-500">${expenses.reimbursed().count()} receipt(s)</p>
+                    </div>
+                    <div class="rounded bg-gray-50 p-3">
+                        <p class="text-xs text-gray-500">Rejected</p>
+                        <p class="text-xl font-semibold tabular-nums">${expenses.rejected()}</p>
+                        <p class="text-xs text-gray-500">receipt(s), not counted</p>
+                    </div>
+                </div>
+                <div class="grid gap-8 lg:grid-cols-2">
+                    <div>
+                        <h4 class="text-sm font-semibold text-gray-700">Approved expenses per event</h4>
+                        <div class="flex flex-wrap gap-3 text-xs text-gray-600 mt-1 mb-2">
+                            <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background: var(--series-1)"></span>Reimbursed</span>
+                            <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background: var(--series-2)"></span>To reimburse</span>
+                        </div>
+                        @if(expenses.byEvent().isEmpty())
+                            <p class="text-sm text-gray-500">No approved expense yet.</p>
+                        @endif
+                        <ul class="space-y-2">
+                            @for(var line : expenses.byEvent())
+                                <li data-tip="${line.label()}&#10;${line.approvedMoney()} approved · ${line.reimbursedMoney()} reimbursed · ${line.receipts()} receipt(s)">
+                                    <div class="flex justify-between gap-3 text-xs">
+                                        <span class="truncate text-gray-700">${line.label()}</span>
+                                        <span class="shrink-0 tabular-nums text-gray-600">${line.approvedMoney()} · ${line.reimbursedPercent()}% reimbursed</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-100 rounded mt-1">
+                                        <div class="h-2 rounded flex overflow-hidden" style="width: ${line.percentOf(expenses.maxByEvent())}%">
+                                            <div style="flex: ${line.reimbursedPercent()} 1 0; background: var(--series-1)"></div>
+                                            <div style="flex: ${100 - line.reimbursedPercent()} 1 0; background: var(--series-2)"></div>
+                                        </div>
+                                    </div>
+                                </li>
+                            @endfor
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-semibold text-gray-700 mb-2">Reimbursed by organizer</h4>
+                        @if(expenses.byOrganizer().isEmpty())
+                            <p class="text-sm text-gray-500">Nothing reimbursed yet.</p>
+                        @endif
+                        <ul class="space-y-2">
+                            @for(var line : expenses.byOrganizer())
+                                <li data-tip="${line.label()}&#10;${line.reimbursedMoney()} reimbursed · ${line.receipts()} receipt(s)">
+                                    <div class="flex justify-between gap-3 text-xs">
+                                        <span class="truncate text-gray-700">${line.label()}</span>
+                                        <span class="shrink-0 tabular-nums text-gray-600">${line.reimbursedMoney()} · ${line.receipts()} receipt(s)</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-100 rounded mt-1">
+                                        <div class="h-2 rounded" style="width: ${line.percentOf(expenses.maxByOrganizer())}%; background: var(--series-1)"></div>
+                                    </div>
+                                </li>
+                            @endfor
+                        </ul>
+                    </div>
+                </div>
+            @endif
+        </section>
 
         <%-- table view of all the numbers --%>
         <details class="mt-8">

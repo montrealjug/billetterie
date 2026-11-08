@@ -10,6 +10,7 @@ import org.montrealjug.billetterie.entity.ActivityParticipant;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.VolunteerParticipationRepository;
+import org.montrealjug.billetterie.service.ExpenseService;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -27,12 +28,16 @@ public class DataController {
     private final EventRepository eventRepository;
     private final VolunteerParticipationRepository volunteerParticipationRepository;
 
+    private final ExpenseService expenseService;
+
     public DataController(
         EventRepository eventRepository,
-        VolunteerParticipationRepository volunteerParticipationRepository
+        VolunteerParticipationRepository volunteerParticipationRepository,
+        ExpenseService expenseService
     ) {
         this.eventRepository = eventRepository;
         this.volunteerParticipationRepository = volunteerParticipationRepository;
+        this.expenseService = expenseService;
     }
 
     /**
@@ -248,6 +253,15 @@ public class DataController {
         model.addAttribute("ages", ages);
         model.addAttribute("latest", latest);
         model.addAttribute("workshops", workshops);
+        // the volunteers' expenses: of the event, else of the year of their receipt, else all
+        model.addAttribute(
+            "expenses",
+            ExpenseStats.of(expenseService.allReceipts(), receipt ->
+                eventId != null
+                    ? receipt.getEvent() != null && receipt.getEvent().getId() == eventId
+                    : year == null || receipt.getPurchaseDate().getYear() == year
+            )
+        );
         return "data";
     }
 

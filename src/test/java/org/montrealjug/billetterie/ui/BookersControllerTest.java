@@ -56,6 +56,9 @@ class BookersControllerTest {
     BookerRepository bookerRepository;
 
     @Autowired
+    BookersController bookersController;
+
+    @Autowired
     EventRepository eventRepository;
 
     @Autowired
@@ -163,6 +166,63 @@ class BookersControllerTest {
             "past-event-booker@test.org",
             "no-participant-booker@test.org"
         );
+    }
+
+    @Test
+    void contactAllBookers_should_email_everyone_but_the_blacklisted_and_optionally_the_no_shows() {
+        getOrCreateActiveEvent();
+        var pastActivity = createActivity(createPastEvent(LocalDate.now().minusDays(30)));
+        confirm(createBooker("promo-booker@test.org", Instant.now()));
+        register(confirm(createBooker("promo-no-show@test.org", Instant.now())), pastActivity, null);
+        // never confirmed: maybe someone else's address
+        createBooker("promo-unconfirmed@test.org", Instant.now());
+        var blacklisted = confirm(createBooker("promo-blacklisted@test.org", Instant.now()));
+        blacklisted.setBlacklisted(true);
+        bookerRepository.save(blacklisted);
+        // the recipients (the shared database has many bookers: nothing is sent)
+        assertThat(testBookers(bookersController.promotionRecipients(true)))
+            .contains("promo-booker@test.org", "promo-no-show@test.org")
+            .doesNotContain("promo-blacklisted@test.org", "promo-unconfirmed@test.org");
+        assertThat(testBookers(bookersController.promotionRecipients(false)))
+            .contains("promo-booker@test.org")
+            .doesNotContain("promo-no-show@test.org", "promo-blacklisted@test.org");
+        // a subject and a message are required
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", " ", "body", "Hi"))
+            .post("/admin/bookers/contactAllBookers")
+            .then()
+            .statusCode(400);
+    }
+
+    private Booker confirm(Booker booker) {
+        booker.setValidationTime(Instant.now());
+        return bookerRepository.save(booker);
+    }
+
+    private List<String> testBookers(List<Booker> bookers) {
+        return bookers.stream().map(Booker::getEmail).filter(createdBookerEmails::contains).toList();
+    }
+
+    @Test
+    void the_reminders_should_be_sent_with_the_texts_edited_in_the_popup() {
+        var activeEvent = getOrCreateActiveEvent();
+        createActivity(activeEvent);
+        createBooker("edited-reminder@test.org", Instant.now());
+
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", "Edited {firstName}", "body", "Edited body", "throttled", false))
+            .post("/admin/bookers/sendNoParticipantReminderEmail")
+            .then()
+            .statusCode(HttpStatus.CREATED.value());
+
+        var texts = ArgumentCaptor.forClass(org.montrealjug.billetterie.email.EmailTexts.class);
+        verify(emailService, timeout(EMAIL_TIMEOUT_MS).atLeastOnce()).sendEmail(any(), texts.capture());
+        assertThat(texts.getValue().subject()).isEqualTo("Edited {firstName}");
+        assertThat(texts.getValue().body()).isEqualTo("Edited body");
     }
 
     @Test

@@ -21,35 +21,48 @@
         @if(saved)
             <p class="mb-3 bg-green-100 text-green-800 px-3 py-2 rounded text-sm">Saved. The next emails will use these texts.</p>
         @endif
+        @if(type.isAdminMessage())
+            <p class="mb-3 bg-blue-50 border border-blue-200 text-blue-900 px-3 py-2 rounded text-sm">
+                This is the default message of the sending popup: it can still be changed before each sending.
+            </p>
+        @endif
 
         <div class="grid gap-6 lg:grid-cols-2">
-            <form method="POST" action="/admin/email-templates/${type.name()}" class="space-y-3">
+            <form method="POST" action="/admin/email-templates/${type.name()}" class="space-y-3 min-w-0">
                 <div>
                     <label for="subject" class="block text-sm font-medium text-gray-700">Subject</label>
                     <input type="text" id="subject" name="subject" required value="${texts.subject()}"
                            class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring focus:ring-blue-300">
                 </div>
                 <div>
-                    <label for="intro" class="block text-sm font-medium text-gray-700">
-                        ${type.isAdminMessage() ? "Default message" : "Text before the content"}
-                    </label>
-                    <textarea id="intro" name="intro" rows="8"
-                              class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring focus:ring-blue-300">${texts.intro()}</textarea>
+                    <label for="heading" class="block text-sm font-medium text-gray-700">Heading <span class="font-normal text-gray-500">(the big title of the email)</span></label>
+                    <input type="text" id="heading" name="heading" value="${texts.heading()}"
+                           class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring focus:ring-blue-300">
                 </div>
                 <div>
-                    <label for="outro" class="block text-sm font-medium text-gray-700">
-                        ${type.isAdminMessage() ? "Signature" : "Text after the content"}
-                    </label>
-                    <textarea id="outro" name="outro" rows="4"
-                              class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring focus:ring-blue-300">${texts.outro()}</textarea>
+                    <label for="body" class="block text-sm font-medium text-gray-700">Email</label>
+                    <textarea id="body" name="body" rows="20" required
+                              class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring focus:ring-blue-300">${texts.body()}</textarea>
                 </div>
-                <p class="text-xs text-gray-500">
-                    Variables:
-                    @for(var variable : ForSupport.of(type.variables()))
-                        <code class="bg-gray-100 px-1 rounded">{${variable.get()}}</code>@if(!variable.isLast()) @endif
-                    @endfor
-                    · Empty texts are not shown.
-                </p>
+                <%-- how to write an email: the syntax of EmailBody --%>
+                <div class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded p-3 space-y-1">
+                    <p>
+                        <span class="font-medium">Variables</span>, replaced by their value:
+                        @for(var variable : ForSupport.of(type.variables()))
+                            <code class="bg-white border border-gray-200 px-1 rounded">{${variable.get()}}</code>@if(!variable.isLast()) @endif
+                        @endfor
+                    </p>
+                    @if(!type.blocks().isEmpty())
+                        <p>
+                            <span class="font-medium">Lists</span>, alone on their line:
+                            @for(var block : ForSupport.of(type.blocks()))
+                                <code class="bg-white border border-gray-200 px-1 rounded">{${block.get()}}</code>@if(!block.isLast()) @endif
+                            @endfor
+                        </p>
+                    @endif
+                    <p><span class="font-medium">Button</span>, alone on its line: <code class="bg-white border border-gray-200 px-1 rounded">[Text of the button]({link})</code></p>
+                    <p><span class="font-medium">Separator</span> (e.g. before the English version): a line with <code class="bg-white border border-gray-200 px-1 rounded">---</code> · an empty line starts a new paragraph.</p>
+                </div>
                 <div class="flex flex-wrap gap-2">
                     <button type="submit"
                             class="bg-blue-500 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300">
@@ -65,7 +78,7 @@
             <div class="min-w-0">
                 <p class="text-sm font-medium text-gray-700 mb-1">Preview <span class="font-normal text-gray-500">(sample data, not saved)</span></p>
                 <iframe name="email-preview" title="Email preview" sandbox
-                        class="w-full h-[32rem] border border-gray-300 rounded bg-white"></iframe>
+                        class="w-full h-[40rem] border border-gray-300 rounded bg-white"></iframe>
             </div>
         </div>
 
@@ -79,8 +92,8 @@
             <summary class="cursor-pointer text-gray-600">Default texts</summary>
             <dl class="mt-2 space-y-2 text-xs">
                 <div><dt class="font-medium">Subject</dt><dd class="whitespace-pre-wrap text-gray-600">${defaults.subject()}</dd></div>
-                <div><dt class="font-medium">Before</dt><dd class="whitespace-pre-wrap text-gray-600">${defaults.intro().isEmpty() ? "(empty)" : defaults.intro()}</dd></div>
-                <div><dt class="font-medium">After</dt><dd class="whitespace-pre-wrap text-gray-600">${defaults.outro().isEmpty() ? "(empty)" : defaults.outro()}</dd></div>
+                <div><dt class="font-medium">Heading</dt><dd class="whitespace-pre-wrap text-gray-600">${defaults.heading()}</dd></div>
+                <div><dt class="font-medium">Email</dt><dd class="whitespace-pre-wrap text-gray-600 font-mono">${defaults.body()}</dd></div>
             </dl>
         </details>
     </div>

@@ -7,11 +7,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Collectors;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailModel.ExpenseReceiptEmail;
 import org.montrealjug.billetterie.email.EmailService;
@@ -19,21 +18,21 @@ import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.ExpenseReceipt;
 import org.montrealjug.billetterie.entity.ExpenseReceipt.FileType;
 import org.montrealjug.billetterie.entity.ExpenseReceipt.Status;
-import org.montrealjug.billetterie.entity.ReceiptFile;
 import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.ExpenseReceiptRepository;
-import org.montrealjug.billetterie.repository.ReceiptFileRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The expenses of the volunteers: a photo (or PDF) of the complete receipt, sent from the volunteer space,
- * approved or rejected by an admin. The files are checked by their content (OWASP File Upload cheat sheet):
- * a known type recognized by its first bytes, a maximum size, stored in the database, never run nor shown as html.
+ * The expenses of the volunteers, sent from the volunteer space with the photo (or PDF) of the complete receipt,
+ * approved or rejected by an admin, then reimbursed by an organizer.
+ * The receipt is never kept by the site: it is emailed, attached, to the team's inbox when the expense is sent.
+ * It is still checked by its content (OWASP File Upload cheat sheet): a known type recognized by its first bytes,
+ * and a maximum size.
  */
 @Service
 public class ExpenseService {
@@ -42,40 +41,39 @@ public class ExpenseService {
     static final BigDecimal MAX_AMOUNT = new BigDecimal("5000.00");
     static final int MAX_DESCRIPTION = 300;
     static final int MAX_REASON = 1000;
+    static final int MAX_REIMBURSED_BY = 100;
+    // each receipt is emailed to the team: a volunteer can't flood its inbox
+    static final int MAX_RECEIPTS_PER_DAY = 20;
     // the receipts of the last year only
     static final int MAX_AGE_DAYS = 366;
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final ExpenseReceiptRepository receiptRepository;
-    private final ReceiptFileRepository fileRepository;
     private final EventRepository eventRepository;
     private final EmailService emailService;
-    // the team's inbox: the PDF receipts are emailed there, never kept by the site
+    // the team's inbox: the receipts are emailed there, never kept by the site
     private final String receiptsEmail;
     private final Clock clock;
 
     @Autowired
     public ExpenseService(
         ExpenseReceiptRepository receiptRepository,
-        ReceiptFileRepository fileRepository,
         EventRepository eventRepository,
         EmailService emailService,
         @Value("${app.expenses.receipts-email:quebec@devoxx4kids.org}") String receiptsEmail
     ) {
-        this(receiptRepository, fileRepository, eventRepository, emailService, receiptsEmail, Clock.system(Event.ZONE));
+        this(receiptRepository, eventRepository, emailService, receiptsEmail, Clock.system(Event.ZONE));
     }
 
     ExpenseService(
         ExpenseReceiptRepository receiptRepository,
-        ReceiptFileRepository fileRepository,
         EventRepository eventRepository,
         EmailService emailService,
         String receiptsEmail,
         Clock clock
     ) {
         this.receiptRepository = receiptRepository;
-        this.fileRepository = fileRepository;
         this.eventRepository = eventRepository;
         this.emailService = emailService;
         this.receiptsEmail = receiptsEmail;
@@ -84,6 +82,10 @@ public class ExpenseService {
 
     public String receiptsEmail() {
         return receiptsEmail;
+    }
+
+    public static String money(BigDecimal amount) {
+        return NumberFormat.getCurrencyInstance(Locale.CANADA_FRENCH).format(amount);
     }
 
     public record Submission(
@@ -95,10 +97,10 @@ public class ExpenseService {
     ) {}
 
     /**
-     * Saves the expense of a volunteer, to be reviewed.
-     * A PDF is emailed to the team's inbox, with the expense, and not kept; a photo is kept for the review page.
+     * Saves the expense of a volunteer, to be reviewed, and emails its receipt (attached) to the team's inbox.
+     * The receipt is required, and never kept by the site.
      * @throws IllegalArgumentException with a message for the volunteer when something is missing or wrong
-     * @throws IllegalStateException when the PDF could not be emailed (nothing is saved)
+     * @throws IllegalStateException when the receipt could not be emailed (nothing is saved: the volunteer retries)
      */
     @Transactional
     public ExpenseReceipt submit(Volunteer volunteer, Submission submission, String baseUrl) {
@@ -119,9 +121,21 @@ public class ExpenseService {
         ) {
             throw new IllegalArgumentException("Date du reçu invalide / Invalid receipt date");
         }
+        if (
+            receiptRepository.countByVolunteerIdAndCreationTimeAfter(
+                volunteer.getId(),
+                Instant.now(clock).minus(java.time.Duration.ofDays(1))
+            ) >= MAX_RECEIPTS_PER_DAY
+        ) {
+            throw new IllegalArgumentException(
+                "Trop de reçus envoyés aujourd'hui, réessayez demain / Too many receipts today, try again tomorrow"
+            );
+        }
         var content = submission.content();
         if (content == null || content.length == 0) {
-            throw new IllegalArgumentException("Ajoutez la photo du reçu / Add the photo of the receipt");
+            throw new IllegalArgumentException(
+                "Le reçu est obligatoire : ajoutez sa photo ou son PDF / The receipt is required: add its photo or PDF"
+            );
         }
         if (content.length > MAX_FILE_BYTES) {
             throw new IllegalArgumentException("Fichier trop gros (10 Mo max.) / File too big (10 MB max.)");
@@ -146,12 +160,8 @@ public class ExpenseService {
         receipt.setPurchaseDate(purchaseDate);
         receipt.setFileType(fileType);
         receipt = receiptRepository.save(receipt);
-        if (fileType == FileType.PDF) {
-            // emailed now: if it fails, nothing is saved and the volunteer is told to try again
-            emailService.sendNow(Email.expenseReceipt(receiptsEmail, emailValues(receipt), content, baseUrl));
-        } else {
-            fileRepository.save(new ReceiptFile(receipt, content));
-        }
+        // emailed now, in this transaction: if it fails, nothing is saved and the volunteer is told to try again
+        emailService.sendNow(Email.expenseReceipt(receiptsEmail, emailValues(receipt), fileType, content, baseUrl));
         return receipt;
     }
 
@@ -162,7 +172,7 @@ public class ExpenseService {
             volunteer.getFirstName(),
             volunteer.getLastName(),
             volunteer.getEmail(),
-            NumberFormat.getCurrencyInstance(Locale.CANADA_FRENCH).format(receipt.getAmount()),
+            money(receipt.getAmount()),
             receipt.getDescription(),
             DATE.format(receipt.getPurchaseDate()),
             receipt.getEvent() == null ? null : receipt.getEvent().getTitle()
@@ -174,13 +184,35 @@ public class ExpenseService {
         return receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteerId);
     }
 
-    // volunteer id -> number of receipts to review
+    // what is left to do on the receipts of a volunteer
+    public record ToHandle(long toReview, long toReimburse) {
+        public boolean any() {
+            return toReview > 0 || toReimburse > 0;
+        }
+    }
+
+    // volunteer id -> receipts to review, and approved receipts to reimburse
     @Transactional(readOnly = true)
-    public Map<Long, Long> pendingCountsByVolunteer() {
-        return receiptRepository
-            .countPendingByVolunteer()
-            .stream()
-            .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+    public Map<Long, ToHandle> toHandleByVolunteer() {
+        var counts = new HashMap<Long, ToHandle>();
+        for (var row : receiptRepository.countToHandleByVolunteerAndStatus()) {
+            var volunteerId = (Long) row[0];
+            var count = (Long) row[2];
+            var current = counts.getOrDefault(volunteerId, new ToHandle(0, 0));
+            counts.put(
+                volunteerId,
+                row[1] == Status.PENDING
+                    ? new ToHandle(current.toReview() + count, current.toReimburse())
+                    : new ToHandle(current.toReview(), current.toReimburse() + count)
+            );
+        }
+        return counts;
+    }
+
+    // all the receipts, oldest first, with their event: the Data page
+    @Transactional(readOnly = true)
+    public List<ExpenseReceipt> allReceipts() {
+        return receiptRepository.findAllByOrderByPurchaseDateAsc();
     }
 
     @Transactional(readOnly = true)
@@ -190,30 +222,10 @@ public class ExpenseService {
             .orElseThrow(() -> new EntityNotFoundException("Receipt not found"));
     }
 
-    public record File(FileType type, byte[] content, String name) {}
-
-    // the file of a receipt, if it belongs to `ownerId` (null: any owner, for the admins)
-    @Transactional(readOnly = true)
-    public Optional<File> file(long receiptId, Long ownerId) {
-        return receiptRepository
-            .findById(receiptId)
-            .filter(receipt -> ownerId == null || ownerId.equals(receipt.getVolunteer().getId()))
-            .flatMap(receipt ->
-                fileRepository
-                    .findById(receipt.getId())
-                    .map(file ->
-                        new File(
-                            receipt.getFileType(),
-                            file.getContent(),
-                            "receipt-" + receipt.getId() + "." + receipt.getFileType().extension()
-                        )
-                    )
-            );
-    }
-
+    /** @throws IllegalStateException for a receipt already reimbursed */
     @Transactional
     public ExpenseReceipt approve(long receiptId, String reviewer) {
-        var receipt = receipt(receiptId);
+        var receipt = notReimbursed(receiptId);
         receipt.setStatus(Status.APPROVED);
         receipt.setRejectionReason(null);
         receipt.setReviewer(reviewer);
@@ -221,18 +233,49 @@ public class ExpenseService {
         return receiptRepository.save(receipt);
     }
 
+    /**
+     * @throws IllegalArgumentException without a reason
+     * @throws IllegalStateException for a receipt already reimbursed
+     */
     @Transactional
     public ExpenseReceipt reject(long receiptId, String reviewer, String reason) {
         var cleanReason = reason == null ? "" : reason.strip();
         if (cleanReason.isEmpty() || cleanReason.length() > MAX_REASON) {
             throw new IllegalArgumentException("Give the reason of the rejection (" + MAX_REASON + " characters max.)");
         }
-        var receipt = receipt(receiptId);
+        var receipt = notReimbursed(receiptId);
         receipt.setStatus(Status.REJECTED);
         receipt.setRejectionReason(cleanReason);
         receipt.setReviewer(reviewer);
         receipt.setReviewTime(Instant.now(clock));
         return receiptRepository.save(receipt);
+    }
+
+    /**
+     * Records that an organizer paid back an approved expense.
+     * @throws IllegalArgumentException without the name of the organizer
+     * @throws IllegalStateException for a receipt not approved, or already reimbursed
+     */
+    @Transactional
+    public ExpenseReceipt reimburse(long receiptId, String reimbursedBy) {
+        var name = reimbursedBy == null ? "" : reimbursedBy.strip();
+        if (name.isEmpty() || name.length() > MAX_REIMBURSED_BY) {
+            throw new IllegalArgumentException("Who reimbursed it? (" + MAX_REIMBURSED_BY + " characters max.)");
+        }
+        var receipt = notReimbursed(receiptId);
+        if (receipt.getStatus() != Status.APPROVED) {
+            throw new IllegalStateException("Only an approved receipt can be reimbursed");
+        }
+        receipt.reimburse(name, Instant.now(clock));
+        return receiptRepository.save(receipt);
+    }
+
+    private ExpenseReceipt notReimbursed(long receiptId) {
+        var receipt = receipt(receiptId);
+        if (receipt.isReimbursed()) {
+            throw new IllegalStateException("This receipt was already reimbursed");
+        }
+        return receipt;
     }
 
     // the events a volunteer can attach an expense to: the recent ones, newest first

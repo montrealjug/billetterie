@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+package org.montrealjug.billetterie.email;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.web.util.HtmlUtils;
+
+/**
+ * The text of an email, as the admins write it in the Emails page, turned into its HTML and plain text versions:
+ * <ul>
+ *   <li>{@code {variable}}: replaced by its value (the name of the parent, the event, a link...);</li>
+ *   <li>a line with only {@code {block}}: replaced by a list (the children of the parent...);</li>
+ *   <li>a line with only {@code [Label]({link})}: a button (HTML), or "Label : url" (plain text);</li>
+ *   <li>a line with only {@code ---}: a separator;</li>
+ *   <li>an empty line: a new paragraph.</li>
+ * </ul>
+ * Everything the admins and the users write is escaped in the HTML: the text is never read as HTML.
+ */
+public final class EmailBody {
+
+    private static final Pattern BLOCK = Pattern.compile("^\\{(\\w+)}$");
+    private static final Pattern BUTTON = Pattern.compile("^\\[([^\\]]+)]\\(([^)\\s]+)\\)$");
+    private static final String BUTTON_STYLE =
+        "display: inline-block; padding: 8px 16px; background: #f0690a; color: #ffffff; " +
+        "text-decoration: none; border-radius: 6px;";
+
+    // a part of an email computed from the data (e.g. the list of the children), in both versions
+    public record Block(String html, String plain) {
+        // one line per item, as a list in the HTML version
+        public static Block list(List<String> items) {
+            var html = new StringBuilder("<ul>");
+            items.forEach(item -> html.append("<li>").append(HtmlUtils.htmlEscape(item)).append("</li>"));
+            html.append("</ul>");
+            return new Block(
+                html.toString(),
+                String.join(
+                    "\n",
+                    items
+                        .stream()
+                        .map(item -> "- " + item)
+                        .toList()
+                )
+            );
+        }
+    }
+
+    public record Rendered(String html, String plain) {}
+
+    private EmailBody() {}
+
+    public static Rendered render(String text, Map<String, String> variables, Map<String, Block> blocks) {
+        var html = new StringBuilder();
+        var plain = new StringBuilder();
+        var paragraph = new ArrayList<String>();
+        for (var rawLine : (text == null ? "" : text).replace("\r\n", "\n").split("\n", -1)) {
+            var line = rawLine.strip();
+            var block = BLOCK.matcher(line);
+            var button = BUTTON.matcher(line);
+            if (line.isEmpty()) {
+                flush(paragraph, html, plain);
+                plain.append('\n');
+            } else if (block.matches() && blocks.containsKey(block.group(1))) {
+                flush(paragraph, html, plain);
+                var content = blocks.get(block.group(1));
+                html.append("<tr><td>").append(content.html()).append("</td></tr>\n");
+                plain.append(content.plain()).append('\n');
+            } else if (button.matches() && isWebLink(EmailTexts.substitute(button.group(2), variables))) {
+                flush(paragraph, html, plain);
+                var label = EmailTexts.substitute(button.group(1), variables);
+                var url = EmailTexts.substitute(button.group(2), variables);
+                html.append("<tr><td class=\"with-top-bottom-padding\"><a href=\"")
+                    .append(HtmlUtils.htmlEscape(url))
+                    .append("\" target=\"_blank\" style=\"")
+                    .append(BUTTON_STYLE)
+                    .append("\">")
+                    .append(HtmlUtils.htmlEscape(label))
+                    .append("</a></td></tr>\n");
+                plain.append(label).append(" : ").append(url).append('\n');
+            } else if (line.equals("---")) {
+                flush(paragraph, html, plain);
+                html.append(
+                    "<tr><td><hr style=\"border: none; border-top: 1px solid #ddd; margin: 1em 0;\"></td></tr>\n"
+                );
+                plain.append("---\n");
+            } else {
+                paragraph.add(EmailTexts.substitute(rawLine.stripTrailing(), variables));
+            }
+        }
+        flush(paragraph, html, plain);
+        return new Rendered(html.toString(), plain.toString().strip());
+    }
+
+    private static void flush(List<String> paragraph, StringBuilder html, StringBuilder plain) {
+        if (paragraph.isEmpty()) {
+            return;
+        }
+        html.append("<tr><td>")
+            .append(
+                String.join(
+                    "<br>",
+                    paragraph
+                        .stream()
+                        .map(line -> HtmlUtils.htmlEscape(line.strip()))
+                        .toList()
+                )
+            )
+            .append("</td></tr>\n");
+        paragraph.forEach(line -> plain.append(line.strip()).append('\n'));
+        paragraph.clear();
+    }
+
+    // a button only links to a web page (never `javascript:` or another scheme)
+    private static boolean isWebLink(String url) {
+        return url.startsWith("https://") || url.startsWith("http://");
+    }
+}

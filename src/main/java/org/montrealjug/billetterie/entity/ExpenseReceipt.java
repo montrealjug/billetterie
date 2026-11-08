@@ -9,7 +9,8 @@ import java.util.Optional;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-// an expense of a volunteer, with the photo (or PDF) of its receipt (see `ReceiptFile`), reviewed by an admin
+// an expense of a volunteer, reviewed by an admin, then reimbursed by an organizer; its receipt (photo or PDF) is
+// emailed to the team when sent (see `ExpenseService`), never kept by the site
 @Entity
 public class ExpenseReceipt {
 
@@ -119,6 +120,34 @@ public class ExpenseReceipt {
 
     @Column(columnDefinition = "TEXT")
     private String rejectionReason;
+
+    // an approved expense paid back to the volunteer: the organizer who did it (free text, a first name) and when
+    @Column(length = 100)
+    private String reimbursedBy;
+
+    private Instant reimbursedTime;
+
+    public boolean isReimbursed() {
+        return reimbursedTime != null;
+    }
+
+    // approved, not paid back yet
+    public boolean isToReimburse() {
+        return status == Status.APPROVED && !isReimbursed();
+    }
+
+    public String getReimbursedBy() {
+        return reimbursedBy;
+    }
+
+    public Instant getReimbursedTime() {
+        return reimbursedTime;
+    }
+
+    public void reimburse(String reimbursedBy, Instant reimbursedTime) {
+        this.reimbursedBy = reimbursedBy;
+        this.reimbursedTime = reimbursedTime;
+    }
 
     public boolean isPending() {
         return status == Status.PENDING;

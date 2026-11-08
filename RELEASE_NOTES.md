@@ -27,8 +27,11 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 
 - Buttons on each event: **contact the participants**, **contact the waiting list**, and a free message to
   **one parent** (no template).
-- **Email templates** page: edit the texts before and after the content of each automatic email, with a live
-  preview on sample data (the real values of the active event, no `{placeholders}` left).
+- **Email templates** page: write **the whole email** (subject, heading and text) of each automatic email,
+  with `{variables}`, a `{children}`-like line for a list, `[Button label]({link})` for a button and `---` for a
+  separator; a live preview on sample data (the real values of the active event, no `{placeholders}` left).
+- Every email popup has a **Delay sending** checkbox: at most 50 emails per minute, to stay under the limits of
+  the free email plan.
 
 ### Bookers (admins)
 
@@ -38,6 +41,9 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - **Blacklist** a parent (⚫ next to their name): they can't register children anymore, and no booking link is
   emailed to them.
 - The volunteers' **alerts** about their children: ⚠️ once per open alert, the notes in a popup, *Mark as handled*.
+- **Contact all bookers for the active event**: a popup with a ready-made, editable promotion email, sent to
+  every confirmed parent **except the blacklisted ones**, with or without the ones who registered and never came.
+- *Send reminder* and *Contact recent bookers* show the email in a popup before sending, like in Events.
 
 ### Volunteers
 
@@ -56,25 +62,29 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   address). An admin can also set a username and a password. Signed in, the volunteer sees **the event of the day
   only**, without the admin actions: they **comment** on a child or **report** an issue (⚠️ for the admins).
 - **Expenses**: in their space, the volunteers send the photo (or PDF) of their receipts, with the amount, the date,
-  a description and the event. The page says what the photo must show: the **complete, itemized receipt** with the
-  GST and QST, not a bank statement line. The photos are resized before sending and lose their metadata.
-  A **PDF is not kept by the site**: it is emailed, attached, to **quebec@devoxx4kids.org** (`EXPENSES_EMAIL`)
-  with the expense's details; the expense is still listed for the review. If the email fails, nothing is saved
-  and the volunteer is asked to try again.
-- **Receipts review**: a *Receipts to review only* checkbox in the Volunteers page shows the volunteers with
-  receipts to review; their 🧾 badge opens the receipts to **approve** or **reject**. A rejection opens the
-  rejection email (a template, filled with the amount, the description and the reason), sent as is, edited, or
-  not sent.
+  a description and the event. The receipt is **required**. The page says what it must show: the **complete,
+  itemized receipt** with the GST and QST, not a bank statement line. The photos are resized before sending and
+  lose their metadata. **No receipt is kept by the site**: it is emailed, attached, to **quebec@devoxx4kids.org**
+  (`EXPENSES_EMAIL`) with the expense's details; the expense is still listed for the review. If the email fails,
+  nothing is saved and the volunteer is asked to try again.
+- **Receipts review**: a *Receipts to review or reimburse only* checkbox in the Volunteers page shows the
+  volunteers with receipts to handle; their 🧾 badge opens the receipts to **approve** or **reject**. A rejection
+  opens the rejection email (a template, filled with the amount, the description and the reason), sent as is,
+  edited, or not sent. An approved receipt is marked **💸 Reimbursed** with the first name of the organizer who
+  paid it back; the volunteer sees it.
 - **Meals**: the *Meals* button of an event shows its meal options and the volunteers' choices, by meal or by
   person, with their dietary needs and who has not chosen yet.
 - **Feedback**: a *✉ Feedback* email to the volunteers of the event links to a form (rating 1 to 5 and a comment);
-  the answers and the average are on the 👥 Volunteers page.
+  the answers and the average are on the 👥 Volunteers page, each with its **workshop**.
+- On the Events board, the **active event** is open by default.
 
 ### Data (admins)
 
 - **Data** page, minimalist: key figures (children registered, families, no-show rate, volunteers' check-ins) and
   charts (children per event, no-show rate, returning families, children by age), for **all** the events,
   **one year** or **one event**, without dates to type.
+- **Volunteers' expenses**: to review, to reimburse, reimbursed; the approved expenses per event and what each
+  organizer reimbursed.
 
 ### Security
 
@@ -102,14 +112,17 @@ sessions*):
   `participant_note`, `email_template`; `volunteer_allergy`; new columns on `activity` and `booker`). A **local** database created
   with an earlier version of the volunteers needs the `ALTER TABLE` of the README (*Database schema changes*).
 - `APP_BASE_URL` is set to `https://billetterie.devoxx4kids.montrealjug.org` in `fly.toml` (see the README).
-- New tables `expense_receipt` and `receipt_file`, new columns of `volunteer` for the invitations: created by
-  Hibernate at startup.
+- New table `expense_receipt`, new columns of `volunteer` for the invitations, `heading` / `body` of
+  `email_template`: created by Hibernate at startup. A local database of a previous build may keep an unused
+  `receipt_file` table and `intro` / `outro` columns: harmless.
+- The emails customized with a previous build of this branch (intro / outro texts) go back to their defaults.
 - Set long random values for `ADMIN_PASSWORD` and `ACTUATOR_PASSWORD` in production.
 - The logout is now a `POST` (the *Logout* button of the header); an old `GET /admin/logout` bookmark no
   longer signs out.
 
 ### Tests
 
-181 unit and integration tests, among them the volunteers' space, the CSV import, the workshops staffing, the
+197 unit and integration tests, among them the editable emails (escaping, buttons), the throttled sending, the
+promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

@@ -16,6 +16,7 @@ import org.montrealjug.billetterie.email.EmailTexts;
 import org.montrealjug.billetterie.entity.Activity;
 import org.montrealjug.billetterie.entity.Booker;
 import org.montrealjug.billetterie.entity.Event;
+import org.montrealjug.billetterie.entity.ExpenseReceipt;
 import org.montrealjug.billetterie.entity.Participant;
 import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
@@ -26,7 +27,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-// lets the admins edit the subject, intro and outro of every email (the generated parts stay in the templates)
+// lets the admins edit every email in full (subject, heading, body), with its variables and blocks (see `EmailBody`)
 @Controller
 @RequestMapping("/admin/email-templates")
 public class EmailTemplatesController {
@@ -67,8 +68,12 @@ public class EmailTemplatesController {
             "Default message when an admin rejects an expense receipt (Volunteers page, editable before sending)."
         ),
         Map.entry(
-            EmailType.EXPENSE_RECEIPT_PDF,
-            "Sent to the team when a volunteer sends a PDF receipt: the PDF is attached, the site does not keep it."
+            EmailType.EXPENSE_RECEIPT,
+            "Sent to the team when a volunteer sends an expense: its receipt (photo or PDF) is attached, the site never keeps it."
+        ),
+        Map.entry(
+            EmailType.BOOKER_PROMOTION,
+            "Default message of « Contact all bookers » (Bookers page): the active event is open, register your children (editable before sending)."
         ),
         Map.entry(
             EmailType.BOOKER_PARTICIPANTS,
@@ -131,11 +136,11 @@ public class EmailTemplatesController {
     public String save(
         @PathVariable String type,
         @RequestParam String subject,
-        @RequestParam(defaultValue = "") String intro,
-        @RequestParam(defaultValue = "") String outro
+        @RequestParam(defaultValue = "") String heading,
+        @RequestParam(defaultValue = "") String body
     ) {
         var emailType = emailType(type);
-        emailTemplateService.save(emailType, new EmailTexts(subject, intro, outro));
+        emailTemplateService.save(emailType, new EmailTexts(subject, heading, body));
         return "redirect:/admin/email-templates/" + emailType.name() + "?saved=true";
     }
 
@@ -151,11 +156,11 @@ public class EmailTemplatesController {
     public ResponseEntity<String> preview(
         @PathVariable String type,
         @RequestParam String subject,
-        @RequestParam(defaultValue = "") String intro,
-        @RequestParam(defaultValue = "") String outro
+        @RequestParam(defaultValue = "") String heading,
+        @RequestParam(defaultValue = "") String body
     ) {
         var emailType = emailType(type);
-        var texts = new EmailTexts(subject, intro, outro);
+        var texts = new EmailTexts(subject, heading, body);
         var preview = emailService.preview(sample(emailType, texts), texts);
         var subjectBanner =
             "<div style=\"font-family:sans-serif;font-size:13px;padding:8px 12px;background:#f3f4f6;border-bottom:1px solid #e5e7eb\">" +
@@ -216,7 +221,7 @@ public class EmailTemplatesController {
         var noQrCode = new byte[0];
         return switch (type) {
             case AFTER_BOOKING -> Email.afterBooking(booker, event, new TreeSet<>());
-            case EXPENSE_RECEIPT_PDF -> Email.expenseReceipt(
+            case EXPENSE_RECEIPT -> Email.expenseReceipt(
                 "quebec@devoxx4kids.org",
                 new EmailModel.ExpenseReceiptEmail.Receipt(
                     42,
@@ -228,6 +233,7 @@ public class EmailTemplatesController {
                     "07/11/2026",
                     event.getTitle()
                 ),
+                ExpenseReceipt.FileType.JPEG,
                 new byte[0],
                 baseUrl
             );
@@ -257,14 +263,14 @@ public class EmailTemplatesController {
                 volunteer.setLastName("Exemple");
                 volunteer.setEmail("julie.exemple@example.com");
                 volunteer.setEmailSignature("preview");
-                // the intro is the default message of the popup
+                // the body is the default message of the popup
                 yield switch (type) {
                     case VOLUNTEER_INVITATION -> Email.volunteerMessage(
                         type,
                         volunteer,
                         null,
                         texts.subject(),
-                        texts.intro(),
+                        texts.body(),
                         baseUrl,
                         "/volunteer-account/preview",
                         Map.of("username", volunteer.getEmail())
@@ -274,7 +280,7 @@ public class EmailTemplatesController {
                         volunteer,
                         event,
                         texts.subject(),
-                        texts.intro(),
+                        texts.body(),
                         baseUrl,
                         "/admin/volunteer-space/expenses",
                         Map.of(
@@ -288,15 +294,15 @@ public class EmailTemplatesController {
                             "la photo ne montre que la ligne du relevé bancaire / the photo only shows the bank statement line"
                         )
                     );
-                    default -> Email.volunteerMessage(type, volunteer, event, texts.subject(), texts.intro(), baseUrl);
+                    default -> Email.volunteerMessage(type, volunteer, event, texts.subject(), texts.body(), baseUrl);
                 };
             }
-            case BOOKER_PARTICIPANTS, BOOKER_WAITING_LIST, BOOKER_DIRECT -> Email.bookerMessage(
+            case BOOKER_PARTICIPANTS, BOOKER_WAITING_LIST, BOOKER_PROMOTION, BOOKER_DIRECT -> Email.bookerMessage(
                 type,
                 booker,
                 event,
                 texts.subject(),
-                texts.intro(),
+                texts.body(),
                 baseUrl
             );
         };

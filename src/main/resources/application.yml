@@ -77,6 +77,8 @@ app:
     reply-to:
       address: devoxx4kidsqc@montreal-jug.org
       name: Devoxx4Kids Québec
+    # the most emails per minute when an admin delays a bulk sending (free plans of the email providers)
+    throttle-per-minute: ${MAIL_THROTTLE_PER_MINUTE:50}
   # prod key will be different ;-)
   rsaKey: |
     -----BEGIN PRIVATE KEY-----

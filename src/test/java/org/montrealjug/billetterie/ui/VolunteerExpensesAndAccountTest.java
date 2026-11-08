@@ -4,6 +4,7 @@ package org.montrealjug.billetterie.ui;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
@@ -67,11 +68,13 @@ class VolunteerExpensesAndAccountTest {
     @BeforeEach
     void setUp() {
         RestAssured.port = port;
+        // the receipts are emailed when sent: no SMTP server in the tests
+        org.mockito.Mockito.doNothing().when(emailService).sendNow(ArgumentMatchers.any());
     }
 
     @AfterEach
     void tearDown() {
-        // the receipts and their files go with their volunteer (on delete cascade)
+        // the receipts go with their volunteer (on delete cascade)
         volunteerRepository.deleteAllById(createdVolunteerIds);
     }
 
@@ -171,7 +174,6 @@ class VolunteerExpensesAndAccountTest {
     void a_pdf_receipt_is_emailed_to_the_team_and_not_kept() {
         var volunteer = createVolunteer("receipt-pdf@test.org", "receipt-pdf");
         var pdf = "%PDF-1.7\n%%EOF".getBytes();
-        org.mockito.Mockito.doNothing().when(emailService).sendNow(ArgumentMatchers.any());
 
         sendReceipt(TestSessions.signIn("receipt-pdf", PASSWORD), "9.99", "Piles", pdf).then().statusCode(302);
 
@@ -186,7 +188,7 @@ class VolunteerExpensesAndAccountTest {
             assertThat(attachment.contentType()).isEqualTo("application/pdf");
             assertThat(attachment.content()).isEqualTo(pdf);
         });
-        // the site keeps the expense to review it, never the PDF
+        // the site keeps the expense to review it, never the receipt: there is no way to download it
         given()
             .spec(admin())
             .get("/admin/expenses/" + receipt.getId() + "/file")
@@ -199,7 +201,7 @@ class VolunteerExpensesAndAccountTest {
             .extract()
             .jsonPath();
         assertThat(receipts.getString("[0].emailedTo")).isEqualTo("quebec@devoxx4kids.org");
-        assertThat(receipts.getString("[0].fileUrl")).isNull();
+        assertThat(receipts.getString("[0].fileType")).isEqualTo("PDF");
     }
 
     @Test
@@ -245,21 +247,19 @@ class VolunteerExpensesAndAccountTest {
         )
             .contains("Collations")
             .contains("TVQ");
-        // the volunteer and the admins read the file, with its checked type
+        // a photo is emailed too, with its checked type, and never kept
+        var captor = ArgumentCaptor.forClass(Email.class);
+        verify(emailService).sendNow(captor.capture());
+        assertThat(captor.getValue().attachment()).hasValueSatisfying(attachment -> {
+            assertThat(attachment.contentType()).isEqualTo("image/jpeg");
+            assertThat(attachment.fileName()).endsWith(".jpg");
+        });
+        var admin = admin();
         given()
             .spec(session)
             .get("/admin/volunteer-space/expenses/" + receipt.getId() + "/file")
             .then()
-            .statusCode(200)
-            .contentType("image/jpeg")
-            .header("X-Content-Type-Options", "nosniff")
-            .header("Content-Disposition", org.hamcrest.Matchers.startsWith("inline"));
-        var admin = admin();
-        given()
-            .spec(admin)
-            .get("/admin/expenses/" + receipt.getId() + "/file")
-            .then()
-            .statusCode(200);
+            .statusCode(404);
         // the list shows the volunteers with receipts to review
         assertThat(
             given()
@@ -289,9 +289,66 @@ class VolunteerExpensesAndAccountTest {
         assertThat(receiptRepository.findById(receipt.getId()).orElseThrow().getStatus()).isEqualTo(
             ExpenseReceipt.Status.APPROVED
         );
+        // approved: still to handle, now to reimburse
+        assertThat(given().spec(admin).get("/admin/volunteers?pendingReceiptsOnly=true").then().extract().asString())
+            .contains("receipt-ok@test.org")
+            .contains("1 to reimburse");
+
+        // the name of the organizer who reimbursed it is required
+        reimburse(admin, receipt.getId(), "  ").then().statusCode(400);
+        reimburse(admin, receipt.getId(), "Romain")
+            .then()
+            .statusCode(200)
+            .body("reimbursedBy", org.hamcrest.Matchers.is("Romain"));
+
+        var stored = receiptRepository.findById(receipt.getId()).orElseThrow();
+        assertThat(stored.isReimbursed()).isTrue();
+        assertThat(stored.getReimbursedBy()).isEqualTo("Romain");
+        assertThat(given().spec(session).get("/admin/volunteer-space/expenses").then().extract().asString()).contains(
+            "Remboursé par Romain"
+        );
+        // reimbursed: nothing left to do, and it can't be reviewed again
         assertThat(
             given().spec(admin).get("/admin/volunteers?pendingReceiptsOnly=true").then().extract().asString()
         ).doesNotContain("receipt-ok@test.org");
+        reimburse(admin, receipt.getId(), "Romain").then().statusCode(409);
+        reject(admin, receipt.getId(), "too late", false).then().statusCode(409);
+        // and it counts in the Data page
+        assertThat(given().spec(admin).get("/admin/data").then().statusCode(200).extract().asString())
+            .contains("Volunteers' expenses")
+            .contains("Romain");
+    }
+
+    @Test
+    void only_an_approved_receipt_is_reimbursed() {
+        var volunteer = createVolunteer("receipt-early@test.org", "receipt-early");
+        sendReceipt(TestSessions.signIn("receipt-early", PASSWORD), "4.00", "Ficelle", JPEG).then().statusCode(302);
+        var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId()).getFirst();
+
+        reimburse(admin(), receipt.getId(), "Romain").then().statusCode(409);
+        assertThat(receiptRepository.findById(receipt.getId()).orElseThrow().isReimbursed()).isFalse();
+    }
+
+    @Test
+    void an_expense_without_its_receipt_is_refused() {
+        var volunteer = createVolunteer("receipt-none@test.org", "receipt-none");
+
+        assertThat(
+            given()
+                .spec(TestSessions.signIn("receipt-none", PASSWORD))
+                .redirects()
+                .follow(false)
+                .multiPart("amount", "12.00")
+                .multiPart("description", "Sans reçu")
+                .multiPart("purchaseDate", LocalDate.now().toString())
+                .post("/admin/volunteer-space/expenses")
+                .then()
+                .statusCode(400)
+                .extract()
+                .asString()
+        ).contains("obligatoire");
+        assertThat(receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(volunteer.getId())).isEmpty();
+        verify(emailService, never()).sendNow(ArgumentMatchers.any());
     }
 
     @Test
@@ -361,11 +418,6 @@ class VolunteerExpensesAndAccountTest {
         var receipt = receiptRepository.findByVolunteerIdOrderByCreationTimeDesc(owner.getId()).getFirst();
         var other = TestSessions.signIn("receipt-other", PASSWORD);
 
-        given()
-            .spec(other)
-            .get("/admin/volunteer-space/expenses/" + receipt.getId() + "/file")
-            .then()
-            .statusCode(404);
         assertThat(
             given().spec(other).get("/admin/volunteer-space/expenses").then().extract().asString()
         ).doesNotContain("Private");
@@ -374,7 +426,9 @@ class VolunteerExpensesAndAccountTest {
             .spec(other)
             .redirects()
             .follow(false)
-            .get("/admin/expenses/" + receipt.getId() + "/file")
+            .contentType(ContentType.JSON)
+            .body(Map.of("reimbursedBy", "Me"))
+            .post("/admin/expenses/" + receipt.getId() + "/reimburse")
             .then()
             .statusCode(302);
         given()
@@ -404,6 +458,18 @@ class VolunteerExpensesAndAccountTest {
             .multiPart("purchaseDate", LocalDate.now().toString())
             .multiPart("file", "receipt.jpg", file, "image/jpeg")
             .post("/admin/volunteer-space/expenses");
+    }
+
+    private io.restassured.response.Response reimburse(
+        RequestSpecification admin,
+        long receiptId,
+        String reimbursedBy
+    ) {
+        return given()
+            .spec(admin)
+            .contentType(ContentType.JSON)
+            .body(Map.of("reimbursedBy", reimbursedBy))
+            .post("/admin/expenses/" + receiptId + "/reimburse");
     }
 
     private io.restassured.response.Response reject(

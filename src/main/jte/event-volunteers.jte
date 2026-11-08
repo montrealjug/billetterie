@@ -100,6 +100,11 @@
                     @for(Feedback feedback : feedbacks)
                         <li class="py-2 text-sm">
                             <p><span class="font-medium">${feedback.volunteer().getFullName()}</span>
+                                @if(feedback.workshop() != null)
+                                    <span class="ml-1 px-1.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs" title="Workshop">👥 ${feedback.workshop().label()}</span>
+                                @else
+                                    <span class="ml-1 text-xs text-gray-400">no workshop</span>
+                                @endif
                                 <span class="text-yellow-600" aria-label="${feedback.rating()} out of 5">${"★".repeat(feedback.rating())}${"☆".repeat(5 - feedback.rating())}</span></p>
                             @if(feedback.comment() != null)
                                 <p class="text-gray-700 whitespace-pre-line">${feedback.comment()}</p>

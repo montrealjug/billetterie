@@ -14,7 +14,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 
 /**
  * The editable texts of each email type.
- * Defaults come from `messages.properties` (`<type>` for the subject, `<type>.intro` and `<type>.outro`),
+ * Defaults come from `messages.properties` (`<type>` for the subject, `<type>.heading` and `<type>.body`),
  * an admin can override them (stored in the `email_template` table) and reset them to the defaults.
  */
 public class EmailTemplateService {
@@ -41,8 +41,8 @@ public class EmailTemplateService {
     static EmailTexts defaults(ResourceBundleMessageSource messageSource, EmailType type) {
         return new EmailTexts(
             messageSource.getMessage(type.subjectKey(), null, Locale.CANADA_FRENCH),
-            messageSource.getMessage(type.subjectKey() + ".intro", null, "", Locale.CANADA_FRENCH),
-            messageSource.getMessage(type.subjectKey() + ".outro", null, "", Locale.CANADA_FRENCH)
+            messageSource.getMessage(type.subjectKey() + ".heading", null, "", Locale.CANADA_FRENCH),
+            messageSource.getMessage(type.subjectKey() + ".body", null, "", Locale.CANADA_FRENCH)
         );
     }
 
@@ -55,8 +55,8 @@ public class EmailTemplateService {
                     custom.getSubject() == null || custom.getSubject().isBlank()
                         ? defaults.subject()
                         : custom.getSubject(),
-                    custom.getIntro() == null ? defaults.intro() : custom.getIntro(),
-                    custom.getOutro() == null ? defaults.outro() : custom.getOutro()
+                    custom.getHeading() == null ? defaults.heading() : custom.getHeading(),
+                    custom.getBody() == null || custom.getBody().isBlank() ? defaults.body() : custom.getBody()
                 )
             )
             .orElse(defaults);
@@ -86,8 +86,8 @@ public class EmailTemplateService {
         var template = repository.findById(type.name()).orElseGet(EmailTemplate::new);
         template.setType(type.name());
         template.setSubject(texts.subject().strip());
-        template.setIntro(texts.intro());
-        template.setOutro(texts.outro());
+        template.setHeading(texts.heading().strip());
+        template.setBody(texts.body());
         template.setUpdateTime(Instant.now());
         repository.save(template);
     }

@@ -2,15 +2,18 @@
 package org.montrealjug.billetterie.ui;
 
 import static org.montrealjug.billetterie.ui.RegistrationController.retrieveBaseUrl;
+import static org.montrealjug.billetterie.ui.Utils.isBlank;
 import static org.montrealjug.billetterie.ui.Utils.toPresentationActivityParticipants;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +21,10 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import org.montrealjug.billetterie.email.EmailModel;
+import org.montrealjug.billetterie.email.EmailModel.EmailType;
 import org.montrealjug.billetterie.email.EmailService;
+import org.montrealjug.billetterie.email.EmailTemplateService;
+import org.montrealjug.billetterie.email.EmailTexts;
 import org.montrealjug.billetterie.entity.ActivityParticipant;
 import org.montrealjug.billetterie.entity.Booker;
 import org.montrealjug.billetterie.entity.Event;
@@ -34,6 +40,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,6 +66,7 @@ public class BookersController {
     private final EmailService emailService;
 
     private final ParticipantNoteService participantNoteService;
+    private final EmailTemplateService emailTemplateService;
 
     public BookersController(
         BookerRepository bookerRepository,
@@ -67,9 +75,11 @@ public class BookersController {
         ActivityParticipantRepository activityParticipantRepository,
         EmailService emailService,
         QrCodeService qrCodeService,
-        ParticipantNoteService participantNoteService
+        ParticipantNoteService participantNoteService,
+        EmailTemplateService emailTemplateService
     ) {
         this.participantNoteService = participantNoteService;
+        this.emailTemplateService = emailTemplateService;
         this.bookerRepository = bookerRepository;
         this.qrCodeService = qrCodeService;
         this.emailService = emailService;
@@ -141,6 +151,32 @@ public class BookersController {
         model.addAttribute("blacklistedEmails", blacklistedEmails);
         // one ⚠️ per alert reported by a volunteer and not handled yet
         model.addAttribute("openAlerts", participantNoteService.openAlertsByBooker());
+        // the emails of the sending popups, with the active event's values (the parent's ones are set when sending)
+        var eventVariables = EmailModel.Email.eventVariables(activeEvent.orElse(null));
+        model.addAttribute(
+            "reminderTexts",
+            emailTemplateService.effective(EmailType.LAST_REMINDER).withVariables(eventVariables)
+        );
+        model.addAttribute(
+            "noParticipantTexts",
+            emailTemplateService.effective(EmailType.NO_PARTICIPANT_REMINDER).withVariables(eventVariables)
+        );
+        model.addAttribute(
+            "promotionTexts",
+            emailTemplateService.effective(EmailType.BOOKER_PROMOTION).withVariables(eventVariables)
+        );
+        // « contact all bookers »: everyone but the blacklisted, with or without the ones who never came
+        var allEvents = StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
+        var promotionRecipients = promotionRecipients(true);
+        model.addAttribute("promotionCount", promotionRecipients.size());
+        model.addAttribute(
+            "promotionNoShowCount",
+            promotionRecipients
+                .stream()
+                .filter(booker -> isNoShow(withParticipants(booker, allEvents)))
+                .count()
+        );
+        model.addAttribute("throttlePerMinute", emailService.throttlePerMinute());
 
         return "bookers-list";
     }
@@ -256,52 +292,146 @@ public class BookersController {
         return "bookers-create-update";
     }
 
-    @PostMapping("/sendReminderEmail")
-    public ResponseEntity<Void> sendReminderEmail(HttpServletRequest request) {
-        eventRepository.findByActiveIsTrue().ifPresent(event ->
-            bookerRepository.findAll().forEach(booker -> {
-                List<ActivityParticipant> bookings =
-                    activityParticipantRepository.findAllActivityParticipantByEventIdAndBookerEmail(
-                        event.getId(),
-                        booker.getEmail()
-                    );
-                if (!bookings.isEmpty()) {
-                    try {
-                        emailService.sendEmail(
-                            EmailModel.Email.lastReminder(
-                                booker,
-                                toPresentationActivityParticipants(bookings),
-                                event,
-                                retrieveBaseUrl(request),
-                                qrCodeService.generateQrCode(
-                                    retrieveBaseUrl(request) + "/admin/bookings/" + booker.getEmailSignature()
-                                )
-                            )
-                        );
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-            })
-        );
+    // the email of a sending popup: its subject and body as the admin left them, sent slowly or not
+    public record BulkEmailRequest(String subject, String body, Boolean throttled, Boolean includeNoShows) {
+        boolean isThrottled() {
+            return Boolean.TRUE.equals(throttled);
+        }
 
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+        // the texts of the popup, on the heading of the email type; null: the type's own texts
+        EmailTexts texts(EmailTexts typeTexts) {
+            return isBlank(subject) || isBlank(body) ? null : new EmailTexts(subject, typeTexts.heading(), body);
+        }
     }
 
-    // bookers who registered their email since the previous event, but no participant to the active event
-    @PostMapping("/sendNoParticipantReminderEmail")
-    public ResponseEntity<Map<String, Integer>> sendNoParticipantReminderEmail(HttpServletRequest request) {
+    // the last reminder to the bookers with children registered to the active event (their list and QR code)
+    @PostMapping("/sendReminderEmail")
+    public ResponseEntity<Map<String, Integer>> sendReminderEmail(
+        @RequestBody(required = false) BulkEmailRequest emailRequest,
+        HttpServletRequest request
+    ) {
         var activeEvent = eventRepository.findByActiveIsTrue();
         if (activeEvent.isEmpty()) {
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", 0));
         }
-        var bookers = recentBookersWithoutParticipants(activeEvent.get());
-        bookers.forEach(booker ->
-            emailService.sendEmail(
-                EmailModel.Email.noParticipantReminder(booker, activeEvent.get(), retrieveBaseUrl(request))
+        var event = activeEvent.get();
+        var baseUrl = retrieveBaseUrl(request);
+        var emails = new ArrayList<EmailModel.Email>();
+        for (var booker : bookerRepository.findAll()) {
+            var bookings = activityParticipantRepository.findAllActivityParticipantByEventIdAndBookerEmail(
+                event.getId(),
+                booker.getEmail()
+            );
+            if (!bookings.isEmpty()) {
+                emails.add(
+                    EmailModel.Email.lastReminder(
+                        booker,
+                        toPresentationActivityParticipants(bookings),
+                        event,
+                        baseUrl,
+                        qrCode(baseUrl + "/admin/bookings/" + booker.getEmailSignature())
+                    )
+                );
+            }
+        }
+        send(emails, EmailType.LAST_REMINDER, emailRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", emails.size()));
+    }
+
+    // bookers who registered their email since the previous event, but no participant to the active event
+    @PostMapping("/sendNoParticipantReminderEmail")
+    public ResponseEntity<Map<String, Integer>> sendNoParticipantReminderEmail(
+        @RequestBody(required = false) BulkEmailRequest emailRequest,
+        HttpServletRequest request
+    ) {
+        var activeEvent = eventRepository.findByActiveIsTrue();
+        if (activeEvent.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", 0));
+        }
+        var baseUrl = retrieveBaseUrl(request);
+        var emails = recentBookersWithoutParticipants(activeEvent.get())
+            .stream()
+            .map(booker -> EmailModel.Email.noParticipantReminder(booker, activeEvent.get(), baseUrl))
+            .toList();
+        send(emails, EmailType.NO_PARTICIPANT_REMINDER, emailRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", emails.size()));
+    }
+
+    // every booker but the blacklisted ones (with or without the ones who never came): the active event is open
+    @PostMapping("/contactAllBookers")
+    public ResponseEntity<Map<String, Object>> contactAllBookers(
+        @RequestBody BulkEmailRequest emailRequest,
+        HttpServletRequest request
+    ) {
+        if (isBlank(emailRequest.subject()) || isBlank(emailRequest.body())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Subject and message are required"));
+        }
+        var activeEvent = eventRepository.findByActiveIsTrue();
+        if (activeEvent.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "There is no active event"));
+        }
+        var baseUrl = retrieveBaseUrl(request);
+        var emails = promotionRecipients(!Boolean.FALSE.equals(emailRequest.includeNoShows()))
+            .stream()
+            .map(booker ->
+                EmailModel.Email.bookerMessage(
+                    EmailType.BOOKER_PROMOTION,
+                    booker,
+                    activeEvent.get(),
+                    emailRequest.subject(),
+                    emailRequest.body(),
+                    baseUrl
+                )
             )
+            .toList();
+        emailService.sendEmails(emails, null, emailRequest.isThrottled());
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", emails.size()));
+    }
+
+    private void send(List<EmailModel.Email> emails, EmailType type, BulkEmailRequest emailRequest) {
+        var texts = emailRequest == null ? null : emailRequest.texts(emailTemplateService.effective(type));
+        emailService.sendEmails(emails, texts, emailRequest != null && emailRequest.isThrottled());
+    }
+
+    private byte[] qrCode(String content) {
+        try {
+            return qrCodeService.generateQrCode(content);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // the bookers to promote the active event to: never the blacklisted ones, nor the addresses never confirmed (anyone
+    // can type someone else's address); the ones who never came, if asked
+    @Transactional(readOnly = true)
+    List<Booker> promotionRecipients(boolean includeNoShows) {
+        var events = StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
+        return StreamSupport.stream(bookerRepository.findAll().spliterator(), false)
+            .filter(booker -> !booker.isBlacklisted())
+            .filter(booker -> booker.getValidationTime() != null)
+            .filter(booker -> includeNoShows || !isNoShow(withParticipants(booker, events)))
+            .toList();
+    }
+
+    private PresentationBookerWithParticipants withParticipants(Booker booker, List<Event> events) {
+        return new PresentationBookerWithParticipants(
+            booker.getFirstName(),
+            booker.getLastName(),
+            booker.getEmail(),
+            booker.getEmailSignature(),
+            events
+                .stream()
+                .collect(
+                    Collectors.toMap(
+                        event -> event,
+                        event ->
+                            activityParticipantRepository.findAllActivityParticipantByEventIdAndBookerEmail(
+                                event.getId(),
+                                booker.getEmail()
+                            )
+                    )
+                )
         );
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", bookers.size()));
     }
 
     List<Booker> recentBookersWithoutParticipants(Event activeEvent) {
@@ -315,6 +445,8 @@ public class BookersController {
             .map(previousEventDate -> previousEventDate.plusDays(1).atStartOfDay(EVENT_ZONE).toInstant())
             .orElse(Instant.MIN);
         return StreamSupport.stream(bookerRepository.findAll().spliterator(), false)
+            // a blacklisted booker can't register children: no reminder
+            .filter(booker -> !booker.isBlacklisted())
             .filter(booker -> !booker.getCreationTime().isBefore(registeredSince))
             .filter(booker ->
                 activityParticipantRepository

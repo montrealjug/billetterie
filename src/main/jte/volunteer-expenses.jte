@@ -77,7 +77,7 @@
                 <input type="file" id="file" name="file" required accept="image/jpeg,image/png,image/webp,application/pdf"
                        class="block w-full text-sm text-gray-700 file:mr-3 file:px-3 file:py-2 file:rounded-md file:border-0 file:bg-orange-100 file:text-orange-800">
                 <p class="text-xs text-gray-500 mt-1" id="file-help">10 Mo maximum. Les photos sont réduites avant l'envoi. / 10 MB max. Photos are resized before sending.</p>
-                <p class="text-xs text-gray-500 mt-1">📧 Un PDF n'est pas gardé par le site : il est envoyé directement par courriel à <b>${receiptsEmail}</b>. / A PDF is not kept by the site: it is emailed directly to <b>${receiptsEmail}</b>.</p>
+                <p class="text-xs text-gray-500 mt-1">📧 Le reçu est obligatoire. Il n'est pas gardé par le site : il est envoyé directement par courriel à <b>${receiptsEmail}</b>. / The receipt is required. It is not kept by the site: it is emailed directly to <b>${receiptsEmail}</b>.</p>
                 <img id="file-preview" alt="Aperçu du reçu / Receipt preview" class="mt-2 max-h-64 rounded border border-gray-200" hidden>
             </div>
             <button type="submit" id="expense-submit"
@@ -99,21 +99,21 @@
                             <p class="font-medium">${money.format(receipt.getAmount())} · ${receipt.getDescription()}</p>
                             <p class="text-xs text-gray-500">
                                 ${receipt.getPurchaseDate().format(dates)}@if(receipt.getEvent() != null) · ${receipt.getEvent().getTitle()}@endif
-                                @if(receipt.getFileType().isImage())
-                                    · <a class="text-blue-600 hover:underline" target="_blank" rel="noopener"
-                                         href="/admin/volunteer-space/expenses/${receipt.getId()}/file">voir / view</a>
-                                @else
-                                    · 📧 PDF envoyé par courriel / PDF emailed
-                                @endif
+                                · 📧 reçu envoyé par courriel / receipt emailed
                             </p>
+                            @if(receipt.isReimbursed())
+                                <p class="text-sm text-blue-800 mt-1">💸 Remboursé par ${receipt.getReimbursedBy()} le ${receipt.getReimbursedTime().atZone(Event.ZONE).format(dates)} / Reimbursed</p>
+                            @endif
                             @if(receipt.getStatus() == ExpenseReceipt.Status.REJECTED && receipt.getRejectionReason() != null)
                                 <p class="text-sm text-red-700 mt-1">${receipt.getRejectionReason()}</p>
                             @endif
                         </div>
-                        @if(receipt.getStatus() == ExpenseReceipt.Status.PENDING)
+                        @if(receipt.isReimbursed())
+                            <span class="shrink-0 text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800">💸 Remboursé / Reimbursed</span>
+                        @elseif(receipt.getStatus() == ExpenseReceipt.Status.PENDING)
                             <span class="shrink-0 text-xs px-2 py-0.5 rounded bg-yellow-100 text-yellow-800">⏳ À valider / Pending</span>
                         @elseif(receipt.getStatus() == ExpenseReceipt.Status.APPROVED)
-                            <span class="shrink-0 text-xs px-2 py-0.5 rounded bg-green-100 text-green-800">✓ Validé / Approved</span>
+                            <span class="shrink-0 text-xs px-2 py-0.5 rounded bg-green-100 text-green-800">✓ Validé, à rembourser / Approved</span>
                         @else
                             <span class="shrink-0 text-xs px-2 py-0.5 rounded bg-red-100 text-red-700">✗ Refusé / Rejected</span>
                         @endif

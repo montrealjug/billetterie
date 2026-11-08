@@ -53,7 +53,8 @@ public class EventVolunteersController {
         }
     }
 
-    public record Feedback(Volunteer volunteer, int rating, String comment) {}
+    // `workshop`: the workshop the volunteer helped (of this event, else their default one); null if unknown
+    public record Feedback(Volunteer volunteer, WorkshopType workshop, int rating, String comment) {}
 
     @GetMapping("/volunteers")
     @Transactional(readOnly = true)
@@ -76,7 +77,14 @@ public class EventVolunteersController {
         var feedbacks = participations
             .stream()
             .filter(VolunteerParticipation::hasFeedback)
-            .map(p -> new Feedback(p.getVolunteer(), p.getFeedbackRating(), p.getFeedbackComment()))
+            .map(p ->
+                new Feedback(
+                    p.getVolunteer(),
+                    p.getEffectiveWorkshopType(),
+                    p.getFeedbackRating(),
+                    p.getFeedbackComment()
+                )
+            )
             .toList();
         OptionalDouble averageRating = feedbacks.stream().mapToInt(Feedback::rating).average();
 
@@ -100,7 +108,7 @@ public class EventVolunteersController {
         return "event-volunteers";
     }
 
-    public record FeedbackEmailRequest(String subject, String body) {}
+    public record FeedbackEmailRequest(String subject, String body, Boolean throttled) {}
 
     // asks the volunteers of the event for their feedback: their email links to the feedback form
     @PostMapping("/send-volunteer-feedback")
@@ -130,7 +138,7 @@ public class EventVolunteersController {
                 )
             )
             .toList();
-        emailService.sendEmails(emails);
+        emailService.sendEmails(emails, null, Boolean.TRUE.equals(feedbackEmailRequest.throttled()));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", emails.size()));
     }
 

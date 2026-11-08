@@ -22,7 +22,11 @@
 
         <form method="POST" action="/admin/volunteer-space/feedback/${event.getId()}" class="mt-4 space-y-4">
             <fieldset>
-                <legend class="block text-gray-700 font-medium mb-2">Comment s'est passé votre atelier ? / How did your workshop go?</legend>
+                <legend class="block text-gray-700 font-medium mb-2">Comment s'est passé votre atelier ? / How did your workshop go?
+                    @if(participation != null && participation.getEffectiveWorkshopType() != null)
+                        <span class="block mt-1 text-sm font-normal text-teal-800">👥 ${participation.getEffectiveWorkshopType().label()}</span>
+                    @endif
+                </legend>
                 <%-- big touch targets: used on phones --%>
                 <div class="flex flex-row-reverse justify-end gap-1" role="radiogroup">
                     @for(int star = 5; star >= 1; star--)

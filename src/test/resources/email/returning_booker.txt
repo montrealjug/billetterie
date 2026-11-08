@@ -1,18 +1,16 @@
-Devoxx4Kids Québec, dernière étape avant de réserver une activité (English version will follow):
-
 Bonjour booker-firstName booker-lastName,
-Merci de votre intérêt pour notre prochain événement !
-Si c'est bien vous qui souhaitez réserver une activité, merci d'utiliser le lien suivant : base_url/bookings/signature
 
-Après avoir cliqué sur ce lien, vous pourrez inscrire votre(vos) enfant(s) aux différentes activités du prochain événement.
-L'équipe Devoxx4Kids Québec.
+Merci de votre intérêt pour notre prochain événement ! Si c'est bien vous qui souhaitez réserver une activité, utilisez ce lien :
+Inscrire mes enfants : https://billetterie.test/bookings/signature
 
-English version:
-Devoxx4Kids Québec, last step before booking an activity:
+Vous pourrez inscrire votre(vos) enfant(s) aux différentes activités du prochain événement.
+L'équipe Devoxx4Kids Québec
 
+---
 Hi booker-firstName booker-lastName,
-Thanks for your interest for our next event!
-If it was you who wanted to book an activity, then please use the following link: base_url/bookings/signature
 
-After you click on the link, you'll be able to book activities for your child(ren).
-The Devoxx4Kids Québec team.
+Thanks for your interest in our next event! If it was you who wanted to book an activity, use this link:
+Book for my children : https://billetterie.test/bookings/signature
+
+You'll be able to book activities for your child(ren).
+The Devoxx4Kids Québec team

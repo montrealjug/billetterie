@@ -12,7 +12,7 @@
 @param String importMessage = null
 @param EmailTexts allTexts
 @param EmailTexts checkedInTexts
-@param java.util.Map<Long, Long> pendingReceipts = java.util.Map.of()
+@param java.util.Map<Long, org.montrealjug.billetterie.service.ExpenseService.ToHandle> receiptsToHandle = java.util.Map.of()
 @param boolean pendingReceiptsOnly = false
 
 !{var attendingCount = rows.stream().filter(r -> Boolean.TRUE.equals(r.attending())).count(); }
@@ -71,12 +71,14 @@
                        class="flex-1 bg-white border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring focus:ring-blue-300">
                 <p class="shrink-0 text-xs text-gray-500 hidden" id="volunteer-search-count"></p>
             </div>
-            <%-- the expenses to review: only the volunteers with receipts not approved nor rejected yet --%>
+            <%-- the expenses to handle: the volunteers with receipts to review, or approved and not reimbursed yet --%>
+            !{var toReview = receiptsToHandle.values().stream().mapToLong(org.montrealjug.billetterie.service.ExpenseService.ToHandle::toReview).sum(); }
+            !{var toReimburse = receiptsToHandle.values().stream().mapToLong(org.montrealjug.billetterie.service.ExpenseService.ToHandle::toReimburse).sum(); }
             <label class="mt-2 inline-flex items-center gap-2 text-sm cursor-pointer select-none">
                 <input type="checkbox" id="pending-receipts-only" class="h-4 w-4 accent-orange-600 cursor-pointer"
                        checked="${pendingReceiptsOnly}">
-                <span>🧾 Receipts to review only
-                    <span class="text-gray-500">(${pendingReceipts.values().stream().mapToLong(Long::longValue).sum()} receipt(s), ${pendingReceipts.size()} volunteer(s))</span></span>
+                <span>🧾 Receipts to review or reimburse only
+                    <span class="text-gray-500">(${toReview} to review, ${toReimburse} to reimburse, ${receiptsToHandle.size()} volunteer(s))</span></span>
             </label>
         </div>
 
@@ -85,7 +87,7 @@
                 <span>Volunteer</span><span>${activeEvent != null ? activeEvent.getTitle() : "Active event"}</span><span></span>
             </div>
             @if(rows.isEmpty())
-                <p class="text-sm text-gray-500 px-2 py-3">${pendingReceiptsOnly ? "No receipt to review." : "No volunteer yet: add the first one."}</p>
+                <p class="text-sm text-gray-500 px-2 py-3">${pendingReceiptsOnly ? "No receipt to review or reimburse." : "No volunteer yet: add the first one."}</p>
             @endif
             <p class="text-sm text-gray-500 hidden px-2 py-2" id="volunteer-search-empty">No volunteer matches this search.</p>
             @for(VolunteerRow row : rows)
@@ -107,11 +109,12 @@
                             @if(volunteer.canSignIn())
                                 <span class="px-1.5 rounded bg-gray-100 text-gray-600" title="Can sign in to the volunteer space">🔑 ${volunteer.getUsername()}</span>
                             @endif
-                            @if(pendingReceipts.containsKey(volunteer.getId()))
+                            @if(receiptsToHandle.containsKey(volunteer.getId()))
+                                !{var handle = receiptsToHandle.get(volunteer.getId()); }
                                 <button type="button" data-receipts="${volunteer.getId()}"
                                         data-volunteer-name="${volunteer.getFirstName()} ${volunteer.getLastName()}"
                                         class="px-1.5 rounded bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200 font-medium"
-                                        title="Review the receipts of this volunteer">🧾 ${pendingReceipts.get(volunteer.getId())} to review</button>
+                                        title="The receipts of this volunteer">🧾 @if(handle.toReview() > 0)${handle.toReview()} to review@endif@if(handle.toReview() > 0 && handle.toReimburse() > 0) · @endif@if(handle.toReimburse() > 0)${handle.toReimburse()} to reimburse@endif</button>
                             @endif
                             @template.layouts.diet_badges(volunteer = volunteer)
                         </p>
@@ -235,6 +238,24 @@
     </div>
 </div>
 
+<div id="reimburse-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/50 p-2">
+    <div class="bg-white rounded shadow-lg w-full max-w-md p-4 space-y-3">
+        <h2 class="text-lg font-semibold text-gray-800">Reimbursed</h2>
+        <p class="text-sm text-gray-600" id="reimburse-summary"></p>
+        <div>
+            <label for="reimburse-by" class="block text-sm text-gray-700 mb-1">Reimbursed by (first name of the organizer)</label>
+            <input type="text" id="reimburse-by" maxlength="100" autocomplete="off"
+                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring focus:ring-blue-300">
+        </div>
+        <p class="text-sm hidden" id="reimburse-message"></p>
+        <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeReimburse()" class="bg-gray-200 text-gray-800 px-3 py-1.5 rounded hover:bg-gray-300">Cancel</button>
+            <button type="button" id="reimburse-send" onclick="sendReimburse()"
+                    class="bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700">Save</button>
+        </div>
+    </div>
+</div>
+
 <div id="reject-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/50 p-2">
     <div class="bg-white rounded shadow-lg w-full max-w-2xl max-h-[92vh] overflow-y-auto p-4 space-y-3">
         <h2 class="text-lg font-semibold text-gray-800">Reject the receipt</h2>
@@ -265,9 +286,9 @@
 </div>
 
 <textarea hidden id="email-default-ALL-subject">${allTexts.subject()}</textarea>
-<textarea hidden id="email-default-ALL-body">${allTexts.intro()}</textarea>
+<textarea hidden id="email-default-ALL-body">${allTexts.body()}</textarea>
 <textarea hidden id="email-default-CHECKED_IN-subject">${checkedInTexts.subject()}</textarea>
-<textarea hidden id="email-default-CHECKED_IN-body">${checkedInTexts.intro()}</textarea>
+<textarea hidden id="email-default-CHECKED_IN-body">${checkedInTexts.body()}</textarea>
 
 <%-- email popup --%>
 <div id="volunteer-email-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-2">
@@ -281,9 +302,13 @@
         <textarea id="volunteer-email-body" rows="12"
                   class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring focus:ring-blue-300"></textarea>
         <p class="text-xs text-gray-500 mt-1">
-            Ready to send: the personal link of each volunteer and the signature are added automatically.
-            Optional: {firstName} is replaced by each volunteer's first name. Default texts: Emails page.
+            Ready to send: {firstName} and {link} (the personal page of each volunteer) are replaced for each volunteer;
+            [Text]({link}) is a button. Default texts: Emails page.
         </p>
+        <label class="flex items-center gap-2 text-sm mt-2 cursor-pointer select-none" id="volunteer-email-throttled-row">
+            <input type="checkbox" id="volunteer-email-throttled" class="h-4 w-4 cursor-pointer">
+            <span>Send gradually (50 emails per minute at most), to stay under the limits of the email provider</span>
+        </label>
         <p class="text-sm mt-2 hidden" id="volunteer-email-message"></p>
         <div class="flex justify-end gap-2 mt-4">
             <button type="button" id="volunteer-email-cancel" onclick="closeVolunteerEmail()"
@@ -339,19 +364,21 @@
 
     const STATUS = {
         PENDING: ["⏳ To review", "bg-yellow-100 text-yellow-800"],
-        APPROVED: ["✓ Approved", "bg-green-100 text-green-800"],
+        APPROVED: ["✓ Approved, to reimburse", "bg-green-100 text-green-800"],
+        REIMBURSED: ["💸 Reimbursed", "bg-blue-100 text-blue-800"],
         REJECTED: ["✗ Rejected", "bg-red-100 text-red-700"],
     };
 
     // the texts of the receipt are inserted as text, never as html
     function renderReceipt(receipt) {
         const item = document.createElement("article");
-        item.className = "border rounded p-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_14rem] gap-3 " + (receipt.status === "PENDING" ? "border-orange-300" : "border-gray-200");
+        const status = receipt.reimbursedBy ? "REIMBURSED" : receipt.status;
+        item.className = "border rounded p-3 space-y-1 text-sm " + (status === "PENDING" || status === "APPROVED" ? "border-orange-300" : "border-gray-200");
         const details = document.createElement("div");
         details.className = "min-w-0 space-y-1 text-sm";
         const header = document.createElement("p");
         header.className = "flex flex-wrap items-center gap-2";
-        header.append(text("span", receipt.amount, "font-semibold text-base"), text("span", STATUS[receipt.status][0], "text-xs px-2 py-0.5 rounded " + STATUS[receipt.status][1]));
+        header.append(text("span", receipt.amount, "font-semibold text-base"), text("span", STATUS[status][0], "text-xs px-2 py-0.5 rounded " + STATUS[status][1]));
         details.append(
             header,
             text("p", receipt.description),
@@ -359,18 +386,20 @@
         );
         if (receipt.reason) details.append(text("p", "Reason: " + receipt.reason, "text-xs text-red-700"));
         if (receipt.reviewer) details.append(text("p", "Reviewed by " + receipt.reviewer, "text-xs text-gray-500"));
+        if (receipt.reimbursedBy) details.append(text("p", "💸 Reimbursed by " + receipt.reimbursedBy + " on " + receipt.reimbursedOn, "text-xs text-blue-800"));
+        // the site never keeps the receipt: it is in the team's mailbox
+        details.append(text("p", "📧 Receipt (" + receipt.fileType + ") emailed to " + receipt.emailedTo + " when sent", "text-xs text-gray-500 break-words"));
         const actions = document.createElement("div");
         actions.className = "flex flex-wrap gap-2 pt-1";
-        if (receipt.fileUrl) {
-            const open = document.createElement("a");
-            open.href = receipt.fileUrl;
-            open.target = "_blank";
-            open.rel = "noopener";
-            open.textContent = "Open the photo";
-            open.className = "text-xs bg-gray-200 px-2.5 py-1 rounded hover:bg-gray-300";
-            actions.append(open);
+        if (receipt.reimbursedBy) {
+            // reimbursed: nothing left to do
+        } else if (receipt.status === "APPROVED") {
+            const reimburse = text("button", "💸 Reimbursed…", "text-xs bg-blue-600 text-white px-2.5 py-1 rounded hover:bg-blue-700");
+            reimburse.type = "button";
+            reimburse.addEventListener("click", () => openReimburse(receipt, item));
+            actions.append(reimburse);
         }
-        if (receipt.status !== "APPROVED") {
+        if (receipt.status !== "APPROVED" && !receipt.reimbursedBy) {
             const approve = text("button", "✓ Approve", "text-xs bg-green-600 text-white px-2.5 py-1 rounded hover:bg-green-700");
             approve.type = "button";
             approve.addEventListener("click", async () => {
@@ -385,34 +414,61 @@
             });
             actions.append(approve);
         }
-        if (receipt.status !== "REJECTED") {
+        if (receipt.status !== "REJECTED" && !receipt.reimbursedBy) {
             const reject = text("button", "✗ Reject", "text-xs bg-red-500 text-white px-2.5 py-1 rounded hover:bg-red-600");
             reject.type = "button";
             reject.addEventListener("click", () => openReject(receipt, item));
             actions.append(reject);
         }
         details.append(actions);
-        const preview = document.createElement(receipt.fileUrl ? "a" : "div");
-        if (receipt.fileUrl) {
-            preview.href = receipt.fileUrl;
-            preview.target = "_blank";
-            preview.rel = "noopener";
-        }
-        preview.className = "block border border-gray-200 rounded bg-gray-50 overflow-hidden";
-        if (receipt.fileUrl) {
-            const img = document.createElement("img");
-            img.src = receipt.fileUrl;
-            img.alt = "Receipt: " + receipt.description;
-            img.loading = "lazy";
-            img.className = "w-full max-h-72 object-contain";
-            preview.append(img);
-        } else {
-            // the PDF is not kept by the site: it was emailed to the team
-            preview.append(text("span", "📧 PDF emailed to " + receipt.emailedTo, "block p-6 text-center text-sm text-gray-600 break-words"));
-        }
-        item.append(details, preview);
+        item.append(details);
         return item;
     }
+
+    // an approved receipt paid back: the first name of the organizer who did it
+    const reimburseModal = document.getElementById("reimburse-modal");
+    let reimbursing = null;
+    function openReimburse(receipt, item) {
+        reimbursing = { receipt, item };
+        document.getElementById("reimburse-summary").textContent = receipt.volunteer + " · " + receipt.amount + " · " + receipt.description;
+        document.getElementById("reimburse-by").value = "";
+        document.getElementById("reimburse-message").classList.add("hidden");
+        reimburseModal.classList.replace("hidden", "flex");
+        document.getElementById("reimburse-by").focus();
+    }
+    function closeReimburse() {
+        reimburseModal.classList.replace("flex", "hidden");
+        reimbursing = null;
+    }
+    async function sendReimburse() {
+        const message = document.getElementById("reimburse-message");
+        const reimbursedBy = document.getElementById("reimburse-by").value.trim();
+        if (!reimbursedBy) {
+            message.textContent = "Who reimbursed it? Their first name.";
+            message.className = "text-sm text-red-600";
+            return;
+        }
+        const button = document.getElementById("reimburse-send");
+        button.disabled = true;
+        const response = await fetch("/admin/expenses/" + reimbursing.receipt.id + "/reimburse", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reimbursedBy }),
+        });
+        button.disabled = false;
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            message.textContent = result.message || "The reimbursement could not be saved.";
+            message.className = "text-sm text-red-600";
+            return;
+        }
+        reviewed = true;
+        reimbursing.item.replaceWith(renderReceipt({ ...reimbursing.receipt, ...result }));
+        closeReimburse();
+    }
+    document.getElementById("reimburse-by").addEventListener("keydown", event => {
+        if (event.key === "Enter") sendReimburse();
+    });
 
     // the rejection email: the template with this receipt's values; {reason} follows the typed reason until
     // the admin edits the message
@@ -542,7 +598,12 @@
             const response = await fetch("/admin/volunteers/send-email", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ audience: volunteerAudience, subject: subject, body: body }),
+                body: JSON.stringify({
+                    audience: volunteerAudience,
+                    subject: subject,
+                    body: body,
+                    throttled: document.getElementById("volunteer-email-throttled").checked,
+                }),
             });
             const result = await response.json().catch(() => ({}));
             if (response.status === 201) {

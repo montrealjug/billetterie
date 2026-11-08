@@ -43,7 +43,7 @@
             !{var seatsTotal = event.activities().stream().mapToInt(PresentationActivity::maxParticipants).sum(); }
             !{var waitingTotal = event.activities().stream().mapToInt(a -> a.waitingParticipants().size()).sum(); }
             <%-- the volunteers always see their event of the day open --%>
-            <details class="bg-gray-100 p-3 rounded-md shadow mb-4" open="${!isPast || volunteerView}">
+            <details class="bg-gray-100 p-3 rounded-md shadow mb-4" open="${Boolean.TRUE.equals(event.active()) || !isPast || volunteerView}">
                 <%-- compact header: title, status, date and location on one line --%>
                 <summary class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 cursor-pointer select-none">
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
@@ -78,13 +78,13 @@
                         !{var participantsDefaults = participantsTexts.withVariables(eventVariables); }
                         !{var waitingDefaults = waitingListTexts.withVariables(eventVariables); }
                         <textarea hidden id="email-default-${event.id()}-PARTICIPANTS-subject">${participantsDefaults.subject()}</textarea>
-                        <textarea hidden id="email-default-${event.id()}-PARTICIPANTS-body">${participantsDefaults.intro()}</textarea>
+                        <textarea hidden id="email-default-${event.id()}-PARTICIPANTS-body">${participantsDefaults.body()}</textarea>
                         <textarea hidden id="email-default-${event.id()}-WAITING_LIST-subject">${waitingDefaults.subject()}</textarea>
-                        <textarea hidden id="email-default-${event.id()}-WAITING_LIST-body">${waitingDefaults.intro()}</textarea>
+                        <textarea hidden id="email-default-${event.id()}-WAITING_LIST-body">${waitingDefaults.body()}</textarea>
                         !{var feedbackDefaults = feedbackTexts.withVariables(eventVariables); }
                         !{var feedbackCount = feedbackRecipients.getOrDefault(event.id(), 0L); }
                         <textarea hidden id="email-default-${event.id()}-FEEDBACK-subject">${feedbackDefaults.subject()}</textarea>
-                        <textarea hidden id="email-default-${event.id()}-FEEDBACK-body">${feedbackDefaults.intro()}</textarea>
+                        <textarea hidden id="email-default-${event.id()}-FEEDBACK-body">${feedbackDefaults.body()}</textarea>
                         <div class="flex flex-wrap gap-2 text-sm">
                             <button type="button"
                                     data-contact-event="${event.id()}" data-audience="PARTICIPANTS" data-recipients="${participantParents}"
@@ -302,6 +302,10 @@
             <textarea id="event-email-body" rows="12"
                       class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring focus:ring-blue-300"></textarea>
             <p class="text-xs text-gray-500 mt-1" id="event-email-hint"></p>
+            <label class="flex items-center gap-2 text-sm mt-2 cursor-pointer select-none" id="event-email-throttled-row">
+                <input type="checkbox" id="event-email-throttled" class="h-4 w-4 cursor-pointer">
+                <span>Send gradually (50 emails per minute at most), to stay under the limits of the email provider</span>
+            </label>
             <p class="text-sm mt-2 hidden" id="event-email-message"></p>
             <div class="flex justify-end gap-2 mt-4">
                 <button type="button" onclick="closeEventEmail()"
@@ -323,6 +327,9 @@
             document.getElementById("event-email-subject").value = options.subject;
             document.getElementById("event-email-body").value = options.body;
             document.getElementById("event-email-hint").textContent = options.hint;
+            // a message to one parent is sent at once; the others can be sent gradually
+            document.getElementById("event-email-throttled-row").hidden = options.single === true;
+            document.getElementById("event-email-throttled").checked = false;
             document.getElementById("event-email-message").className = "text-sm mt-2 hidden";
             document.getElementById("event-email-send").disabled = options.recipients === 0;
             const modal = document.getElementById("event-email-modal");
@@ -356,7 +363,10 @@
                 const response = await fetch(eventEmail.url, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(Object.assign({ subject: subject, body: body }, eventEmail.payload)),
+                    body: JSON.stringify(Object.assign(
+                        { subject: subject, body: body, throttled: document.getElementById("event-email-throttled").checked },
+                        eventEmail.payload
+                    )),
                 });
                 const result = await response.json().catch(() => ({}));
                 if (response.status === 201) {
@@ -397,7 +407,7 @@
                     recipients: recipients,
                     subject: defaults("subject"),
                     body: defaults("body"),
-                    hint: "Ready to send. Optional: {firstName} is replaced by each parent's first name. Default texts: Emails page.",
+                    hint: "Ready to send. {firstName}, {link}... are replaced for each parent; [Text]({link}) is a button. Default texts: Emails page.",
                     url: "/admin/events/" + eventId + "/send-email",
                     payload: { audience: audience },
                 });
@@ -413,6 +423,7 @@
                     subject: "",
                     body: "",
                     hint: "Free message, sent as written.",
+                    single: true,
                     url: "/admin/events/" + button.dataset.eventId + "/email-booker",
                     payload: { bookerEmail: button.dataset.emailBooker },
                 });
