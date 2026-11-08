@@ -35,4 +35,12 @@ public class EmailService {
             this.sendEmail(context);
         }
     }
+
+    // renders an email without sending it, with the given (possibly unsaved) texts: used by the admin preview
+    public EmailPreview preview(Email email, EmailTexts texts) {
+        var written = this.emailWriter.write(email, texts);
+        return new EmailPreview(written.subject(), written.html(), written.plainText());
+    }
+
+    public record EmailPreview(String subject, String html, String plainText) {}
 }

@@ -33,6 +33,8 @@ import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.ParticipantRepository;
+import io.restassured.specification.RequestSpecification;
+import org.montrealjug.billetterie.security.TestSessions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -103,7 +105,7 @@ class BookersControllerTest {
         register(registered, activity, null);
 
         var count = given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .contentType(ContentType.JSON)
             .when()
             .post("/admin/bookers/sendNoParticipantReminderEmail")
@@ -129,7 +131,9 @@ class BookersControllerTest {
 
     @Test
     void sendNoParticipantReminderEmail_should_require_admin_authentication() {
+        // an anonymous session with its CSRF token: the change is refused for the missing authentication
         given()
+            .spec(TestSessions.csrf(null).spec())
             .redirects()
             .follow(false)
             .when()
@@ -177,6 +181,24 @@ class BookersControllerTest {
     }
 
     @Test
+    void bookers_should_show_check_in_and_no_show_counts_of_past_events() {
+        var booker = createBooker("attendance-booker@test.org", Instant.now());
+        var pastEvent = createPastEvent(LocalDate.now().minusDays(30));
+        // 1 seat: the first child is seated and checked in, the second is waiting and not checked in (not a no-show)
+        var smallActivity = createActivity(pastEvent, 1);
+        register(booker, smallActivity, Instant.now());
+        register(booker, smallActivity, null);
+        // seated, not checked in: a no-show
+        register(booker, createActivity(pastEvent), null);
+        // upcoming event: not counted yet (explicit future date: the shared active event may be in the past)
+        register(booker, createActivity(createPastEvent(LocalDate.now().plusDays(10))), null);
+
+        assertThat(bookersPage("activeEventOnly=false")).containsPattern(
+            "data-booker=\"[^\"]*attendance-booker@test.org[^\"]*\"\\s+data-checked-in=\"1\" data-not-checked-in=\"1\""
+        );
+    }
+
+    @Test
     void checkInPage_should_offer_to_remove_regular_and_waiting_participants() {
         var activity = createActivity(getOrCreateActiveEvent(), 1);
         var booker = createBooker("check-in-booker@test.org", Instant.now());
@@ -184,7 +206,7 @@ class BookersControllerTest {
         var waiting = register(booker, activity, null);
 
         var page = given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .get("/admin/bookings/" + booker.getEmailSignature())
             .then()
@@ -233,7 +255,7 @@ class BookersControllerTest {
         var otherActivity = createActivity(getOrCreateActiveEvent(), 1);
 
         given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .delete("/admin/activities/" + otherActivity.getId() + "/participants/" + participant.getId())
             .then()
@@ -243,7 +265,7 @@ class BookersControllerTest {
 
     private void deleteParticipant(Activity activity, Participant participant) {
         given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .delete("/admin/activities/" + activity.getId() + "/participants/" + participant.getId())
             .then()
@@ -252,7 +274,7 @@ class BookersControllerTest {
 
     private String bookersPage(String query) {
         return given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .get("/admin/bookers?" + query)
             .then()
@@ -261,16 +283,8 @@ class BookersControllerTest {
             .asString();
     }
 
-    private String adminSession() {
-        return given()
-            .contentType(ContentType.URLENC)
-            .formParam("username", "admin")
-            .formParam("password", "password")
-            .post("/admin/login")
-            .then()
-            .statusCode(302)
-            .extract()
-            .cookie(SESSION_COOKIE);
+    private RequestSpecification adminSession() {
+        return TestSessions.admin();
     }
 
     private Event getOrCreateActiveEvent() {

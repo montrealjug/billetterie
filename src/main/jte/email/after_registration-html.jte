@@ -1,6 +1,7 @@
 @import org.montrealjug.billetterie.email.EmailModel.AfterRegistrationEmail
 
 @param AfterRegistrationEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
 !{var title = "Confirmation d'inscription à Devoxx4Kids Québec/Registration confirmation for Devoxx4Kids Québec";}
 !{var h1 = "Courriel bien enregistré ! /  Email successfully registered";}
 @template.layouts.email_html_layout(
@@ -9,6 +10,7 @@
   additionalHeadContent = @`
   `,
   mainContent = @`
+@if(texts.hasIntro())<table class="main-table"><tbody><tr><td>$unsafe{texts.introHtml()}</td></tr></tbody></table>@endif
   <table class="main-table" lang="fr-CA" xml:lang="fr-CA">
     <tbody>
     <tr>
@@ -86,5 +88,6 @@
     </tr>
     </tbody>
   </table>
+@if(texts.hasOutro())<table class="main-table"><tbody><tr><td>$unsafe{texts.outroHtml()}</td></tr></tbody></table>@endif
 `)
 

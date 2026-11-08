@@ -2,7 +2,10 @@
 @import org.montrealjug.billetterie.ui.PresentationActivityParticipant
 
 @param LastReminderEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@if(texts.hasIntro())$unsafe{texts.intro()}
 
+@endif
 Participation à ${context.event().getTitle()}
 
 Bonjour ${context.booker().getFirstName()} ${context.booker().getLastName()},
@@ -63,4 +66,6 @@ You have children on waiting list? There's still a possibility to have seats fre
 
 However, if you have a child still on waiting list on Saturday, we can not guarantee their access to the activity; thank you for your understanding.
 
-The Devoxx4Kids Québec team.
+The Devoxx4Kids Québec team.@if(texts.hasOutro())
+
+$unsafe{texts.outro()}@endif

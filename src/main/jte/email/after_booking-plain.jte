@@ -2,7 +2,10 @@
 @import org.montrealjug.billetterie.entity.ActivityParticipant
 
 @param AfterBookingEmail context
-Devoxx4Kids Québec, confirmation d'inscription à une activité (English version will follow):
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@if(texts.hasIntro())$unsafe{texts.intro()}
+
+@endifDevoxx4Kids Québec, confirmation d'inscription à une activité (English version will follow):
 
 Bonjour ${context.booker().getFirstName()} ${context.booker().getLastName()},
 Nous vous confirmons votre inscription pour l'événement Devoxx4kids ${context.event().getTitle()} le ${context.formatDateFr(context.event().getDate())}.
@@ -31,4 +34,6 @@ During this event,
 You can manage your booking using the following link: ${context.registrationLink()}
 
 See you soon there!
-The Devoxx4Kids Québec team.
+The Devoxx4Kids Québec team.@if(texts.hasOutro())
+
+$unsafe{texts.outro()}@endif

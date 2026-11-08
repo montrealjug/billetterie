@@ -3,6 +3,27 @@
 @theme {
   --color-d4k-orange: #f0690a;
 }
+/* event and workshop descriptions (markdown rendered as html): readable for the parents */
+@layer components {
+  .event-description p {
+    @apply mb-3;
+  }
+  .event-description p:last-child {
+    @apply mb-0;
+  }
+  .event-description ul {
+    @apply list-disc mb-3;
+  }
+  .event-description a {
+    @apply text-d4k-orange underline;
+  }
+  .event-description h1, .event-description h2, .event-description h3 {
+    @apply font-bold mt-2 mb-1;
+  }
+  .event-description strong {
+    @apply font-semibold;
+  }
+}
 @layer base {
   ol{
     @apply list-decimal mt-2;

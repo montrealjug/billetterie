@@ -27,17 +27,22 @@ import org.montrealjug.billetterie.exception.RedirectableNotFoundException;
 import org.montrealjug.billetterie.repository.ActivityParticipantRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
+import org.montrealjug.billetterie.service.ParticipantNoteService;
 import org.montrealjug.billetterie.service.QrCodeService;
 import org.montrealjug.billetterie.service.SignatureService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 @Controller
 @RequestMapping("admin/bookers")
@@ -53,14 +58,18 @@ public class BookersController {
     private final QrCodeService qrCodeService;
     private final EmailService emailService;
 
+    private final ParticipantNoteService participantNoteService;
+
     public BookersController(
         BookerRepository bookerRepository,
         SignatureService signatureService,
         EventRepository eventRepository,
         ActivityParticipantRepository activityParticipantRepository,
         EmailService emailService,
-        QrCodeService qrCodeService
+        QrCodeService qrCodeService,
+        ParticipantNoteService participantNoteService
     ) {
+        this.participantNoteService = participantNoteService;
         this.bookerRepository = bookerRepository;
         this.qrCodeService = qrCodeService;
         this.emailService = emailService;
@@ -73,15 +82,24 @@ public class BookersController {
     public String bookers(
         Model model,
         @RequestParam(defaultValue = "false") boolean activeEventOnly,
-        @RequestParam(defaultValue = "false") boolean noShowOnly
+        @RequestParam(defaultValue = "false") boolean noShowOnly,
+        @RequestParam(defaultValue = "false") boolean blacklistedOnly
     ) {
-        Iterable<Booker> bookers = bookerRepository.findAll();
+        var bookers = StreamSupport.stream(bookerRepository.findAll().spliterator(), false)
+            .filter(booker -> !blacklistedOnly || booker.isBlacklisted())
+            .toList();
+        var blacklistedEmails = bookers
+            .stream()
+            .filter(Booker::isBlacklisted)
+            .map(Booker::getEmail)
+            .collect(Collectors.toSet());
         Optional<Event> activeEvent = eventRepository.findByActiveIsTrue();
         List<Event> events = activeEventOnly
             ? activeEvent.stream().toList()
             : StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
         List<PresentationBookerWithParticipants> presentationBookers;
-        presentationBookers = StreamSupport.stream(bookers.spliterator(), false)
+        presentationBookers = bookers
+            .stream()
             .map(booker ->
                 new PresentationBookerWithParticipants(
                     booker.getFirstName(),
@@ -119,25 +137,69 @@ public class BookersController {
         model.addAttribute("activeEvent", activeEvent.orElse(null));
         model.addAttribute("activeEventOnly", activeEventOnly);
         model.addAttribute("noShowOnly", noShowOnly);
+        model.addAttribute("blacklistedOnly", blacklistedOnly);
+        model.addAttribute("blacklistedEmails", blacklistedEmails);
+        // one ⚠️ per alert reported by a volunteer and not handled yet
+        model.addAttribute("openAlerts", participantNoteService.openAlertsByBooker());
 
         return "bookers-list";
+    }
+
+    public record BlacklistRequest(boolean blacklisted) {}
+
+    // a blacklisted booker can't register children anymore (see `RegistrationController`)
+    @PutMapping("/{email}/blacklist")
+    public ResponseEntity<Map<String, Boolean>> blacklist(
+        @PathVariable String email,
+        @RequestBody BlacklistRequest blacklistRequest
+    ) {
+        var booker = bookerRepository.findById(email).orElseThrow(() -> new EntityNotFoundException("Booker not found"));
+        booker.setBlacklisted(blacklistRequest.blacklisted());
+        bookerRepository.save(booker);
+        return ResponseEntity.ok(Map.of("blacklisted", booker.isBlacklisted()));
+    }
+
+    // the comments and alerts of the volunteers about the booker's children
+    @GetMapping(value = "/{email}/notes", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public List<NoteView> notes(@PathVariable String email) {
+        return participantNoteService.notesOfBooker(email).stream().map(NoteView::of).toList();
     }
 
     // a booker who had at least one child with a seat (not on the waiting list) to an event that already took place,
     // but none of their children were ever checked in to those events
     static boolean isNoShow(PresentationBookerWithParticipants booker) {
+        var registrations = registrationsToPastEvents(booker);
+        return (
+            registrations.stream().anyMatch(registration -> !isWaiting(registration)) &&
+            registrations.stream().allMatch(registration -> registration.getCheckInTime() == null)
+        );
+    }
+
+    // check-ins of a booker's children to events that already took place (same scope as `isNoShow`):
+    // `checkedIn` counts every checked-in child (a waiting child may get a seat on the day),
+    // `notCheckedIn` only counts children who had a seat (being on the waiting list is not a no-show)
+    public record CheckInStats(long checkedIn, long notCheckedIn) {}
+
+    public static CheckInStats checkInStats(PresentationBookerWithParticipants booker) {
+        var registrations = registrationsToPastEvents(booker);
+        var checkedIn = registrations.stream().filter(registration -> registration.getCheckInTime() != null).count();
+        var notCheckedIn = registrations
+            .stream()
+            .filter(registration -> registration.getCheckInTime() == null && !isWaiting(registration))
+            .count();
+        return new CheckInStats(checkedIn, notCheckedIn);
+    }
+
+    private static List<ActivityParticipant> registrationsToPastEvents(PresentationBookerWithParticipants booker) {
         var today = LocalDate.now(EVENT_ZONE);
-        var registrations = booker
+        return booker
             .participants()
             .entrySet()
             .stream()
             .filter(entry -> entry.getKey().getDate() != null && !entry.getKey().getDate().isAfter(today))
             .flatMap(entry -> entry.getValue().stream())
             .toList();
-        return (
-            registrations.stream().anyMatch(registration -> !isWaiting(registration)) &&
-            registrations.stream().allMatch(registration -> registration.getCheckInTime() == null)
-        );
     }
 
     public static boolean isWaiting(ActivityParticipant activityParticipant) {

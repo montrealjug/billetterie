@@ -148,6 +148,7 @@ content = @`
     @endif
 </div>
 
+@template.layouts.csrf_script()
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Add event listeners to all checkboxes

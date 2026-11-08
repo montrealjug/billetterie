@@ -8,17 +8,26 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
+import org.montrealjug.billetterie.email.EmailModel.EmailType;
+import org.montrealjug.billetterie.email.EmailTemplateService;
 import org.montrealjug.billetterie.entity.Activity;
+import org.montrealjug.billetterie.entity.Booker;
 import org.montrealjug.billetterie.entity.Event;
+import org.montrealjug.billetterie.entity.WorkshopType;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.exception.RedirectableNotFoundException;
 import org.montrealjug.billetterie.repository.ActivityRepository;
+import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
+import org.montrealjug.billetterie.service.ParticipantNoteService;
+import org.montrealjug.billetterie.service.VolunteerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 @RequestMapping("/admin/events")
@@ -26,33 +35,44 @@ public class EventsController {
 
     private final EventRepository eventRepository;
     private final ActivityRepository activityRepository;
+    private final EmailTemplateService emailTemplateService;
+    private final ParticipantNoteService participantNoteService;
+    private final VolunteerService volunteerService;
+    private final BookerRepository bookerRepository;
 
-    public EventsController(EventRepository eventRepository, ActivityRepository activityRepository) {
+    public EventsController(
+        EventRepository eventRepository,
+        ActivityRepository activityRepository,
+        EmailTemplateService emailTemplateService,
+        ParticipantNoteService participantNoteService,
+        VolunteerService volunteerService,
+        BookerRepository bookerRepository
+    ) {
+        this.bookerRepository = bookerRepository;
         this.eventRepository = eventRepository;
         this.activityRepository = activityRepository;
+        this.emailTemplateService = emailTemplateService;
+        this.participantNoteService = participantNoteService;
+        this.volunteerService = volunteerService;
     }
 
     @GetMapping("")
     public String events(Model model) {
-        List<PresentationEvent> presentationEvents = new ArrayList<>();
-        Iterable<Event> events = this.eventRepository.findAll();
-
-        events.forEach(event -> {
-            PresentationEvent presentationEvent = new PresentationEvent(
-                event.getId(),
-                event.getTitle(),
-                markdownToHtml(event.getDescription()),
-                event.getDate(),
-                toPresentationActivities(event.getActivities()),
-                event.isActive(),
-                event.getImagePath(),
-                event.getLocation()
-            );
-            presentationEvents.add(presentationEvent);
-        });
-
-        model.addAttribute("events", presentationEvents);
+        var events = this.eventRepository.findAllByOrderByDateDescIdDesc();
+        model.addAttribute("events", events.stream().map(Utils::toPresentationEvent).toList());
+        // volunteers' notes on the children (⚠️ for the open alerts) of each event, and the blacklisted bookers (⚫)
+        model.addAttribute("noteSummaries", participantNoteService.summariesByEventAndParticipant(events));
+        model.addAttribute("blacklistedEmails", blacklistedEmails());
+        model.addAttribute("feedbackTexts", emailTemplateService.effective(EmailType.VOLUNTEER_FEEDBACK));
+        model.addAttribute("feedbackRecipients", volunteerService.feedbackRecipientCounts(events));
+        // default messages of the "contact" buttons; each event's values are filled in by the template
+        model.addAttribute("participantsTexts", emailTemplateService.effective(EmailType.BOOKER_PARTICIPANTS));
+        model.addAttribute("waitingListTexts", emailTemplateService.effective(EmailType.BOOKER_WAITING_LIST));
         return "events-list";
+    }
+
+    private java.util.Set<String> blacklistedEmails() {
+        return bookerRepository.findByBlacklistedTrue().stream().map(Booker::getEmail).collect(Collectors.toSet());
     }
 
     @PostMapping
@@ -151,6 +171,8 @@ public class EventsController {
             );
         }
         model.addAttribute("activity", presentationActivity);
+        model.addAttribute("workshopType", optionalActivity.get().getWorkshopType());
+        model.addAttribute("minVolunteers", optionalActivity.get().getMinVolunteers());
         model.addAttribute("eventId", eventId);
         return "activities-create-update";
     }
@@ -159,7 +181,9 @@ public class EventsController {
     public ResponseEntity<Void> updateActivity(
         @Valid PresentationActivity presentationActivity,
         @PathVariable long eventId,
-        @PathVariable long activityId
+        @PathVariable long activityId,
+        @RequestParam(required = false) WorkshopType workshopType,
+        @RequestParam(required = false) Integer minVolunteers
     ) {
         Optional<Activity> optionalActivity = activityRepository.findById(activityId);
 
@@ -170,6 +194,7 @@ public class EventsController {
             activity.setDescription(presentationActivity.description());
             activity.setMaxParticipants(presentationActivity.maxParticipants());
             activity.setMaxWaitingQueue(presentationActivity.maxWaitingQueue());
+            applyVolunteersNeeds(activity, workshopType, minVolunteers);
 
             eventRepository.findById(eventId).ifPresent(event -> {
                 LocalDate date = event.getDate();
@@ -189,7 +214,12 @@ public class EventsController {
     }
 
     @PostMapping("{id}/activities")
-    public ResponseEntity<Void> saveActivity(@Valid PresentationActivity activity, @PathVariable long id) {
+    public ResponseEntity<Void> saveActivity(
+        @Valid PresentationActivity activity,
+        @PathVariable long id,
+        @RequestParam(required = false) WorkshopType workshopType,
+        @RequestParam(required = false) Integer minVolunteers
+    ) {
         Optional<Event> byId = eventRepository.findById(id);
 
         byId.ifPresentOrElse(
@@ -199,6 +229,7 @@ public class EventsController {
                 entity.setTitle(activity.title());
                 entity.setMaxParticipants(activity.maxParticipants());
                 entity.setMaxWaitingQueue(activity.maxWaitingQueue());
+                applyVolunteersNeeds(entity, workshopType, minVolunteers);
                 entity.setEvent(event);
 
                 LocalDate date = event.getDate();
@@ -213,6 +244,15 @@ public class EventsController {
             }
         );
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/admin/events")).build();
+    }
+
+    // the kind of workshop and the minimum number of volunteers it needs (null: the default of the kind)
+    private static void applyVolunteersNeeds(Activity activity, WorkshopType workshopType, Integer minVolunteers) {
+        if (minVolunteers != null && minVolunteers < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The minimum number of volunteers can't be negative");
+        }
+        activity.setWorkshopType(workshopType);
+        activity.setMinVolunteers(minVolunteers);
     }
 
     @DeleteMapping("{eventId}/activities/{activityId}")

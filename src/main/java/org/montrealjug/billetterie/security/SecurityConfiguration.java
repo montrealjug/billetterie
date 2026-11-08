@@ -2,7 +2,12 @@
 package org.montrealjug.billetterie.security;
 
 import jakarta.servlet.SessionTrackingMode;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.Duration;
 import java.util.Set;
+import org.montrealjug.billetterie.entity.Volunteer;
+import org.montrealjug.billetterie.repository.VolunteerRepository;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.server.Cookie;
@@ -13,20 +18,58 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableConfigurationProperties(SecurityConfiguration.AdminProperties.class)
 public class SecurityConfiguration {
 
-    private static final String ADMIN_ROLE = "admin";
+    public static final String ADMIN_ROLE = "admin";
+    // volunteers sign in to their space only (`/admin/volunteer-space/**`): the event of the day, comments, feedback
+    public static final String VOLUNTEER_ROLE = "volunteer";
+    public static final String VOLUNTEER_SPACE = "/admin/volunteer-space";
+    static final String LOGIN_PAGE = "/admin/login";
+    static final String LOGOUT_URL = "/admin/logout";
+    // the CSRF token of the session, read by the pages' script (see `layouts/csrf_script.jte`)
+    static final String CSRF_TOKEN_URL = "/admin/csrf";
     private static final String ACTUATOR_ROLE = "actuator";
+    private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
+    // the scripts of the pages are inline (and Tailwind comes from its CDN, pinned with its integrity hash);
+    // the descriptions of the events may show images from any https site
+    static final String CONTENT_SECURITY_POLICY = String.join(
+        "; ",
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        "style-src 'self' 'unsafe-inline'",
+        // `blob:`: the preview of a receipt's photo before sending it
+        "img-src 'self' data: blob: https:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "frame-src 'self'",
+        // the email preview is the only page shown in a frame, by our own pages
+        "frame-ancestors 'self'",
+        "form-action 'self'",
+        "base-uri 'self'",
+        "object-src 'none'"
+    );
 
     // we define the basic auth for actuator before
     // to avoid clash between our security chains, we have to use `securityMatcher`
@@ -48,23 +91,29 @@ public class SecurityConfiguration {
             .build();
     }
 
-    // quick note on csrf
-    // we are safe because:
-    // - we do set `SameSite: Strict` on our session cookie
-    // - we do set a `path` to `/admin` on our session cookie
-    // - we do not have mutations done via `safe` methods
-    // - we do not use `javascript` outside of simple vanilla scripts inlined in our pages
-    // we should enhance our solution by signing our session cookie in order to mitigate an attacker
-    // trying to guess, by brute force a valid session-id... but this is kind of overkill for us
-    // and could be done later in another `PR`
-    // for more on CSRF:
-    // https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+    // CSRF (OWASP CSRF Prevention Cheat Sheet): the changes of the admins and volunteers carry the synchronizer
+    // token of their session (a hidden field of the forms, a header of the scripts' requests, both added by
+    // `layouts/csrf_script.jte`), on top of the session cookie being `SameSite: Strict` and limited to `/admin`.
+    // The public pages are left out: their changes are authorized by the signed personal link, not by a cookie.
     @Bean
     @Order(1)
-    SecurityFilterChain appSecurityFilterChain(HttpSecurity http, AdminProperties adminProperties) throws Exception {
+    SecurityFilterChain appSecurityFilterChain(
+        HttpSecurity http,
+        AdminProperties adminProperties,
+        LoginAttemptService loginAttemptService,
+        SessionRegistry sessionRegistry
+    ) throws Exception {
+        var roleBasedSuccessHandler = new RoleBasedSuccessHandler();
         return http
             .authorizeHttpRequests(authorizeRequests ->
                 authorizeRequests
+                    // the sign in page, with any parameter (`?error` after a failure): `formLogin().permitAll()`
+                    // only permits the exact url; the sign in form needs a CSRF token too
+                    .requestMatchers(LOGIN_PAGE, CSRF_TOKEN_URL)
+                    .permitAll()
+                    // under `/admin` because the session cookie is limited to this path
+                    .requestMatchers(VOLUNTEER_SPACE, VOLUNTEER_SPACE + "/**")
+                    .hasAnyRole(ADMIN_ROLE, VOLUNTEER_ROLE)
                     .requestMatchers("/admin/**")
                     .hasRole(ADMIN_ROLE)
                     // we can authorize everything else,
@@ -74,24 +123,117 @@ public class SecurityConfiguration {
             )
             .formLogin(loginForm ->
                 loginForm
-                    .loginPage("/admin/login")
-                    .defaultSuccessUrl("/admin/events")
-                    .failureForwardUrl("/login-failed")
+                    .loginPage(LOGIN_PAGE)
+                    // the page asked before signing in (e.g. the feedback link of an email), else the home of the role
+                    .successHandler((request, response, authentication) -> {
+                        loginAttemptService.succeeded(authentication.getName());
+                        roleBasedSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+                    })
+                    // the same message whether the username exists or not
+                    .failureHandler((request, response, exception) -> {
+                        var username = request.getParameter("username");
+                        loginAttemptService.failed(username);
+                        var target = loginAttemptService.isLocked(username)
+                            ? LoginThrottlingFilter.LOCKED_URL
+                            : LOGIN_PAGE + "?error";
+                        response.sendRedirect(request.getContextPath() + target);
+                    })
                     .permitAll()
             )
+            .addFilterBefore(new LoginThrottlingFilter(loginAttemptService), UsernamePasswordAuthenticationFilter.class)
+            // the page to go back to after signing in: a page, not a script's request nor the logout
+            .requestCache(cache -> cache.requestCache(pagesRequestCache()))
+            // with CSRF protection, the logout is a POST (a link or an image can't sign someone out)
             .logout(logout ->
                 logout
                     .clearAuthentication(true)
                     .invalidateHttpSession(true)
-                    .logoutUrl("/admin/logout")
+                    .logoutUrl(LOGOUT_URL)
                     .logoutSuccessUrl("/")
-                    .deleteCookies(adminProperties.sessionCookieName())
+                    // the cookie is cleared on its own path (`deleteCookies` would clear it on `/`)
+                    .addLogoutHandler(new CookieClearingLogoutHandler(clearedSessionCookie(adminProperties)))
             )
-            .sessionManagement(session -> session.sessionConcurrency(concurrency -> concurrency.expiredUrl("/")))
-            .csrf(AbstractHttpConfigurer::disable)
+            .exceptionHandling(exceptions ->
+                exceptions.accessDeniedHandler((request, response, accessDeniedException) -> {
+                    // a volunteer opening an admin page goes back to their space; a refused change is refused
+                    if (
+                        !(accessDeniedException instanceof CsrfException) &&
+                        RoleBasedSuccessHandler.hasRole(request.getUserPrincipal(), VOLUNTEER_ROLE)
+                    ) {
+                        response.sendRedirect(request.getContextPath() + VOLUNTEER_SPACE);
+                    } else {
+                        response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    }
+                })
+            )
+            // a new session id on sign in (session fixation), and a registry of the sessions to end the ones of
+            // a volunteer whose access changed (see `SessionRevocationService`)
+            .sessionManagement(session ->
+                session
+                    .sessionFixation(fixation -> fixation.changeSessionId())
+                    .sessionConcurrency(concurrency ->
+                        concurrency.maximumSessions(-1).sessionRegistry(sessionRegistry).expiredUrl(LOGIN_PAGE)
+                    )
+            )
+            .csrf(csrf -> csrf.requireCsrfProtectionMatcher(SecurityConfiguration::isAdminChange))
+            .headers(headers ->
+                headers
+                    .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                    .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
+                    // the personal links carry a signature: never sent to another site
+                    .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
+                    // the TLS ends at the proxy (`fly.toml`, `force_https`): the requests look insecure to the app
+                    .httpStrictTransportSecurity(hsts ->
+                        hsts.requestMatcher(AnyRequestMatcher.INSTANCE).maxAgeInSeconds(Duration.ofDays(365).toSeconds())
+                    )
+                    .addHeaderWriter(
+                        new StaticHeadersWriter("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+                    )
+            )
             // no need for CORS for our `app`, so let's be sure its forbidden
             .cors(AbstractHttpConfigurer::disable)
             .build();
+    }
+
+    private static jakarta.servlet.http.Cookie clearedSessionCookie(AdminProperties adminProperties) {
+        var cookie = new jakarta.servlet.http.Cookie(adminProperties.sessionCookieName(), null);
+        cookie.setPath("/admin");
+        cookie.setMaxAge(0);
+        cookie.setSecure(true);
+        cookie.setHttpOnly(true);
+        cookie.setAttribute("SameSite", Cookie.SameSite.STRICT.attributeValue());
+        return cookie;
+    }
+
+    private static HttpSessionRequestCache pagesRequestCache() {
+        var requestCache = new HttpSessionRequestCache();
+        requestCache.setRequestMatcher(request -> {
+            var accept = request.getHeader("Accept");
+            return (
+                "GET".equals(request.getMethod()) &&
+                accept != null &&
+                accept.contains("text/html") &&
+                !request.getRequestURI().equals(request.getContextPath() + LOGOUT_URL)
+            );
+        });
+        return requestCache;
+    }
+
+    // the changes (not the reads) of the authenticated part of the site
+    static boolean isAdminChange(HttpServletRequest request) {
+        var path = request.getRequestURI().substring(request.getContextPath().length());
+        return !SAFE_METHODS.contains(request.getMethod()) && (path.equals("/admin") || path.startsWith("/admin/"));
+    }
+
+    @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    // tells the registry about the sessions ending (logout, timeout), so it does not keep them
+    @Bean
+    static HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     @Bean
@@ -99,8 +241,36 @@ public class SecurityConfiguration {
         return new BCryptPasswordEncoder();
     }
 
+    // admin and actuator accounts from the configuration, volunteers (with a username) from the database
     @Bean
-    UserDetailsService userDetailsService(PasswordEncoder passwordEncoder, AdminProperties adminProperties) {
+    UserDetailsService userDetailsService(
+        PasswordEncoder passwordEncoder,
+        AdminProperties adminProperties,
+        VolunteerRepository volunteerRepository
+    ) {
+        var configuredAccounts = configuredAccounts(passwordEncoder, adminProperties);
+        return username -> {
+            if (configuredAccounts.userExists(username)) {
+                return configuredAccounts.loadUserByUsername(username);
+            }
+            return volunteerRepository
+                .findByUsernameIgnoreCase(username)
+                .filter(Volunteer::canSignIn)
+                .map(volunteer ->
+                    User.builder()
+                        .username(volunteer.getUsername())
+                        .password(volunteer.getPasswordHash())
+                        .roles(VOLUNTEER_ROLE)
+                        .build()
+                )
+                .orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
+        };
+    }
+
+    private static InMemoryUserDetailsManager configuredAccounts(
+        PasswordEncoder passwordEncoder,
+        AdminProperties adminProperties
+    ) {
         var adminPassword = passwordEncoder.encode(adminProperties.adminPassword());
         var adminUser = User.builder()
             .username(adminProperties.adminUsername())

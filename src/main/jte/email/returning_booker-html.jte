@@ -1,12 +1,14 @@
 @import org.montrealjug.billetterie.email.EmailModel.ReturningBookingEmail
 
 @param ReturningBookingEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
 !{var title = "Dernière étape avant de réserver une activité avec Devoxx4Kids Québec/Last step before booking an activity with Devoxx4Kids Québec";}
 !{var h1 = "Vous y êtes presque ! / You're almost there!";}
 @template.layouts.email_html_layout(
 title = title,
 h1 = h1,
 mainContent = @`
+@if(texts.hasIntro())<table class="main-table"><tbody><tr><td>$unsafe{texts.introHtml()}</td></tr></tbody></table>@endif
   <table class="main-table" lang="fr-CA" xml:lang="fr-CA">
     <tbody>
     <tr>
@@ -84,5 +86,6 @@ mainContent = @`
     </tr>
     </tbody>
   </table>
+@if(texts.hasOutro())<table class="main-table"><tbody><tr><td>$unsafe{texts.outroHtml()}</td></tr></tbody></table>@endif
 `)
 

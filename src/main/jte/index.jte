@@ -15,58 +15,49 @@ content = @`
         </div>
     @endif
     @if(event != null)
+    <%-- morning (before noon) and afternoon workshops are shown apart: parents used to mix them up --%>
+    !{var sortedActivities = event.activities().stream().sorted(java.util.Comparator.comparing(PresentationActivity::time)).toList(); }
+    !{var morning = sortedActivities.stream().filter(a -> a.time().isBefore(java.time.LocalTime.NOON)).toList(); }
+    !{var afternoon = sortedActivities.stream().filter(a -> !a.time().isBefore(java.time.LocalTime.NOON)).toList(); }
     <div class="w-full max-w-full h-full md:rounded md:h-auto md:max-h-full md:p-4 lg:p-8 lg:max-w-6xl flex flex-col justify-end-safe md:bg-white md:shadow-md">
-        <div class="bg-gray-100 p-2 grow-1 w-full max-w-full md:rounded-md md:shadow md:p-4 overflow-y-auto flex flex-col">
-            <div class="flex flex-col md:flex-row-reverse items-start justify-between w-full">
-                <div class="w-full h-24 md:w-1/2">
+        <div class="p-2 grow-1 w-full max-w-full md:p-0 overflow-y-auto flex flex-col gap-4">
+            <%-- event header --%>
+            <div class="flex flex-col md:flex-row items-start gap-4 bg-white rounded-lg p-4 shadow-sm md:shadow-none md:p-0">
+                <div class="grow-1">
+                    <h2 class="text-2xl font-bold text-gray-900">${event.title()}</h2>
+                    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-gray-700">
+                        <span>📅 <strong>${Utils.DATE_FORMAT.format(event.date())}</strong></span>
+                        @if(event.location() != null && !event.location().isBlank())
+                            <span>📍 ${event.location()}</span>
+                        @endif
+                    </p>
+                </div>
+                <div class="w-full h-24 md:w-64 md:h-28 shrink-0">
                     @template.layouts.image_with_fallback(
                         entityType = "event",
                         cssClass = "object-contain size-full rounded-lg",
                         id = event.id()
                     )
                 </div>
-                <div class="md:w-1/2">
-                    <h2 class="text-lg font-semibold text-gray-700">${event.title()}</h2>
-                    <p class="mt-1">${Utils.DATE_FORMAT.format(event.date())}</p>
-                    <p class="mt-1 text-sm md:text-base">
-                        <span class="font-semibold text-gray-700">Lieu / Location:&nbsp;</span>
-                        <span>${event.location()}</span>
-                    </p>
+            </div>
+
+            <%-- the description must be read by the parents: always visible, readable --%>
+            <div class="bg-white rounded-lg border-l-4 border-d4k-orange shadow-sm">
+                <%-- language tabs, shown by the script below when the description has a "[English]" part --%>
+                <div id="description-tabs" class="hidden gap-1 px-4 pt-3 md:px-6 border-b border-gray-200" role="tablist">
+                    <button type="button" role="tab" data-description-lang="fr" class="px-3 py-1.5 text-sm font-semibold border-b-2 -mb-px">Français</button>
+                    <button type="button" role="tab" data-description-lang="en" class="px-3 py-1.5 text-sm font-semibold border-b-2 -mb-px">English</button>
+                </div>
+                <div id="event-description" class="event-description p-4 md:p-6 text-gray-800 leading-relaxed">
+                    $unsafe{event.description()}
                 </div>
             </div>
-            <div class="my-2">$unsafe{event.description()}</div>
-            <!-- Activities Table -->
-            <h3 class="text-md font-semibold text-gray-700 md:ml-0">Activities</h3>
-            <div class="bg-white rounded md:rounded-md md:shadow">
-            @for(PresentationActivity activity: event.activities())
-                <article class="my-4 flex flex-row items-start justify-between md:my-8">
-                    <div class="size-12 shrink-0 mr-2 md:size-16 md:mr-4">
-                        @template.layouts.image_with_fallback(
-                            entityType = "activity",
-                            cssClass = "object-cover object-center size-full rounded-lg",
-                            id = activity.id()
-                        )
-                    </div>
-                    <div class="grow-1 flex flex-col justify-between">
-                        <h4>${activity.title()}</h4>
-                        <details name="activity" class="mt-2">
-                            <summary class="italic text-gray-700 list-none cursor-pointer">details</summary>
-                            <div class="mt-2">$unsafe{activity.description()}</div>
-                        </details>
-                    </div>
-                    <div class="flex flex-col justify-between items-end mx-2 self-stretch md:mx-4">
-                        <time>${Utils.TIME_FORMAT.format(activity.time())}</time>
-                        <div class="flex flex-row items-center">
-                            @if (activity.waitingParticipants().isEmpty())
-                            <span class="text-left text-sm text-gray-700">seats:</span><span class="ml-2 w-12 text-right">${activity.participants().size()}/${activity.maxParticipants()}</span>
-                            @else
-                            <span class="text-left text-sm text-gray-700">waiting list:</span><span class="ml-2 w-12 text-right">${activity.waitingParticipants().size()}/${activity.maxWaitingQueue()}</span>
-                            @endif
-                        </div>
-                    </div>
-                </article>
-            @endfor
-            </div>
+
+            <%-- workshops, morning then afternoon --%>
+            @template.layouts.activity_section(icon = "☀️", label = "Matin / Morning", activities = morning,
+                sectionClass = "bg-amber-50 border-amber-300", badgeClass = "bg-amber-100 text-amber-900")
+            @template.layouts.activity_section(icon = "🌇", label = "Après-midi / Afternoon", activities = afternoon,
+                sectionClass = "bg-indigo-50 border-indigo-300", badgeClass = "bg-indigo-100 text-indigo-900")
         </div>
         <div class="flex justify-end pt-2 pr-2 md:pr-0 md:pt-4 lg:pt-8">
             <button id="register-button" onclick="displayRegistrationModal()"
@@ -88,6 +79,55 @@ content = @`
     @endif
 </div>
 <script>
+    // the description is written in French, then in English after a "[English]" paragraph: one tab per language
+    (function () {
+        const description = document.getElementById("event-description");
+        const tabs = document.getElementById("description-tabs");
+        if (!description || !tabs) return;
+        const blocks = Array.from(description.children);
+        const ENGLISH = /^\[\s*(english|anglais)\s*\]/i;
+        const FRENCH = /^\[\s*(fran[cç]ais|french)\s*\]/i;
+        const marker = (element, pattern) => pattern.test(element.textContent.trim());
+        // the marker ("[English] English version") is replaced by the tabs: remove it, keep the text that follows
+        function removeMarker(element) {
+            const first = element.firstElementChild;
+            if (first && /^\[/.test(first.textContent.trim()) && element.textContent.trim().startsWith(first.textContent.trim())) {
+                const next = first.nextSibling;
+                first.remove();
+                if (next && next.nodeName === "BR") next.remove();
+            }
+            if (!element.textContent.trim()) element.remove();
+        }
+        const englishStart = blocks.findIndex(element => marker(element, ENGLISH));
+        if (englishStart <= 0) return; // no English part: everything stays visible
+        const parts = { fr: document.createElement("div"), en: document.createElement("div") };
+        blocks.forEach((element, index) => {
+            (index < englishStart ? parts.fr : parts.en).appendChild(element);
+            if (index === englishStart || marker(element, FRENCH)) removeMarker(element);
+        });
+        description.append(parts.fr, parts.en);
+        const buttons = tabs.querySelectorAll("[data-description-lang]");
+        function show(lang) {
+            parts.fr.hidden = lang !== "fr";
+            parts.en.hidden = lang !== "en";
+            buttons.forEach(button => {
+                const active = button.dataset.descriptionLang === lang;
+                button.setAttribute("aria-selected", active);
+                button.classList.toggle("border-d4k-orange", active);
+                button.classList.toggle("text-d4k-orange", active);
+                button.classList.toggle("border-transparent", !active);
+                button.classList.toggle("text-gray-500", !active);
+            });
+            try { localStorage.setItem("description-lang", lang); } catch (e) { /* private mode */ }
+        }
+        buttons.forEach(button => button.addEventListener("click", () => show(button.dataset.descriptionLang)));
+        let initial = null;
+        try { initial = localStorage.getItem("description-lang"); } catch (e) { /* private mode */ }
+        show(initial === "fr" || initial === "en" ? initial : (navigator.language || "fr").toLowerCase().startsWith("en") ? "en" : "fr");
+        tabs.classList.remove("hidden");
+        tabs.classList.add("flex");
+    })();
+
     function displayRegistrationModal() {
         // Create the modal elements
         const modal = document.createElement("div");

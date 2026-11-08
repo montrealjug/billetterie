@@ -13,6 +13,7 @@ import java.util.*;
 import org.montrealjug.billetterie.entity.ActivityParticipant;
 import org.montrealjug.billetterie.entity.Booker;
 import org.montrealjug.billetterie.entity.Event;
+import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.ui.PresentationActivityParticipant;
 
 public class EmailModel {
@@ -48,18 +49,87 @@ public class EmailModel {
         PARTICIPANT_UPGRADED,
         RETURNING_BOOKER,
         LAST_REMINDER,
-        NO_PARTICIPANT_REMINDER;
+        NO_PARTICIPANT_REMINDER,
+        // messages to volunteers, written by an admin (the texts are only defaults for the admin)
+        VOLUNTEER_ALL("volunteer_message"),
+        VOLUNTEER_CHECKED_IN("volunteer_message"),
+        // asks the volunteers of an event for their feedback (link to the feedback form of the volunteer space)
+        VOLUNTEER_FEEDBACK("volunteer_message"),
+        // invites a volunteer to create their account (link to choose their password)
+        VOLUNTEER_INVITATION("volunteer_message"),
+        // tells a volunteer why their expense receipt was refused (link to their expenses)
+        VOLUNTEER_RECEIPT_REJECTED("volunteer_message"),
+        // messages to the parents of an event, written by an admin
+        BOOKER_PARTICIPANTS("booker_message"),
+        BOOKER_WAITING_LIST("booker_message"),
+        // a free message to one parent: no editable default texts
+        BOOKER_DIRECT("booker_message");
+
+        // several types can share the same templates
+        private final String templateName;
+
+        EmailType() {
+            this.templateName = this.name().toLowerCase();
+        }
+
+        EmailType(String templateName) {
+            this.templateName = templateName;
+        }
 
         public String subjectKey() {
             return this.name().toLowerCase();
         }
 
         public String plainTextTemplate() {
-            return "email/%s-plain.jte".formatted(this.name().toLowerCase());
+            return "email/%s-plain.jte".formatted(templateName);
         }
 
         public String htmlTextTemplate() {
-            return "email/%s-html.jte".formatted(this.name().toLowerCase());
+            return "email/%s-html.jte".formatted(templateName);
+        }
+
+        public boolean isVolunteerMessage() {
+            return (
+                this == VOLUNTEER_ALL ||
+                this == VOLUNTEER_CHECKED_IN ||
+                this == VOLUNTEER_FEEDBACK ||
+                this == VOLUNTEER_INVITATION ||
+                this == VOLUNTEER_RECEIPT_REJECTED
+            );
+        }
+
+        public boolean isBookerMessage() {
+            return this == BOOKER_PARTICIPANTS || this == BOOKER_WAITING_LIST || this == BOOKER_DIRECT;
+        }
+
+        // the subject and body are written when sending: the texts are only the defaults of the popup
+        public boolean isAdminMessage() {
+            return isVolunteerMessage() || isBookerMessage();
+        }
+
+        // the `{variable}` placeholders available in the editable texts of this type
+        public List<String> variables() {
+            return switch (this) {
+                case AFTER_REGISTRATION, RETURNING_BOOKER -> List.of("firstName", "lastName");
+                case VOLUNTEER_INVITATION -> List.of("firstName", "lastName", "username", "link");
+                case VOLUNTEER_RECEIPT_REJECTED -> List.of(
+                    "firstName",
+                    "lastName",
+                    "amount",
+                    "description",
+                    "receiptDate",
+                    "reason",
+                    "link"
+                );
+                case VOLUNTEER_ALL, VOLUNTEER_CHECKED_IN, VOLUNTEER_FEEDBACK, BOOKER_PARTICIPANTS, BOOKER_WAITING_LIST, BOOKER_DIRECT -> List.of(
+                    "firstName",
+                    "lastName",
+                    "event",
+                    "eventDate",
+                    "link"
+                );
+                default -> List.of("firstName", "lastName", "event", "eventDate");
+            };
         }
     }
 
@@ -69,6 +139,38 @@ public class EmailModel {
 
         default Optional<byte[]> qrCode() {
             return Optional.empty();
+        }
+
+        // values of the `{variable}` placeholders of the editable texts
+        default Map<String, String> variables() {
+            return Map.of();
+        }
+
+        // a subject chosen when sending (e.g. a message to volunteers), instead of the type's subject
+        default Optional<String> subjectOverride() {
+            return Optional.empty();
+        }
+
+        // only the event's variables: lets a sending popup show the real values, the personal ones are kept
+        static Map<String, String> eventVariables(Event event) {
+            if (event == null) {
+                return Map.of();
+            }
+            var variables = new HashMap<>(variablesOf("", "", event));
+            variables.remove("firstName");
+            variables.remove("lastName");
+            return variables;
+        }
+
+        static Map<String, String> variablesOf(String firstName, String lastName, Event event) {
+            var variables = new HashMap<String, String>();
+            variables.put("firstName", Objects.requireNonNullElse(firstName, ""));
+            variables.put("lastName", Objects.requireNonNullElse(lastName, ""));
+            if (event != null) {
+                variables.put("event", Objects.requireNonNullElse(event.getTitle(), ""));
+                variables.put("eventDate", event.getDate() != null ? FR_DATE_FORMAT.format(event.getDate()) : "");
+            }
+            return variables;
         }
 
         default String formatDateFr(Temporal temporal) {
@@ -139,6 +241,41 @@ public class EmailModel {
             return new NoParticipantReminderEmail(booker, event, baseUrl);
         }
 
+        static Email volunteerMessage(
+            EmailType type,
+            Volunteer volunteer,
+            Event event,
+            String subject,
+            String body,
+            String baseUrl
+        ) {
+            return volunteerMessage(type, volunteer, event, subject, body, baseUrl, null, Map.of());
+        }
+
+        // with the path of the link (from the base url) and values of more `{variables}`
+        static Email volunteerMessage(
+            EmailType type,
+            Volunteer volunteer,
+            Event event,
+            String subject,
+            String body,
+            String baseUrl,
+            String linkPath,
+            Map<String, String> moreVariables
+        ) {
+            if (!type.isVolunteerMessage()) {
+                throw new IllegalArgumentException("Not a volunteer message type: " + type);
+            }
+            return new VolunteerMessageEmail(type, volunteer, event, subject, body, baseUrl, linkPath, moreVariables);
+        }
+
+        static Email bookerMessage(EmailType type, Booker booker, Event event, String subject, String body, String baseUrl) {
+            if (!type.isBookerMessage()) {
+                throw new IllegalArgumentException("Not a booker message type: " + type);
+            }
+            return new BookerMessageEmail(type, booker, event, subject, body, baseUrl);
+        }
+
         private static InternetAddress fromBooker(Booker booker) {
             try {
                 return new InternetAddress(
@@ -174,6 +311,11 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), event);
+        }
+
         public String registrationLink() {
             return "https://placeholder_for_registration_link.test";
         }
@@ -188,6 +330,11 @@ public class EmailModel {
         @Override
         public InternetAddress to() {
             return Email.fromBooker(booker);
+        }
+
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), null);
         }
 
         public String registrationLink() {
@@ -212,6 +359,11 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), event);
+        }
+
         public String registrationLink() {
             return baseUrl + "/bookings/" + booker.getEmailSignature();
         }
@@ -234,6 +386,11 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), event);
+        }
+
         public String registrationLink() {
             return baseUrl + "/bookings/" + booker.getEmailSignature();
         }
@@ -248,6 +405,11 @@ public class EmailModel {
         @Override
         public InternetAddress to() {
             return Email.fromBooker(booker);
+        }
+
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), null);
         }
 
         public String registrationLink() {
@@ -272,6 +434,11 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), event);
+        }
+
         public String registrationLink() {
             return baseUrl + "/bookings/" + booker.getEmailSignature();
         }
@@ -289,6 +456,11 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
+        @Override
+        public Map<String, String> variables() {
+            return Email.variablesOf(booker.getFirstName(), booker.getLastName(), event);
+        }
+
         public String registrationLink() {
             return baseUrl + "/bookings/" + booker.getEmailSignature();
         }
@@ -301,6 +473,122 @@ public class EmailModel {
         // when the booker registered their email, in Montréal time
         public ZonedDateTime bookerRegistrationTime() {
             return booker.getCreationTime().atZone(EVENT_ZONE);
+        }
+    }
+
+    // a message written by an admin to a volunteer: subject and body come from the sending form
+    public record VolunteerMessageEmail(
+        EmailType type,
+        Volunteer volunteer,
+        Event event,
+        String subject,
+        String body,
+        String baseUrl,
+        // the link of the email, from the base url (null: the volunteer's personal page)
+        String linkPath,
+        Map<String, String> moreVariables
+    ) implements Email {
+        public VolunteerMessageEmail {
+            moreVariables = moreVariables == null ? Map.of() : Map.copyOf(moreVariables);
+        }
+
+        @Override
+        public InternetAddress to() {
+            try {
+                return new InternetAddress(
+                    volunteer.getEmail(),
+                    "%s %s".formatted(volunteer.getFirstName(), volunteer.getLastName()),
+                    StandardCharsets.UTF_8.name()
+                );
+            } catch (UnsupportedEncodingException e) {
+                throw new IllegalArgumentException(e);
+            }
+        }
+
+        // the feedback form of the event (after signing in), else the volunteer's personal page (participation, meal)
+        public String personalLink() {
+            if (linkPath != null) {
+                return baseUrl + linkPath;
+            }
+            if (type == EmailType.VOLUNTEER_FEEDBACK && event != null) {
+                return baseUrl + "/admin/volunteer-space/feedback/" + event.getId();
+            }
+            return baseUrl + "/volunteers/" + volunteer.getEmailSignature();
+        }
+
+        public String linkLabel() {
+            return switch (type) {
+                case VOLUNTEER_FEEDBACK -> "Donner mon feedback / Give my feedback";
+                case VOLUNTEER_INVITATION -> "Créer mon mot de passe / Create my password";
+                case VOLUNTEER_RECEIPT_REJECTED -> "Mes notes de frais / My expenses";
+                default -> "Votre page bénévole / Your volunteer page";
+            };
+        }
+
+        @Override
+        public Map<String, String> variables() {
+            var variables = Email.variablesOf(volunteer.getFirstName(), volunteer.getLastName(), event);
+            variables.putAll(moreVariables);
+            variables.put("link", personalLink());
+            return variables;
+        }
+
+        @Override
+        public Optional<String> subjectOverride() {
+            return Optional.of(EmailTexts.substitute(subject, variables()));
+        }
+
+        public String bodyText() {
+            return EmailTexts.substitute(body, variables()).strip();
+        }
+
+        public String bodyHtml() {
+            return EmailTexts.toHtml(bodyText());
+        }
+    }
+
+    // a message written by an admin to a parent (booker) of an event: subject and body come from the sending form
+    public record BookerMessageEmail(
+        EmailType type,
+        Booker booker,
+        Event event,
+        String subject,
+        String body,
+        String baseUrl
+    ) implements Email {
+        @Override
+        public InternetAddress to() {
+            return Email.fromBooker(booker);
+        }
+
+        // the booker's page to manage their children's registrations
+        public String registrationLink() {
+            return baseUrl + "/bookings/" + booker.getEmailSignature();
+        }
+
+        // a direct message is only what the admin wrote
+        public boolean withRegistrationLink() {
+            return type != EmailType.BOOKER_DIRECT;
+        }
+
+        @Override
+        public Map<String, String> variables() {
+            var variables = Email.variablesOf(booker.getFirstName(), booker.getLastName(), event);
+            variables.put("link", registrationLink());
+            return variables;
+        }
+
+        @Override
+        public Optional<String> subjectOverride() {
+            return Optional.of(EmailTexts.substitute(subject, variables()));
+        }
+
+        public String bodyText() {
+            return EmailTexts.substitute(body, variables()).strip();
+        }
+
+        public String bodyHtml() {
+            return EmailTexts.toHtml(bodyText());
         }
     }
 

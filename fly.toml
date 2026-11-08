@@ -6,6 +6,10 @@
 app = 'billetterie'
 primary_region = 'yyz'
 
+# the address of the site in the emails' links (see `BaseUrlFilter`): never taken from the request
+[env]
+  APP_BASE_URL = 'https://billetterie.devoxx4kids.montrealjug.org'
+
 [http_service]
   internal_port = 8080
   force_https = true

@@ -2,6 +2,7 @@
 @import org.montrealjug.billetterie.ui.PresentationActivityParticipant
 
 @param LastReminderEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
 !{var title = "Dernier rappel pour le prochain Devoxx4Kids Québec/Last reminder for the upcoming Devoxx4Kids Québec event";}
 !{var h1 = "Dernière chance de mettre à jour votre participation";}
 @template.layouts.email_html_layout(
@@ -10,6 +11,7 @@ h1 = h1,
 additionalHeadContent = @`
 `,
 mainContent = @`
+@if(texts.hasIntro())<table class="main-table"><tbody><tr><td>$unsafe{texts.introHtml()}</td></tr></tbody></table>@endif
   <table class="main-table" lang="fr-CA" xml:lang="fr-CA">
     <tbody>
     <tr>
@@ -129,6 +131,7 @@ mainContent = @`
     </tr>
     </tbody>
   </table>
+@if(texts.hasOutro())<table class="main-table"><tbody><tr><td>$unsafe{texts.outroHtml()}</td></tr></tbody></table>@endif
 `)
 
 

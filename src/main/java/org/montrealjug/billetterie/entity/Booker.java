@@ -24,6 +24,10 @@ public class Booker {
 
     private Instant validationTime;
 
+    // set by an admin: a blacklisted booker can't register children anymore
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean blacklisted;
+
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "booker")
     private Set<Participant> participants = new HashSet<>();
 
@@ -65,6 +69,14 @@ public class Booker {
 
     public void setCreationTime(Instant creationTime) {
         this.creationTime = creationTime;
+    }
+
+    public boolean isBlacklisted() {
+        return blacklisted;
+    }
+
+    public void setBlacklisted(boolean blacklisted) {
+        this.blacklisted = blacklisted;
     }
 
     public Instant getValidationTime() {

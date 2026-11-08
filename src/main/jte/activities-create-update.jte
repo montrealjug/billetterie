@@ -1,12 +1,16 @@
+@import org.montrealjug.billetterie.entity.WorkshopType
+
 @param org.montrealjug.billetterie.ui.PresentationActivity activity
 @param Long eventId
 @param String errorMessage
+@param WorkshopType workshopType = null
+@param Integer minVolunteers = null
 
 @template.layouts.admin_layout(
-title = "${activity != null ? \"Update\" : \"Create\"} Activity",
+title = (activity != null ? "Update" : "Create") + " Activity",
 content = @`
 <div class="flex flex-col items-center justify-center">
-    <div class="bg-white p-8 rounded shadow-md w-full max-w-xl">
+    <div class="bg-white p-4 md:p-8 md:rounded md:shadow-md w-full max-w-xl">
         @if(errorMessage != null)
             <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
                 <p class="font-semibold">Error</p>
@@ -14,7 +18,6 @@ content = @`
             </div>
         @endif
         @if(errorMessage == null)
-        <h1 class="text-2xl font-bold text-center mb-6">${activity != null ? "Update" : "Create"} Activity</h1>
         <form action="/admin/events/${eventId}/activities${activity != null ? "/" + activity.id() : ""}" method="POST">
             <!-- Title Input -->
             <div class="mb-4">
@@ -48,6 +51,25 @@ content = @`
                 <input type="number" id="maxWaitingQueue" name="maxWaitingQueue" required min="0"
                        value="${activity != null ? activity.maxWaitingQueue() : 0}"
                        class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+            </div>
+            <%-- volunteers needed: the kind of workshop sets the default minimum --%>
+            <div class="mb-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="workshopType" class="block text-gray-700 font-medium mb-2">Workshop type</label>
+                    <select id="workshopType" name="workshopType"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                        <option value="" selected="${workshopType == null}">Recognized from the title</option>
+                        @for(WorkshopType type : WorkshopType.values())
+                            <option value="${type.name()}" selected="${type == workshopType}">${type.label()} — ${type.defaultMinVolunteers()} volunteers</option>
+                        @endfor
+                    </select>
+                </div>
+                <div>
+                    <label for="minVolunteers" class="block text-gray-700 font-medium mb-2">Minimum volunteers</label>
+                    <input type="number" id="minVolunteers" name="minVolunteers" min="0" placeholder="Default of the type"
+                           value="${minVolunteers != null ? minVolunteers.toString() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
             </div>
             <!-- Submit Button -->
             <div class="flex justify-center gap-2">

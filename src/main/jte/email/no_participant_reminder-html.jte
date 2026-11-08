@@ -1,6 +1,7 @@
 @import org.montrealjug.billetterie.email.EmailModel.NoParticipantReminderEmail
 
 @param NoParticipantReminderEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
 !{var title = "Il est encore temps d'inscrire vos enfants à Devoxx4Kids Québec/There's still time to register your children for Devoxx4Kids Québec";}
 !{var h1 = "Il est encore temps ! / There's still time!";}
 !{var registrationTime = context.bookerRegistrationTime();}
@@ -9,6 +10,7 @@
 title = title,
 h1 = h1,
 mainContent = @`
+@if(texts.hasIntro())<table class="main-table"><tbody><tr><td>$unsafe{texts.introHtml()}</td></tr></tbody></table>@endif
   <table class="main-table" lang="fr-CA" xml:lang="fr-CA">
     <tbody>
     <tr>
@@ -98,4 +100,5 @@ mainContent = @`
     </tr>
     </tbody>
   </table>
+@if(texts.hasOutro())<table class="main-table"><tbody><tr><td>$unsafe{texts.outroHtml()}</td></tr></tbody></table>@endif
 `)

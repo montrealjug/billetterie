@@ -8,6 +8,7 @@ import org.commonmark.node.Node;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
 import org.montrealjug.billetterie.entity.Activity;
+import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.ActivityParticipant;
 import org.montrealjug.billetterie.entity.Participant;
 
@@ -38,6 +39,24 @@ public class Utils {
         return new PresentationActivityParticipant(
             toPresentationActivity(ap.getActivity(), false),
             ap.getParticipant()
+        );
+    }
+
+    static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    // an event as shown by the events board (admins and volunteers)
+    static PresentationEvent toPresentationEvent(Event event) {
+        return new PresentationEvent(
+            event.getId(),
+            event.getTitle(),
+            markdownToHtml(event.getDescription()),
+            event.getDate(),
+            toPresentationActivities(event.getActivities()),
+            event.isActive(),
+            event.getImagePath(),
+            event.getLocation()
         );
     }
 

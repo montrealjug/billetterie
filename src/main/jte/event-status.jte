@@ -8,7 +8,7 @@
 
 @template.layouts.admin_layout(title = "Event Status", content = @`
     <div class="flex flex-col items-center justify-center">
-        <div class="bg-white p-8 rounded shadow-md w-full max-w-4xl">
+        <div class="bg-white p-3 md:p-6 md:rounded md:shadow-md w-full max-w-6xl">
 
             <div class="bg-gray-100 p-4 rounded-md shadow">
 

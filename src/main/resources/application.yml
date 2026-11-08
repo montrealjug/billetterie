@@ -6,6 +6,11 @@ gg:
 spring:
   application:
     name: billetterie
+  # the photos of the volunteers' receipts (see `ExpenseService.MAX_FILE_BYTES`)
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   datasource:
     driverClassName: org.postgresql.Driver
     url: jdbc:postgresql://host/mydb?user=username&password=password
@@ -55,6 +60,8 @@ management:
         enabled: on
 
 app:
+  # the address of the site in the emails' links; set it in production (never taken from the request's Host)
+  base-url: ${APP_BASE_URL:}
   admin:
     actuator-password: ${ACTUATOR_PASSWORD:actuator} # the user is hardcoded as `actuator`
     admin-username: ${ADMIN_USER:admin}

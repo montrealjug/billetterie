@@ -2,6 +2,7 @@
 @import org.montrealjug.billetterie.ui.PresentationActivityParticipant
 
 @param AfterParticipantsChangesEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
 !{var title = "Participation à " + context.event().getTitle() + " participation";}
 !{var h1 = "Mise à jour de votre participation / Participation updated";}
 @template.layouts.email_html_layout(
@@ -10,6 +11,7 @@
   additionalHeadContent = @`
   `,
   mainContent = @`
+@if(texts.hasIntro())<table class="main-table"><tbody><tr><td>$unsafe{texts.introHtml()}</td></tr></tbody></table>@endif
   <table class="main-table" lang="fr-CA" xml:lang="fr-CA">
     <tbody>
     <tr>
@@ -103,5 +105,6 @@
     </tr>
     </tbody>
   </table>
+@if(texts.hasOutro())<table class="main-table"><tbody><tr><td>$unsafe{texts.outroHtml()}</td></tr></tbody></table>@endif
 `)
 

@@ -16,6 +16,33 @@ https://billetterie.devoxx4kids.montrealjug.org
 
 because, well, we can't decide which domain to use 🤷
 
+## Features
+
+- **Parents (bookers)**: register their children to the workshops of the event, with a personal link received
+  by email (no password); the home page presents the event (French / English tabs) and its morning and afternoon workshops.
+- **Admins**: manage the events and workshops, check the children in, search them, print the lists, email the
+  parents (all the participants, the waiting list, or one parent), edit the email templates, follow the bookers
+  (check-ins, no-shows, blacklist), manage the volunteers (invitations, meals, workshops, expense receipts) and
+  look at the data (charts by year or event).
+- **Volunteers**: answer for each event and choose their meal with their personal link; with an account (created
+  from an emailed invitation), they sign in to the event of the day, comment on the children or report an issue to
+  the admins, give their feedback, and send the photos of their expense receipts.
+
+See [RELEASE_NOTES.md](./RELEASE_NOTES.md) for the details of the latest features.
+
+## Accounts and roles
+
+Everyone signs in on `/admin/login`:
+
+| Role      | Account                                                    | Lands on                                                    |
+|-----------|------------------------------------------------------------|-------------------------------------------------------------|
+| admin     | `ADMIN_USER` / `ADMIN_PASSWORD` (see *Configure security*) | `/admin/events`                                             |
+| volunteer | their email address and the password they chose from the admin's invitation (« ✉ Invite », Volunteers page), or a username and password set by an admin | `/admin/volunteer-space` (the event of the day, expenses; no admin actions) |
+
+The parents never sign in: their personal link (a signature of their email address) is their access.
+
+With the `local` profile, the admin is `admin` / `password`.
+
 ## Run the app in development
 
 Make sure to have a Docker daemon running (so that tests and dev. can start the postgresql and mailhog containers).
@@ -23,6 +50,12 @@ Make sure to have a Docker daemon running (so that tests and dev. can start the 
 And then:
 
 `./mvnw spring-boot:run`
+
+On Windows (PowerShell), quote the Maven properties, or PowerShell splits them:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
 
 ### Using development profiles
 
@@ -53,6 +86,14 @@ We use `tailwind` for our `css`.
 
 
 The generation of the `main.css` file is handled by the `frontend-maven-plugin` during the build.
+
+The admin pages load the Tailwind browser build from jsDelivr, pinned to an exact version with its
+[Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hash
+(`admin_layout.jte`). To upgrade it, change the version and its `integrity`, for instance:
+
+```shell
+curl -s https://cdn.jsdelivr.net/npm/@tailwindcss/browser@<version>/dist/index.global.js | openssl dgst -sha384 -binary | openssl base64 -A
+```
 
 As explained [in the documentation of the plugin](https://github.com/eirslett/frontend-maven-plugin/blob/master/README.md#what-is-this-plugin-not-meant-to-do), it is focused on the build process, not on the `dev` experience. Especially, it is not possible to use it to launch tasks in `watch` mode (maven will simply stop the process).
 To run `tailwind` in `watch` mode during dev, you have to use a dedicated `shell` and launch, from the project root directory:
@@ -87,6 +128,13 @@ Simply issue this command:
 ```shell
 docker-compose down
 # or  docker-compose --profile mailhog down
+```
+
+Hibernate (`ddl-auto: update`) adds the new tables and columns, but never relaxes a constraint: a local database
+created when the email of the volunteers was required needs:
+
+```sql
+ALTER TABLE volunteer ALTER COLUMN email DROP NOT NULL, ALTER COLUMN email_signature DROP NOT NULL;
 ```
 
 ## Run the app in production (fly.io)
@@ -142,6 +190,14 @@ openssl genpkey -algorithm RSA -out private_key.pem -pkeyopt rsa_keygen_bits:204
 
 then set the env. variable / secret `APP_RSA_KEY`
 
+### Configure the address of the site
+
+`APP_BASE_URL` is the public address of the site: `https://billetterie.devoxx4kids.montrealjug.org`, set in
+`fly.toml` (`[env]`); the emails' links all use it. Without it, the links are built from the request's `Host`
+header, which the sender of the request chooses: someone could ask for the personal link of a parent and point it
+to their own site (Host header injection). The app refuses to start if the value is not an `http(s)` address.
+Locally, leave it empty: the links follow the address you use.
+
 ### Configure security
 
 Set at least those environment variables:
@@ -151,3 +207,34 @@ Set at least those environment variables:
 You can also set:
 * `ADMIN_USER`, defaults to `admin` to... set the `admin` username
 * `ADMIN_SESSION_COOKIE_NAME`, defaults to `BILLETTERIE_SESSION` to ... set the `admin` session cookie name
+
+Use long random values for the passwords (a password manager's generator, 20+ characters): the admin account
+can do everything.
+
+### What protects the admins' and volunteers' sessions
+
+Following the [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) and the
+OWASP cheat sheets (see `SecurityConfiguration`):
+
+* **Session cookie**: `HttpOnly`, `Secure`, `SameSite=Strict`, limited to `/admin`, never in the URL; a new
+  session id on sign in (session fixation); cleared on logout, which is a `POST`.
+* **CSRF**: every change under `/admin` carries the synchronizer token of the session (a hidden field of the
+  forms, an `X-CSRF-TOKEN` header of the scripts' requests, both added by `layouts/csrf_script.jte`); the sign in
+  form too. The public pages are authorized by the signed personal links, not by a cookie.
+* **Brute force**: a username is locked for 15 minutes after 5 failed sign ins (whether it exists or not, so the
+  lock tells nothing about the accounts); the error message never says which of the username or password is wrong.
+* **Volunteers' passwords**: BCrypt hashes; 8 characters minimum, 72 bytes maximum (what BCrypt reads), not a
+  common password, not containing the username. Changing the password or the username of a volunteer, or deleting
+  them, ends their open sessions.
+* **Invitations**: a random token (256 bits), single use, valid 7 days; only its SHA-256 is stored.
+* **Expense receipts**: JPEG, PNG, WebP or PDF recognized by their first bytes (never by their name), 10 MB at
+  most, stored in the database, served with their checked type, `nosniff` and `inline`; a volunteer only reads their
+  own receipts. The photos are resized and re-encoded in the browser before sending (no GPS metadata).
+* **Every endpoint**: `EndpointSecurityTest` reads all the routes from Spring MVC and checks that each one under
+  `/admin` needs a signed in user and the CSRF token for a change, that a volunteer only reaches their space, and
+  that the public routes are exactly the reviewed ones: a new public route fails the test until it is reviewed.
+* **Headers**: `Content-Security-Policy` (no plugins, no framing by other sites, forms and scripts' requests to
+  this site only), `Strict-Transport-Security`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options`,
+  `Referrer-Policy: same-origin` (the personal links never leak to other sites), `Permissions-Policy`.
+
+The integration tests sign in like a browser does, with the CSRF token: see `TestSessions`.

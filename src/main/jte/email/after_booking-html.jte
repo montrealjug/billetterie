@@ -2,6 +2,7 @@
 @import org.montrealjug.billetterie.entity.ActivityParticipant
 
 @param AfterBookingEmail context
+@param org.montrealjug.billetterie.email.EmailTexts texts = org.montrealjug.billetterie.email.EmailTexts.NONE
 !{var title = "Confirmation d'inscription à un événement Devoxx4Kids Québec/Booking confirmation for a Devoxx4Kids Québec event";}
 !{var h1 = "Inscription confirmée!";}
 @template.layouts.email_html_layout(
@@ -22,6 +23,7 @@
   </style>
   `,
   mainContent = @`
+@if(texts.hasIntro())<table class="main-table"><tbody><tr><td>$unsafe{texts.introHtml()}</td></tr></tbody></table>@endif
   <table class="main-table" lang="fr-CA" xml:lang="fr-CA">
     <tbody>
     <tr>
@@ -179,5 +181,6 @@
     </tr>
     </tbody>
   </table>
+@if(texts.hasOutro())<table class="main-table"><tbody><tr><td>$unsafe{texts.outroHtml()}</td></tr></tbody></table>@endif
 `)
 

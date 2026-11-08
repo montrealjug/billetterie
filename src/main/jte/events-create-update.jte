@@ -5,10 +5,10 @@
 @param String errorMessage
 
 @template.layouts.admin_layout(
-title = "${event != null ? \"Create\" : \"Update\"} Event" ,
+title = (event != null ? "Update" : "Create") + " Event",
 content = @`
 <div class="flex flex-col items-center justify-center">
-    <div class="bg-white p-8 rounded shadow-md w-full max-w-xl">
+    <div class="bg-white p-4 md:p-8 md:rounded md:shadow-md w-full max-w-xl">
 
         @if(errorMessage != null)
             <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
@@ -17,7 +17,6 @@ content = @`
             </div>
         @endif
         @if(errorMessage == null)
-        <h1 class="text-2xl font-bold text-center mb-6">${event != null ? "Update" : "Create"} Event</h1>
         <form action="/admin/events${event != null ? "/" + event.id() : ""}" method="POST">
             <div class="mb-4 flex items-center">
                 @if(event==null )

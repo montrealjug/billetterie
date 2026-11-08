@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: Apache-2.0
+package org.montrealjug.billetterie.ui;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import org.montrealjug.billetterie.email.EmailModel.Email;
+import org.montrealjug.billetterie.email.EmailModel.EmailType;
+import org.montrealjug.billetterie.email.EmailService;
+import org.montrealjug.billetterie.email.EmailTemplateService;
+import org.montrealjug.billetterie.email.EmailTexts;
+import org.montrealjug.billetterie.entity.Activity;
+import org.montrealjug.billetterie.entity.Booker;
+import org.montrealjug.billetterie.entity.Event;
+import org.montrealjug.billetterie.entity.Participant;
+import org.montrealjug.billetterie.entity.Volunteer;
+import org.montrealjug.billetterie.exception.EntityNotFoundException;
+import org.montrealjug.billetterie.repository.EventRepository;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+// lets the admins edit the subject, intro and outro of every email (the generated parts stay in the templates)
+@Controller
+@RequestMapping("/admin/email-templates")
+public class EmailTemplatesController {
+
+    // what each email is for, shown in the list
+    static final Map<EmailType, String> DESCRIPTIONS = Map.ofEntries(
+        Map.entry(EmailType.AFTER_REGISTRATION, "Sent when a new booker registers their email: link to validate and book."),
+        Map.entry(EmailType.RETURNING_BOOKER, "Sent when a known booker comes back: link to book."),
+        Map.entry(EmailType.AFTER_BOOKING, "Booking confirmation."),
+        Map.entry(
+            EmailType.AFTER_PARTICIPANTS_CHANGES,
+            "Sent when a booker changes their children's registrations (with the QR code)."
+        ),
+        Map.entry(EmailType.PARTICIPANT_UPGRADED, "Sent when a child moves from the waiting list to a seat."),
+        Map.entry(EmailType.LAST_REMINDER, "Reminder sent to all bookers before the active event (Bookers page)."),
+        Map.entry(EmailType.NO_PARTICIPANT_REMINDER, "Sent to recent bookers without registration (Bookers page)."),
+        Map.entry(
+            EmailType.VOLUNTEER_ALL,
+            "Default message of « Contact all volunteers » (Volunteers page, editable before sending)."
+        ),
+        Map.entry(
+            EmailType.VOLUNTEER_CHECKED_IN,
+            "Default message of « Contact checked-in volunteers » (Volunteers page, editable before sending)."
+        ),
+        Map.entry(
+            EmailType.VOLUNTEER_FEEDBACK,
+            "Default message of « Feedback » of an event: asks its volunteers to rate their workshop (editable before sending)."
+        ),
+        Map.entry(
+            EmailType.VOLUNTEER_INVITATION,
+            "Sent by « ✉ Invite » (Volunteers page): link to create the volunteer's account (valid 7 days, used once)."
+        ),
+        Map.entry(
+            EmailType.VOLUNTEER_RECEIPT_REJECTED,
+            "Default message when an admin rejects an expense receipt (Volunteers page, editable before sending)."
+        ),
+        Map.entry(
+            EmailType.BOOKER_PARTICIPANTS,
+            "Default message of « Contact participants » of an event (parents of the seated children, editable before sending)."
+        ),
+        Map.entry(
+            EmailType.BOOKER_WAITING_LIST,
+            "Default message of « Contact waiting list » of an event (parents of the waiting children, editable before sending)."
+        )
+    );
+
+    private final EmailTemplateService emailTemplateService;
+    private final EmailService emailService;
+    private final EventRepository eventRepository;
+
+    public EmailTemplatesController(
+        EmailTemplateService emailTemplateService,
+        EmailService emailService,
+        EventRepository eventRepository
+    ) {
+        this.emailTemplateService = emailTemplateService;
+        this.emailService = emailService;
+        this.eventRepository = eventRepository;
+    }
+
+    public record TemplateRow(EmailType type, String label, String description, String subject, boolean customized) {}
+
+    @GetMapping("")
+    public String list(Model model) {
+        var rows = Arrays.stream(EmailType.values())
+            .filter(type -> type != EmailType.BOOKER_DIRECT)
+            .map(type ->
+                new TemplateRow(
+                    type,
+                    label(type),
+                    DESCRIPTIONS.getOrDefault(type, ""),
+                    emailTemplateService.effective(type).subject(),
+                    emailTemplateService.isCustomized(type)
+                )
+            )
+            .toList();
+        model.addAttribute("rows", rows);
+        return "email-templates-list";
+    }
+
+    @GetMapping("/{type}")
+    public String edit(@PathVariable String type, @RequestParam(required = false) Boolean saved, Model model) {
+        var emailType = emailType(type);
+        model.addAttribute("type", emailType);
+        model.addAttribute("label", label(emailType));
+        model.addAttribute("description", DESCRIPTIONS.getOrDefault(emailType, ""));
+        model.addAttribute("texts", emailTemplateService.effective(emailType));
+        model.addAttribute("defaults", emailTemplateService.defaults(emailType));
+        model.addAttribute("customized", emailTemplateService.isCustomized(emailType));
+        model.addAttribute("saved", Boolean.TRUE.equals(saved));
+        return "email-templates-edit";
+    }
+
+    @PostMapping("/{type}")
+    public String save(
+        @PathVariable String type,
+        @RequestParam String subject,
+        @RequestParam(defaultValue = "") String intro,
+        @RequestParam(defaultValue = "") String outro
+    ) {
+        var emailType = emailType(type);
+        emailTemplateService.save(emailType, new EmailTexts(subject, intro, outro));
+        return "redirect:/admin/email-templates/" + emailType.name() + "?saved=true";
+    }
+
+    @PostMapping("/{type}/reset")
+    public String reset(@PathVariable String type) {
+        var emailType = emailType(type);
+        emailTemplateService.reset(emailType);
+        return "redirect:/admin/email-templates/" + emailType.name() + "?saved=true";
+    }
+
+    // renders the email with the (unsaved) texts of the form and sample data, shown in an iframe
+    @PostMapping(value = "/{type}/preview", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> preview(
+        @PathVariable String type,
+        @RequestParam String subject,
+        @RequestParam(defaultValue = "") String intro,
+        @RequestParam(defaultValue = "") String outro
+    ) {
+        var emailType = emailType(type);
+        var texts = new EmailTexts(subject, intro, outro);
+        var preview = emailService.preview(sample(emailType, texts), texts);
+        var subjectBanner =
+            "<div style=\"font-family:sans-serif;font-size:13px;padding:8px 12px;background:#f3f4f6;border-bottom:1px solid #e5e7eb\">" +
+            "<strong>Subject:</strong> " +
+            org.springframework.web.util.HtmlUtils.htmlEscape(preview.subject()) +
+            "</div>";
+        return ResponseEntity.ok(subjectBanner + preview.html());
+    }
+
+    static String label(EmailType type) {
+        var words = type.name().toLowerCase().replace('_', ' ');
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
+    private static EmailType emailType(String type) {
+        try {
+            return EmailType.valueOf(type);
+        } catch (IllegalArgumentException e) {
+            throw new EntityNotFoundException("Unknown email type");
+        }
+    }
+
+    // fictional data, never saved: only used to render the preview
+    private Email sample(EmailType type, EmailTexts texts) {
+        var event = eventRepository
+            .findByActiveIsTrue()
+            .orElseGet(() -> {
+                var fake = new Event();
+                fake.setTitle("Atelier Devoxx4Kids");
+                fake.setDate(LocalDate.now().plusDays(14));
+                fake.setLocation("Montréal");
+                return fake;
+            });
+        var booker = new Booker();
+        booker.setFirstName("Julie");
+        booker.setLastName("Exemple");
+        booker.setEmail("julie.exemple@example.com");
+        booker.setEmailSignature("preview");
+        var child = new Participant();
+        child.setFirstName("Léa");
+        child.setLastName("Exemple");
+        child.setYearOfBirth(LocalDate.now().getYear() - 8);
+        child.setBooker(booker);
+        var activity = new PresentationActivity(
+            0L,
+            "Atelier exemple / Sample workshop",
+            "",
+            12,
+            4,
+            1,
+            0,
+            List.of(),
+            List.of(),
+            Activity.RegistrationStatus.OPEN,
+            LocalTime.of(10, 0),
+            ""
+        );
+        var registration = new PresentationActivityParticipant(activity, child);
+        var baseUrl = "https://billetterie.example";
+        var noQrCode = new byte[0];
+        return switch (type) {
+            case AFTER_BOOKING -> Email.afterBooking(booker, event, new TreeSet<>());
+            case AFTER_REGISTRATION -> Email.afterRegistration(booker, baseUrl);
+            case AFTER_PARTICIPANTS_CHANGES -> Email.afterParticipantsChanges(booker, List.of(registration), event, baseUrl, noQrCode);
+            case PARTICIPANT_UPGRADED -> Email.participantUpgraded(booker, registration, event, baseUrl, noQrCode);
+            case RETURNING_BOOKER -> Email.returningBooker(booker, baseUrl);
+            case LAST_REMINDER -> Email.lastReminder(booker, List.of(registration), event, baseUrl, noQrCode);
+            case NO_PARTICIPANT_REMINDER -> {
+                booker.setCreationTime(java.time.Instant.now());
+                yield Email.noParticipantReminder(booker, event, baseUrl);
+            }
+            case VOLUNTEER_ALL, VOLUNTEER_CHECKED_IN, VOLUNTEER_FEEDBACK, VOLUNTEER_INVITATION, VOLUNTEER_RECEIPT_REJECTED -> {
+                var volunteer = new Volunteer();
+                volunteer.setFirstName("Julie");
+                volunteer.setLastName("Exemple");
+                volunteer.setEmail("julie.exemple@example.com");
+                volunteer.setEmailSignature("preview");
+                // the intro is the default message of the popup
+                yield switch (type) {
+                    case VOLUNTEER_INVITATION -> Email.volunteerMessage(
+                        type,
+                        volunteer,
+                        null,
+                        texts.subject(),
+                        texts.intro(),
+                        baseUrl,
+                        "/volunteer-account/preview",
+                        Map.of("username", volunteer.getEmail())
+                    );
+                    case VOLUNTEER_RECEIPT_REJECTED -> Email.volunteerMessage(
+                        type,
+                        volunteer,
+                        event,
+                        texts.subject(),
+                        texts.intro(),
+                        baseUrl,
+                        "/admin/volunteer-space/expenses",
+                        Map.of(
+                            "amount",
+                            "42,50 $",
+                            "description",
+                            "Collations / Snacks",
+                            "receiptDate",
+                            "07/11/2026",
+                            "reason",
+                            "la photo ne montre que la ligne du relevé bancaire / the photo only shows the bank statement line"
+                        )
+                    );
+                    default -> Email.volunteerMessage(type, volunteer, event, texts.subject(), texts.intro(), baseUrl);
+                };
+            }
+            case BOOKER_PARTICIPANTS, BOOKER_WAITING_LIST, BOOKER_DIRECT -> Email.bookerMessage(
+                type,
+                booker,
+                event,
+                texts.subject(),
+                texts.intro(),
+                baseUrl
+            );
+        };
+    }
+}

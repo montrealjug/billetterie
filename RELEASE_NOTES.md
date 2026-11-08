@@ -1,0 +1,111 @@
+# Release notes
+
+## Next release: volunteers, event-day tools and security
+
+A big release for the event day: the volunteers get their own accounts and space, the admins get a redesigned
+events board, email tools, data and print pages, and the sign in follows the OWASP recommendations.
+
+### Home page (parents)
+
+- Redesigned home page: the event description in **French / English tabs** (instead of both one after the other).
+- The workshops listed by **morning** and **afternoon**.
+
+### Events board (admins)
+
+- **One tab per event**, newest first, with a compact header: date, place, seats taken, waiting lists.
+- Long descriptions collapsed (*Description*, *Read more*) so the board stays readable.
+- **Search** a child or a parent (name, email) to filter the board.
+- Workshops by **morning / afternoon / all**, each with its seats gauge and its participants on the full width.
+- **Check-in from the board**: one checkbox per child, plus a ✉ button next to it to email their parent.
+- **Print** the participants and waiting lists of the event, laid out for paper.
+- **Create Event** and the section titles moved to the orange header; the pages keep a standard width on desktop
+  and use the full width on mobile.
+- Each workshop has a **type** (first programming, robotics, Lego Spike, video games, guessed from its title) and a
+  **minimum of volunteers**.
+
+### Emails (admins)
+
+- Buttons on each event: **contact the participants**, **contact the waiting list**, and a free message to
+  **one parent** (no template).
+- **Email templates** page: edit the texts before and after the content of each automatic email, with a live
+  preview on sample data (the real values of the active event, no `{placeholders}` left).
+
+### Bookers (admins)
+
+- Compact rows, a scrollable list, a search bar, and filters (active event, children who never came,
+  blacklisted only).
+- The number of **check-ins and no-shows** of each parent.
+- **Blacklist** a parent (⚫ next to their name): they can't register children anymore, and no booking link is
+  emailed to them.
+- The volunteers' **alerts** about their children: ⚠️ once per open alert, the notes in a popup, *Mark as handled*.
+
+### Volunteers
+
+- **Volunteers** page (admins): create, edit, delete; the number of events of each volunteer; check-in on the event
+  day; email all of them or the ones checked in.
+- **Import from CSV**: one column with the name (*last first* or *first last*), an optional email; importing
+  the same file twice does not create duplicates.
+- **Diet**: none, vegetarian, vegan, the main allergies and a note; edited by the admins or by the volunteer.
+- **Personal link** (no account needed): the volunteer says whether they come to the next event and chooses their
+  meal. The **Meals** page sums the choices, grouped or by person.
+- **Default workshop** of a volunteer, and the workshop of each volunteer for the current event.
+- **👥 Volunteers** page of an event: the volunteers of each workshop against its minimum (5-7: 3, 8-10: 3,
+  10-12: 2, video games: 2), with what is missing.
+- **Accounts**: a *✉ Invite* button next to each volunteer without account emails them a link to choose their
+  password (template editable in the Emails page; the link works once, for 7 days; the username is their email
+  address). An admin can also set a username and a password. Signed in, the volunteer sees **the event of the day
+  only**, without the admin actions: they **comment** on a child or **report** an issue (⚠️ for the admins).
+- **Expenses**: in their space, the volunteers send the photo (or PDF) of their receipts, with the amount, the date,
+  a description and the event. The page says what the photo must show: the **complete, itemized receipt** with the
+  GST and QST, not a bank statement line. The photos are resized before sending and lose their metadata.
+- **Receipts review**: a *Receipts to review only* checkbox in the Volunteers page shows the volunteers with
+  receipts to review; their 🧾 badge opens the receipts to **approve** or **reject**. A rejection opens the
+  rejection email (a template, filled with the amount, the description and the reason), sent as is, edited, or
+  not sent.
+- **Meals**: the *Meals* button of an event shows its meal options and the volunteers' choices, by meal or by
+  person, with their dietary needs and who has not chosen yet.
+- **Feedback**: a *✉ Feedback* email to the volunteers of the event links to a form (rating 1 to 5 and a comment);
+  the answers and the average are on the 👥 Volunteers page.
+
+### Data (admins)
+
+- **Data** page, minimalist: key figures (children registered, families, no-show rate, volunteers' check-ins) and
+  charts (children per event, no-show rate, returning families, children by age), for **all** the events,
+  **one year** or **one event**, without dates to type.
+
+### Security
+
+Following the OWASP ASVS and cheat sheets (details in the README, *What protects the admins' and volunteers'
+sessions*):
+
+- **CSRF protection** of every change under `/admin`, the sign in form included; the logout is a `POST`.
+- **Brute force protection**: a username is locked 15 minutes after 5 failed sign ins.
+- **Passwords of the volunteers**: BCrypt, 8 characters minimum, 72 bytes maximum, no common password, not the
+  username. A new password, a new username or the deletion of a volunteer **ends their sessions**.
+- A volunteer only gives a feedback on an event they came to; a volunteer who can't sign in anymore is refused
+  even with an open session.
+- **Security headers**: Content-Security-Policy, HSTS, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy:
+  same-origin` (the personal links never leak), Permissions-Policy.
+- The emails' links use the configured address of the site (`APP_BASE_URL`), never the `Host` header of the
+  request (Host header injection: a forged personal link could have pointed to another site).
+- The Tailwind script of the admin pages is **pinned with its integrity hash**.
+- Sign in: the page asked before signing in is reopened afterwards (a page, never the logout); clearer error
+  messages, in French and English.
+
+### Upgrade notes
+
+- The schema is updated by Hibernate (new tables `volunteer`, `volunteer_participation`, `meal_option`,
+  `participant_note`, `email_template`; `volunteer_allergy`; new columns on `activity` and `booker`). A **local** database created
+  with an earlier version of the volunteers needs the `ALTER TABLE` of the README (*Database schema changes*).
+- `APP_BASE_URL` is set to `https://billetterie.devoxx4kids.montrealjug.org` in `fly.toml` (see the README).
+- New tables `expense_receipt` and `receipt_file`, new columns of `volunteer` for the invitations: created by
+  Hibernate at startup.
+- Set long random values for `ADMIN_PASSWORD` and `ACTUATOR_PASSWORD` in production.
+- The logout is now a `POST` (the *Logout* button of the header); an old `GET /admin/logout` bookmark no
+  longer signs out.
+
+### Tests
+
+181 unit and integration tests, among them the volunteers' space, the CSV import, the workshops staffing, the
+blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
+security headers, the address of the emails' links, and a check of every endpoint of the app.

@@ -76,6 +76,10 @@ public class RegistrationController {
         return bookerRepository
             .findById(bookerCheck.email().toLowerCase().trim())
             .map(booker -> {
+                if (booker.isBlacklisted()) {
+                    // no link: they can't register anymore (same answer as for the others)
+                    return ResponseEntity.noContent().build();
+                }
                 var baseUrl = retrieveBaseUrl(request);
                 // someone is trying to use a known but not confirmed email
                 // send the email for confirmation again
@@ -139,6 +143,13 @@ public class RegistrationController {
         }
     }
 
+    // a booker blacklisted by an admin can't register children anymore
+    private static ResponseEntity<String> registrationRefused() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+            "{\"message\":\"Registration is not possible, please contact Devoxx4Kids Québec\"}"
+        );
+    }
+
     static boolean isAlreadyRegistered(Activity activity, Participant participant) {
         return activity
             .getParticipants()
@@ -164,6 +175,9 @@ public class RegistrationController {
             Booker booker = bookerRepository
                 .findByEmailSignature(participantSub.bookerEmailSignature())
                 .orElseThrow(() -> new EntityNotFoundException("Booker not found"));
+            if (booker.isBlacklisted()) {
+                return registrationRefused();
+            }
 
             Participant participant = booker
                 .getParticipants()
@@ -239,6 +253,9 @@ public class RegistrationController {
         Booker booker = bookerRepository
             .findByEmailSignature(participantSubs.getFirst().bookerEmailSignature())
             .orElseThrow(() -> new EntityNotFoundException("Booker not found"));
+        if (booker.isBlacklisted()) {
+            return registrationRefused();
+        }
 
         Event event = eventRepository
             .findById(eventId)
@@ -561,7 +578,11 @@ public class RegistrationController {
         return "booker-delete";
     }
 
+    // the configured address of the site (`APP_BASE_URL`, see `BaseUrlFilter`), else the one of the request
     static String retrieveBaseUrl(HttpServletRequest request) {
+        if (request.getAttribute(BaseUrlFilter.ATTRIBUTE) instanceof String configured) {
+            return configured;
+        }
         String requestURL = request.getRequestURL().toString();
         String requestURI = request.getRequestURI();
 

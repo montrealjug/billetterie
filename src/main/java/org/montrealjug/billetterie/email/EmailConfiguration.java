@@ -9,8 +9,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import org.montrealjug.billetterie.repository.EmailTemplateRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -46,12 +48,22 @@ class EmailConfiguration {
     }
 
     @Bean
+    EmailTemplateService emailTemplateService(
+        ResourceBundleMessageSource messageSource,
+        // absent when the email module runs without database (its own tests): default texts only
+        ObjectProvider<EmailTemplateRepository> emailTemplateRepository
+    ) {
+        return new EmailTemplateService(messageSource, emailTemplateRepository.getIfAvailable());
+    }
+
+    @Bean
     EmailService emailService(
         EmailSender emailSender,
         TemplateEngine templateEngine,
-        ResourceBundleMessageSource messageSource
+        EmailTemplateService emailTemplateService
     ) {
-        var emailWriter = new EmailWriter(templateEngine, messageSource);
+        // the texts edited by the admins are used when sending
+        var emailWriter = new EmailWriter(templateEngine, emailTemplateService::effective);
         return new EmailService(emailSender, emailWriter);
     }
 

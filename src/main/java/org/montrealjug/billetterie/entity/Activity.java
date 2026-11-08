@@ -21,6 +21,13 @@ public class Activity implements Comparable<Activity> {
     private int maxParticipants;
     private int maxWaitingQueue;
 
+    // null: recognized from the title (see `getEffectiveWorkshopType`)
+    @Enumerated(EnumType.STRING)
+    private WorkshopType workshopType;
+
+    // null: the default of the workshop type
+    private Integer minVolunteers;
+
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "activity", orphanRemoval = true)
     private SortedSet<ActivityParticipant> participants = new TreeSet<>();
 
@@ -41,6 +48,37 @@ public class Activity implements Comparable<Activity> {
 
     public void setStartTime(LocalDateTime startTime) {
         this.startTime = startTime;
+    }
+
+    public WorkshopType getWorkshopType() {
+        return workshopType;
+    }
+
+    public void setWorkshopType(WorkshopType workshopType) {
+        this.workshopType = workshopType;
+    }
+
+    public Integer getMinVolunteers() {
+        return minVolunteers;
+    }
+
+    public void setMinVolunteers(Integer minVolunteers) {
+        this.minVolunteers = minVolunteers;
+    }
+
+    // the chosen type, or the one recognized from the title
+    @Transient
+    public Optional<WorkshopType> getEffectiveWorkshopType() {
+        return workshopType != null ? Optional.of(workshopType) : WorkshopType.fromTitle(title);
+    }
+
+    // the chosen minimum, or the default of the workshop type (0 when unknown)
+    @Transient
+    public int getEffectiveMinVolunteers() {
+        if (minVolunteers != null) {
+            return minVolunteers;
+        }
+        return getEffectiveWorkshopType().map(WorkshopType::defaultMinVolunteers).orElse(0);
     }
 
     public String getTitle() {
