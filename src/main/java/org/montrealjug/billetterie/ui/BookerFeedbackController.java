@@ -2,16 +2,13 @@
 package org.montrealjug.billetterie.ui;
 
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.List;
-import java.util.OptionalDouble;
 import org.montrealjug.billetterie.entity.Booker;
-import org.montrealjug.billetterie.entity.BookerFeedback;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.service.BookerFeedbackService;
-import org.montrealjug.billetterie.service.BookerFeedbackService.CheckedInChild;
+import org.montrealjug.billetterie.service.BookerFeedbackService.FeedbackRow;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,32 +91,15 @@ public class BookerFeedbackController {
         return form + "?saved=true";
     }
 
-    // what a parent answered, with the children who came and their workshop
-    public record FeedbackRow(Booker booker, List<CheckedInChild> children, BookerFeedback feedback) {}
-
     @GetMapping("/admin/events/{eventId}/feedback")
     @Transactional(readOnly = true)
     public String feedbacks(@PathVariable long eventId, Model model) {
         var event = event(eventId);
-        var rows = bookerFeedbackService
-            .feedbacks(event)
-            .stream()
-            .map(feedback ->
-                new FeedbackRow(
-                    feedback.getBooker(),
-                    BookerFeedbackService.checkedInChildren(feedback.getBooker(), event),
-                    feedback
-                )
-            )
-            .toList();
-        OptionalDouble average = rows
-            .stream()
-            .mapToInt(row -> row.feedback().getRating())
-            .average();
+        var rows = bookerFeedbackService.feedbacks(event);
         model.addAttribute("event", event);
         model.addAttribute("rows", rows);
         model.addAttribute("askedCount", BookerFeedbackService.recipients(event).size());
-        model.addAttribute("averageRating", average.isPresent() ? "%.1f".formatted(average.getAsDouble()) : null);
+        model.addAttribute("averageRating", FeedbackRow.average(rows));
         return "event-feedback";
     }
 

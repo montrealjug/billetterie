@@ -18,6 +18,9 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - Workshops by **morning / afternoon / all**, each with its seats gauge and its participants on the full width.
 - **Check-in from the board**: one checkbox per child, plus a ✉ button next to it to email their parent.
 - **Print** the participants and waiting lists of the event, laid out for paper.
+- The event's actions are grouped in three rows, **Parents** (emails to the participants, the waiting list, the
+  feedback), **Volunteers** (workshops, meals, feedback) and **Event** (activity, print, status, edit, delete),
+  with one sober button style instead of a color per button.
 - **Create Event** and the section titles moved to the orange header; the pages keep a standard width on desktop
   and use the full width on mobile.
 - Each workshop has a **type** (first programming, robotics, Lego Spike, video games, guessed from its title) and a
@@ -47,14 +50,14 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 
 ### Parents' feedback
 
-- A **✉ Parents' feedback** button on each event emails the parents of the children who **came** (checked in),
+- A **✉ Feedback** button (Parents group) on each event emails the parents of the children who **came** (checked in),
   once each, never the blacklisted ones; the email is shown in a popup before sending (template *Booker
   feedback* in the Emails page).
 - Its button opens the parent's form with their personal link (no account): their children who came and their
   workshop, a rating from 1 to 5 and a comment; they can change their answer. A parent whose children did not come
   gets a message, not the form.
-- **⭐ Answers** shows the answers of an event: the average, each rating with the children and their workshop, and
-  the comment. The volunteers' button becomes *✉ Volunteers' feedback*.
+- A **⭐ Parents' feedback** bar under each event shows the number of answers and the average; its arrow unfolds
+  each rating with the children and their workshop, and the comment (also on a page of its own).
 
 ### Volunteers
 

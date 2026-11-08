@@ -16,7 +16,7 @@
 @param org.montrealjug.billetterie.email.EmailTexts feedbackTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
 @param Map<Long, Long> feedbackRecipients = Map.of()
 @param org.montrealjug.billetterie.email.EmailTexts parentsFeedbackTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
-@param Map<Long, Long> parentsFeedbackAnswers = Map.of()
+@param Map<Long, List<org.montrealjug.billetterie.service.BookerFeedbackService.FeedbackRow>> parentsFeedbacks = Map.of()
 @param Map<Long, Map<Long, org.montrealjug.billetterie.service.ParticipantNoteService.NoteSummary>> noteSummaries = Map.of()
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
 <%-- the volunteer space: the event of the day without the admin actions, with comment / report on each child --%>
@@ -65,8 +65,8 @@
                 </summary>
 
                 <div class="mt-2">
-                    <%-- stats on the left, all event actions grouped on the right --%>
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                    <%-- the stats, then the event actions grouped by who they are for --%>
+                    <div class="flex flex-col gap-2">
                         <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
                             <span>${event.activities().size()} activities</span>
                             <span>${seatsTaken}/${seatsTotal} seats taken</span>
@@ -90,69 +90,66 @@
                         <%-- the parents of the children who came (checked in), but the blacklisted ones: same as the server --%>
                         !{var checkedInParents = event.activities().stream().flatMap(a -> a.participants().stream()).filter(ap -> ap.getCheckInTime() != null).map(ap -> ap.getParticipant().getBooker().getEmail()).filter(email -> !blacklistedEmails.contains(email)).distinct().count(); }
                         !{var parentsFeedbackDefaults = parentsFeedbackTexts.withVariables(eventVariables); }
-                        !{var parentsAnswers = parentsFeedbackAnswers.getOrDefault(event.id(), 0L); }
                         <textarea hidden id="email-default-${event.id()}-CHECKED_IN-subject">${parentsFeedbackDefaults.subject()}</textarea>
                         <textarea hidden id="email-default-${event.id()}-CHECKED_IN-body">${parentsFeedbackDefaults.body()}</textarea>
-                        <div class="flex flex-wrap gap-2 text-sm">
-                            <button type="button"
-                                    data-contact-event="${event.id()}" data-audience="PARTICIPANTS" data-recipients="${participantParents}"
-                                    title="Email the parents of the children with a seat"
-                                    class="bg-red-500 text-white px-2.5 py-1 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
-                                ✉ Participants (${participantParents})
-                            </button>
-                            <button type="button"
-                                    data-contact-event="${event.id()}" data-audience="WAITING_LIST" data-recipients="${waitingParents}"
-                                    title="Email the parents of the children on a waiting list"
-                                    class="bg-orange-500 text-white px-2.5 py-1 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
-                                ✉ Waiting list (${waitingParents})
-                            </button>
-                            <button type="button"
-                                    data-contact-event="${event.id()}" data-audience="FEEDBACK" data-recipients="${feedbackCount}"
-                                    title="Ask the volunteers of the event for their feedback"
-                                    class="bg-purple-600 text-white px-2.5 py-1 rounded hover:bg-purple-700 focus:outline-none focus:ring focus:ring-purple-300">
-                                ✉ Volunteers' feedback (${feedbackCount})
-                            </button>
-                            <button type="button"
-                                    data-contact-event="${event.id()}" data-audience="CHECKED_IN" data-recipients="${checkedInParents}"
-                                    title="Ask the parents of the children who came (checked in) for their feedback"
-                                    class="bg-purple-600 text-white px-2.5 py-1 rounded hover:bg-purple-700 focus:outline-none focus:ring focus:ring-purple-300">
-                                ✉ Parents' feedback (${checkedInParents})
-                            </button>
-                            <a href="/admin/events/${event.id()}/feedback"
-                               title="The parents' answers, with their rating and comment"
-                               class="bg-yellow-500 text-white px-2.5 py-1 rounded hover:bg-yellow-600 focus:outline-none focus:ring focus:ring-yellow-300">
-                                ⭐ Answers (${parentsAnswers})
-                            </a>
-                            <a href="/admin/events/${event.id()}/volunteers"
-                               title="Volunteers per workshop and their minimum"
-                               class="bg-teal-600 text-white px-2.5 py-1 rounded hover:bg-teal-700 focus:outline-none focus:ring focus:ring-teal-300">
-                                👥 Volunteers
-                            </a>
-                            <a href="/admin/events/${event.id()}/createActivity"
-                               class="bg-green-500 text-white px-2.5 py-1 rounded hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
-                                Add Activity
-                            </a>
-                            <a href="/admin/events/${event.id()}/print" target="_blank" rel="noopener"
-                               title="Printable participants and waiting lists"
-                               class="bg-gray-700 text-white px-2.5 py-1 rounded hover:bg-gray-800 focus:outline-none focus:ring focus:ring-gray-300">
-                                🖨 Print
-                            </a>
-                            <a href="/admin/events/${event.id()}/meals"
-                               class="bg-yellow-500 text-white px-2.5 py-1 rounded hover:bg-yellow-600 focus:outline-none focus:ring focus:ring-yellow-300">
-                                Meals
-                            </a>
-                            <a href="/admin/events/${event.id()}/status"
-                               class="bg-green-500 text-white px-2.5 py-1 rounded hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
-                                Status
-                            </a>
-                            <a href="/admin/events/${event.id()}"
-                               class="bg-blue-500 text-white px-2.5 py-1 rounded hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300">
-                                Edit
-                            </a>
-                            <button onclick="deleteEvent(this, ${event.id()})"
-                                    class="bg-red-500 text-white px-2.5 py-1 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
-                                Delete
-                            </button>
+                        <div class="flex flex-col gap-2 text-sm">
+                            <%-- the parents: emails to the families of the event --%>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 sm:w-24 shrink-0">Parents</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                            data-contact-event="${event.id()}" data-audience="PARTICIPANTS" data-recipients="${participantParents}"
+                                            title="Email the parents of the children with a seat">
+                                        ✉ Participants <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${participantParents}</span>
+                                    </button>
+                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                            data-contact-event="${event.id()}" data-audience="WAITING_LIST" data-recipients="${waitingParents}"
+                                            title="Email the parents of the children on a waiting list">
+                                        ✉ Waiting list <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${waitingParents}</span>
+                                    </button>
+                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                            data-contact-event="${event.id()}" data-audience="CHECKED_IN" data-recipients="${checkedInParents}"
+                                            title="Ask the parents of the children who came (checked in) for their feedback">
+                                        ✉ Feedback <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${checkedInParents}</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <%-- the volunteers: their workshops, their meals, their feedback --%>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 sm:w-24 shrink-0">Volunteers</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <a href="/admin/events/${event.id()}/volunteers" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                       title="Volunteers per workshop and their minimum">
+                                        👥 Workshops
+                                    </a>
+                                    <a href="/admin/events/${event.id()}/meals" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                       title="The meal options and the volunteers' choices">
+                                        🍽 Meals
+                                    </a>
+                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                            data-contact-event="${event.id()}" data-audience="FEEDBACK" data-recipients="${feedbackCount}"
+                                            title="Ask the volunteers of the event for their feedback">
+                                        ✉ Feedback <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${feedbackCount}</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <%-- the event itself --%>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 sm:w-24 shrink-0">Event</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <a href="/admin/events/${event.id()}/createActivity" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300">＋ Activity</a>
+                                    <a href="/admin/events/${event.id()}/print" target="_blank" rel="noopener" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                       title="Printable participants and waiting lists">
+                                        🖨 Print
+                                    </a>
+                                    <a href="/admin/events/${event.id()}/status" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300" title="Check-ins and seats of the event">📊 Status</a>
+                                    <a href="/admin/events/${event.id()}" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300">✎ Edit</a>
+                                    <button onclick="deleteEvent(this, ${event.id()})"
+                                            class="inline-flex items-center gap-1 bg-white border border-red-300 text-red-600 px-2.5 py-1 rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">
+                                        🗑 Delete
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         @endif
                     </div>
@@ -283,6 +280,51 @@
                             </section>
                         @endfor
                     </div>
+
+                    @if(!volunteerView)
+                    <%-- the parents' feedback on the event, folded: a bar to unfold --%>
+                    !{var feedbackRows = parentsFeedbacks.getOrDefault(event.id(), List.of()); }
+                    <details class="group mt-4 rounded-md border border-gray-200 bg-white" data-parents-feedback>
+                        <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden hover:bg-gray-50 rounded-md">
+                            <span class="text-sm font-medium text-gray-700">⭐ Parents' feedback
+                                <span class="font-normal text-gray-500">
+                                    @if(feedbackRows.isEmpty())
+                                        · no answer yet
+                                    @else
+                                        · ${feedbackRows.size()} answer(s) · average <b class="text-yellow-600">${org.montrealjug.billetterie.service.BookerFeedbackService.FeedbackRow.average(feedbackRows)}/5</b>
+                                    @endif
+                                </span>
+                            </span>
+                            <span class="text-gray-500 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">▼</span>
+                        </summary>
+                        <div class="px-3 pb-3 border-t border-gray-200">
+                            @if(feedbackRows.isEmpty())
+                                <p class="text-sm text-gray-500 pt-2">No answer yet. « Parents › ✉ Feedback » asks the parents of the children who came.</p>
+                            @else
+                                <ul class="divide-y divide-gray-100">
+                                    @for(var row : feedbackRows)
+                                        <li class="py-2 text-sm">
+                                            <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span class="font-medium">${row.booker().getFirstName()} ${row.booker().getLastName()}</span>
+                                                <span class="text-yellow-600" aria-label="${row.feedback().getRating()} out of 5">${"★".repeat(row.feedback().getRating())}${"☆".repeat(5 - row.feedback().getRating())}</span>
+                                                <span class="text-xs text-gray-400">${DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(org.montrealjug.billetterie.entity.Event.ZONE).format(row.feedback().getUpdateTime())}</span>
+                                            </p>
+                                            <p class="mt-1 flex flex-wrap gap-1">
+                                                @for(var child : row.children())
+                                                    <span class="px-1.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs">👧 ${child.firstName()} · ${child.workshop()}</span>
+                                                @endfor
+                                            </p>
+                                            @if(row.feedback().getComment() != null)
+                                                <p class="mt-1 text-gray-700 whitespace-pre-line">${row.feedback().getComment()}</p>
+                                            @endif
+                                        </li>
+                                    @endfor
+                                </ul>
+                            @endif
+                            <a href="/admin/events/${event.id()}/feedback" class="inline-block mt-1 text-xs text-blue-600 hover:underline">Open on its own page →</a>
+                        </div>
+                    </details>
+                    @endif
                 </div>
             </details>
             @endfor
@@ -427,7 +469,7 @@
                         recipients: recipients,
                         subject: defaults("subject"),
                         body: defaults("body"),
-                        hint: "Ready to send. {link} is the parent's own feedback form; [Text]({link}) is a button. Answers: ⭐ Answers. Default texts: Emails page.",
+                        hint: "Ready to send. {link} is the parent's own feedback form; [Text]({link}) is a button. Answers: the ⭐ bar under the event. Default texts: Emails page.",
                         url: "/admin/events/" + eventId + "/send-email",
                         payload: { audience: audience },
                     });

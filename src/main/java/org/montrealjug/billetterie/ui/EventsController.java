@@ -69,9 +69,9 @@ public class EventsController {
         model.addAttribute("blacklistedEmails", blacklistedEmails());
         model.addAttribute("feedbackTexts", emailTemplateService.effective(EmailType.VOLUNTEER_FEEDBACK));
         model.addAttribute("feedbackRecipients", volunteerService.feedbackRecipientCounts(events));
-        // the parents of the children who came are asked for their feedback too; their answers, per event
+        // the parents of the children who came are asked for their feedback too; their answers, under each event
         model.addAttribute("parentsFeedbackTexts", emailTemplateService.effective(EmailType.BOOKER_FEEDBACK));
-        model.addAttribute("parentsFeedbackAnswers", bookerFeedbackService.countsByEvent());
+        model.addAttribute("parentsFeedbacks", bookerFeedbackService.feedbacksByEvent(events));
         // default messages of the "contact" buttons; each event's values are filled in by the template
         model.addAttribute("participantsTexts", emailTemplateService.effective(EmailType.BOOKER_PARTICIPANTS));
         model.addAttribute("waitingListTexts", emailTemplateService.effective(EmailType.BOOKER_WAITING_LIST));

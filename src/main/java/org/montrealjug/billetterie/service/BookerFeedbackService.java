@@ -2,6 +2,7 @@
 package org.montrealjug.billetterie.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +28,17 @@ public class BookerFeedbackService {
 
     // a child who came to a workshop of the event
     public record CheckedInChild(String firstName, String workshop) {}
+
+    // what a parent answered, with their children who came and their workshop
+    public record FeedbackRow(Booker booker, List<CheckedInChild> children, BookerFeedback feedback) {
+        public static String average(List<FeedbackRow> rows) {
+            var average = rows
+                .stream()
+                .mapToInt(row -> row.feedback().getRating())
+                .average();
+            return average.isPresent() ? "%.1f".formatted(average.getAsDouble()) : null;
+        }
+    }
 
     private final BookerFeedbackRepository bookerFeedbackRepository;
 
@@ -86,16 +98,31 @@ public class BookerFeedbackService {
         return bookerFeedbackRepository.save(feedback);
     }
 
+    // the answers of the event, the latest first
     @Transactional(readOnly = true)
-    public List<BookerFeedback> feedbacks(Event event) {
-        return bookerFeedbackRepository.findByEventIdOrderByUpdateTimeDesc(event.getId());
+    public List<FeedbackRow> feedbacks(Event event) {
+        return bookerFeedbackRepository
+            .findByEventIdOrderByUpdateTimeDesc(event.getId())
+            .stream()
+            .map(feedback -> row(feedback, event))
+            .toList();
     }
 
+    // the answers of each event (one query for all of them), the latest first
     @Transactional(readOnly = true)
-    public Map<Long, Long> countsByEvent() {
-        Map<Long, Long> counts = new LinkedHashMap<>();
-        bookerFeedbackRepository.countByEvent().forEach(row -> counts.put((Long) row[0], (Long) row[1]));
-        return counts;
+    public Map<Long, List<FeedbackRow>> feedbacksByEvent(List<Event> events) {
+        Map<Long, Event> byId = new LinkedHashMap<>();
+        events.forEach(event -> byId.put(event.getId(), event));
+        Map<Long, List<FeedbackRow>> rows = new LinkedHashMap<>();
+        bookerFeedbackRepository.findByEventIdInOrderByUpdateTimeDesc(byId.keySet()).forEach(feedback -> {
+            var event = byId.get(feedback.getEvent().getId());
+            rows.computeIfAbsent(event.getId(), id -> new ArrayList<>()).add(row(feedback, event));
+        });
+        return rows;
+    }
+
+    private static FeedbackRow row(BookerFeedback feedback, Event event) {
+        return new FeedbackRow(feedback.getBooker(), checkedInChildren(feedback.getBooker(), event), feedback);
     }
 
     // the checked-in seats of the event, morning workshops first

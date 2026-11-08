@@ -169,7 +169,7 @@ class BookerFeedbackTest {
             "Léa · Robots",
             "Tom · Video games"
         );
-        assertThat(adminPage("/admin/events")).contains("⭐ Answers (1)");
+        assertThat(adminPage("/admin/events")).contains("1 answer(s) · average", "Encore mieux");
     }
 
     @Test

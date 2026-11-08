@@ -1,7 +1,7 @@
 @import java.time.format.DateTimeFormatter
 @import java.util.List
 @import org.montrealjug.billetterie.entity.Event
-@import org.montrealjug.billetterie.ui.BookerFeedbackController.FeedbackRow
+@import org.montrealjug.billetterie.service.BookerFeedbackService.FeedbackRow
 
 @param Event event
 @param List<FeedbackRow> rows
