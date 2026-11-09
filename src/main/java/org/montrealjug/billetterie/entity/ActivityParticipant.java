@@ -27,6 +27,7 @@ public class ActivityParticipant implements Comparable<ActivityParticipant> {
     @Column(nullable = false, updatable = false)
     private Instant registrationTime = Instant.now();
 
+    // the parent confirmed that the child comes (the email « Confirm presence » sent a few days before the event)
     private Instant confirmationTime;
     private Instant checkInTime;
 

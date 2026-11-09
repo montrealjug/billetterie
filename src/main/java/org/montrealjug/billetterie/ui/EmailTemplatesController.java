@@ -87,6 +87,10 @@ public class EmailTemplatesController {
             "Default message of « Parents' feedback » of an event: asks the parents of the children who came (checked in) to rate it (editable before sending)."
         ),
         Map.entry(
+            EmailType.BOOKER_ATTENDANCE,
+            "Default message of « Confirm » (Parents) of an event, a few days before: asks the parents of the seated children to confirm that they come (editable before sending)."
+        ),
+        Map.entry(
             EmailType.BOOKER_WAITING_LIST,
             "Default message of « Contact waiting list » of an event (parents of the waiting children, editable before sending)."
         )
@@ -308,6 +312,7 @@ public class EmailTemplatesController {
                 BOOKER_PARTICIPANTS,
                 BOOKER_WAITING_LIST,
                 BOOKER_FEEDBACK,
+                BOOKER_ATTENDANCE,
                 BOOKER_PROMOTION,
                 BOOKER_DIRECT -> Email.bookerMessage(type, booker, event, texts.subject(), texts.body(), baseUrl);
         };

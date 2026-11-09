@@ -32,7 +32,11 @@
                     class="bg-gray-100 text-gray-700 px-1.5 py-0.5 text-xs rounded hover:bg-gray-200 focus:outline-none focus:ring">✉</button>
         @endif
         <span class="min-w-0">
-            <span class="font-medium">${childName}</span>, aged ${participant.getAge()}@if(waiting) (waiting)@endif
+            <span class="font-medium">${childName}</span>@if(activityParticipant.getConfirmationTime() != null)
+                <%-- the parent confirmed that the child comes (email « Confirm presence ») --%>
+                <span class="text-green-600 font-bold" data-presence-confirmed
+                      title="Presence confirmed by the parent on ${java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(org.montrealjug.billetterie.entity.Event.ZONE).format(activityParticipant.getConfirmationTime())}"
+                      aria-label="Presence confirmed">✓</span>@endif, aged ${participant.getAge()}@if(waiting) (waiting)@endif
             @if(!volunteerView && noteSummary != null)
                 <%-- one ⚠️ per open alert; the notes open in a popup --%>
                 <button type="button" data-notes-participant="${participant.getId()}" data-child="${childName}"

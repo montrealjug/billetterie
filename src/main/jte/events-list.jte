@@ -16,6 +16,7 @@
 @param org.montrealjug.billetterie.email.EmailTexts feedbackTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
 @param Map<Long, Long> feedbackRecipients = Map.of()
 @param org.montrealjug.billetterie.email.EmailTexts parentsFeedbackTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
+@param org.montrealjug.billetterie.email.EmailTexts attendanceTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
 @param Map<Long, List<org.montrealjug.billetterie.service.BookerFeedbackService.FeedbackRow>> parentsFeedbacks = Map.of()
 @param Map<Long, Map<Long, org.montrealjug.billetterie.service.ParticipantNoteService.NoteSummary>> noteSummaries = Map.of()
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
@@ -99,6 +100,12 @@
                         !{var parentsFeedbackDefaults = parentsFeedbackTexts.withVariables(eventVariables); }
                         <textarea hidden id="email-default-${event.id()}-CHECKED_IN-subject">${parentsFeedbackDefaults.subject()}</textarea>
                         <textarea hidden id="email-default-${event.id()}-CHECKED_IN-body">${parentsFeedbackDefaults.body()}</textarea>
+                        <%-- the parents asked to confirm the presence: a child with a seat not confirmed yet (same as the server) --%>
+                        !{var attendanceParents = event.activities().stream().flatMap(a -> a.participants().stream()).filter(ap -> ap.getConfirmationTime() == null).map(ap -> ap.getParticipant().getBooker().getEmail()).distinct().count(); }
+                        !{var confirmedChildren = event.activities().stream().flatMap(a -> a.participants().stream()).filter(ap -> ap.getConfirmationTime() != null).count(); }
+                        !{var attendanceDefaults = attendanceTexts.withVariables(eventVariables); }
+                        <textarea hidden id="email-default-${event.id()}-ATTENDANCE-subject">${attendanceDefaults.subject()}</textarea>
+                        <textarea hidden id="email-default-${event.id()}-ATTENDANCE-body">${attendanceDefaults.body()}</textarea>
                         <div class="flex flex-col gap-2 text-sm">
                             <%-- the parents: emails to the families of the event --%>
                             <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
@@ -118,6 +125,12 @@
                                             data-contact-event="${event.id()}" data-audience="CHECKED_IN" data-recipients="${checkedInParents}"
                                             title="Ask the parents of the children who came (checked in) for their feedback">
                                         ✉ Feedback <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${checkedInParents}</span>
+                                    </button>
+                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                            data-contact-event="${event.id()}" data-audience="ATTENDANCE" data-recipients="${attendanceParents}"
+                                            title="A few days before: ask the parents of the seated children to confirm that they come (${confirmedChildren} child(ren) confirmed)">
+                                        ✉ Confirm <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${attendanceParents}</span>
+                                        @if(confirmedChildren > 0)<span class="text-xs text-green-700 bg-green-50 rounded px-1.5">✓ ${confirmedChildren}</span>@endif
                                     </button>
                                 </div>
                             </div>
@@ -475,6 +488,19 @@
                         hint: "Ready to send. The volunteers sign in to give a rating and a comment. Default texts: Emails page.",
                         url: "/admin/events/" + eventId + "/send-volunteer-feedback",
                         payload: {},
+                    });
+                    return;
+                }
+                if (audience === "ATTENDANCE") {
+                    openEventEmail({
+                        title: "Ask the parents to confirm the presence",
+                        recipientsText: recipients + " parent(s) of seated children not confirmed yet, one email each (with a button to confirm). Send it 3 days before the event.",
+                        recipients: recipients,
+                        subject: defaults("subject"),
+                        body: defaults("body"),
+                        hint: "Ready to send. {link} is the parent's own confirmation page; [Text]({link}) is a button. A confirmed child gets a green ✓ next to their name. Default texts: Emails page.",
+                        url: "/admin/events/" + eventId + "/send-email",
+                        payload: { audience: audience },
                     });
                     return;
                 }

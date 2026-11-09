@@ -127,6 +127,20 @@ class EmailTextsTest {
     }
 
     @Test
+    void the_presence_is_announced_in_the_confirmation_and_asked_with_a_button() {
+        var confirmation = EmailTemplateService.defaults(messageSource, EmailType.AFTER_PARTICIPANTS_CHANGES);
+        assertThat(confirmation.body())
+            .contains("3 jours avant l'événement", "3 days before the event")
+            .contains("{calendar}");
+
+        var attendance = EmailTemplateService.defaults(messageSource, EmailType.BOOKER_ATTENDANCE);
+        assertThat(attendance.body()).contains(
+            "[Je confirme leur présence]({link})",
+            "[I confirm their presence]({link})"
+        );
+    }
+
+    @Test
     void the_registration_email_says_it_is_to_register_the_children() {
         var defaults = EmailTemplateService.defaults(messageSource, EmailType.AFTER_REGISTRATION);
 

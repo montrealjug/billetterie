@@ -37,6 +37,8 @@ public class EventEmailsController {
         WAITING_LIST,
         // parents of the children who came (checked in), but the blacklisted ones: asked for their feedback
         CHECKED_IN,
+        // parents of the children with a seat whose presence is not confirmed yet: asked to confirm it
+        ATTENDANCE,
     }
 
     private final EventRepository eventRepository;
@@ -75,6 +77,7 @@ public class EventEmailsController {
             case PARTICIPANTS -> EmailType.BOOKER_PARTICIPANTS;
             case WAITING_LIST -> EmailType.BOOKER_WAITING_LIST;
             case CHECKED_IN -> EmailType.BOOKER_FEEDBACK;
+            case ATTENDANCE -> EmailType.BOOKER_ATTENDANCE;
         };
         var baseUrl = retrieveBaseUrl(request);
         List<Email> emails = recipients(event, sendEmailRequest.audience())
@@ -127,11 +130,13 @@ public class EventEmailsController {
             .getActivities()
             .stream()
             .flatMap(activity ->
-                (audience == Audience.PARTICIPANTS
-                    ? activity.getNonWaitingParticipants()
-                    : activity.getWaitingParticipants()
+                (audience == Audience.WAITING_LIST
+                    ? activity.getWaitingParticipants()
+                    : activity.getNonWaitingParticipants()
                 ).stream()
             )
+            // asked to confirm only once: a new sending reaches the parents who did not answer yet
+            .filter(registration -> audience != Audience.ATTENDANCE || registration.getConfirmationTime() == null)
             .map(ActivityParticipant::getParticipant)
             .forEach(participant -> bookers.putIfAbsent(participant.getBooker().getEmail(), participant.getBooker()));
         // the emails are written asynchronously, after this transaction: load the (lazy) bookers now

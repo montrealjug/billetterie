@@ -75,6 +75,7 @@ public class EventsController {
         model.addAttribute("feedbackRecipients", volunteerService.feedbackRecipientCounts(events));
         // the parents of the children who came are asked for their feedback too; their answers, under each event
         model.addAttribute("parentsFeedbackTexts", emailTemplateService.effective(EmailType.BOOKER_FEEDBACK));
+        model.addAttribute("attendanceTexts", emailTemplateService.effective(EmailType.BOOKER_ATTENDANCE));
         model.addAttribute("parentsFeedbacks", bookerFeedbackService.feedbacksByEvent(events));
         // default messages of the "contact" buttons; each event's values are filled in by the template
         model.addAttribute("participantsTexts", emailTemplateService.effective(EmailType.BOOKER_PARTICIPANTS));

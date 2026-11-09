@@ -67,6 +67,8 @@ public class EmailModel {
         BOOKER_WAITING_LIST,
         // asks the parents of the children who came (checked in) for their feedback (link to the feedback form)
         BOOKER_FEEDBACK,
+        // asks the parents of the children with a seat to confirm that they come (link to the confirmation page)
+        BOOKER_ATTENDANCE,
         // to every parent (but the blacklisted ones): the active event is open, register your children
         BOOKER_PROMOTION,
         // a free message to one parent: no editable default texts
@@ -91,6 +93,7 @@ public class EmailModel {
                 this == BOOKER_PARTICIPANTS ||
                 this == BOOKER_WAITING_LIST ||
                 this == BOOKER_FEEDBACK ||
+                this == BOOKER_ATTENDANCE ||
                 this == BOOKER_PROMOTION ||
                 this == BOOKER_DIRECT
             );
@@ -165,6 +168,7 @@ public class EmailModel {
                     BOOKER_PARTICIPANTS,
                     BOOKER_WAITING_LIST,
                     BOOKER_FEEDBACK,
+                    BOOKER_ATTENDANCE,
                     BOOKER_PROMOTION,
                     BOOKER_DIRECT -> List.of(
                     "firstName",
@@ -773,10 +777,18 @@ public class EmailModel {
             return Email.fromBooker(booker);
         }
 
-        // the feedback form of the event, else the booker's page to manage their children's registrations
+        // the feedback form or the presence confirmation of the event, else the booker's page to manage their
+        // children's registrations
         public String link() {
             var page = baseUrl + "/bookings/" + booker.getEmailSignature();
-            return type == EmailType.BOOKER_FEEDBACK && event != null ? page + "/feedback/" + event.getId() : page;
+            if (event == null) {
+                return page;
+            }
+            return switch (type) {
+                case BOOKER_FEEDBACK -> page + "/feedback/" + event.getId();
+                case BOOKER_ATTENDANCE -> page + "/attendance/" + event.getId();
+                default -> page;
+            };
         }
 
         @Override
