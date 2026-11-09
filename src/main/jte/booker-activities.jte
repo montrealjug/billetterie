@@ -100,7 +100,7 @@ content = @`
                                                 <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800 text-right">Complet / Full</span>
                                             @endif
                                         </div>
-                                        <h4 class="mt-1 font-semibold text-gray-800">${activity.title()}</h4>
+                                        <h4 class="mt-1 font-semibold text-gray-800">@template.layouts.bilingual_text(text = activity.title())</h4>
                                         <details name="activity" class="mt-1">
                                             <summary class="text-sm text-gray-600 underline cursor-pointer">Détails / Details</summary>
                                             <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>
@@ -268,7 +268,7 @@ content = @`
             currentActivityId = Number(card.dataset.activityId);
             participantForm.reset();
             participantError.classList.add("hidden");
-            participantModal.querySelector("[data-modal-activity]").textContent = card.querySelector("h4").textContent;
+            participantModal.querySelector("[data-modal-activity]").textContent = card.querySelector("h4").innerText.trim();
             openModal(participantModal);
             participantForm.firstName.focus();
         })

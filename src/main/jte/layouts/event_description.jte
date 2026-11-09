@@ -19,6 +19,10 @@
         const description = document.getElementById("event-description");
         const tabs = document.getElementById("description-tabs");
         if (!description || !tabs) return;
+        // the empty paragraphs (a "&nbsp;" line used as a spacer) only make holes
+        Array.from(description.querySelectorAll("p")).forEach(p => {
+            if (!p.textContent.trim() && !p.querySelector("img")) p.remove();
+        });
         const blocks = Array.from(description.children);
         const ENGLISH = /^\[\s*(english|anglais)\s*\]/i;
         const FRENCH = /^\[\s*(fran[cç]ais|french)\s*\]/i;
@@ -43,6 +47,8 @@
         description.append(parts.fr, parts.en);
         const buttons = tabs.querySelectorAll("[data-description-lang]");
         function show(lang) {
+            // the workshop titles "Français / English" follow the tab (see `bilingual_text.jte`)
+            document.documentElement.dataset.showLang = lang;
             parts.fr.hidden = lang !== "fr";
             parts.en.hidden = lang !== "en";
             buttons.forEach(button => {

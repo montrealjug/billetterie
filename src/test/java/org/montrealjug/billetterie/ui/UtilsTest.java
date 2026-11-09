@@ -14,6 +14,20 @@ import org.montrealjug.billetterie.entity.ActivityParticipantKey;
 public class UtilsTest {
 
     @Test
+    void bilingual_should_split_a_title_at_the_slash_outside_parentheses() {
+        org.assertj.core.api.Assertions.assertThat(
+            Utils.bilingual("Atelier Lego - 10 à 12 ans (après midi / PM) / Lego Workshop - Ages 10 to 12")
+        ).containsExactly("Atelier Lego - 10 à 12 ans (après midi / PM)", "Lego Workshop - Ages 10 to 12");
+        org.assertj.core.api.Assertions.assertThat(
+            Utils.bilingual("Atelier (matin) / Workshop (morning)")
+        ).containsExactly("Atelier (matin)", "Workshop (morning)");
+        // no English part: the title as it is
+        org.assertj.core.api.Assertions.assertThat(Utils.bilingual("Atelier Scratch (8 / 10 ans)")).isNull();
+        org.assertj.core.api.Assertions.assertThat(Utils.bilingual("Atelier Scratch")).isNull();
+        org.assertj.core.api.Assertions.assertThat(Utils.bilingual(null)).isNull();
+    }
+
+    @Test
     void toPresentationActivities_should_count_participants_and_waiting_participants() {
         // Arrange
         Activity activity = new Activity();

@@ -114,6 +114,30 @@ public class Utils {
         return HTML_RENDERER.render(document);
     }
 
+    /**
+     * A "Français / English" title (the workshops): its French and English parts, split at the first " / " outside
+     * parentheses ("... (après midi / PM) / ..." keeps its "(après midi / PM)"); null when it has no such separator.
+     */
+    public static String[] bilingual(String text) {
+        if (text == null) {
+            return null;
+        }
+        var depth = 0;
+        for (var i = 0; i < text.length(); i++) {
+            var c = text.charAt(i);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth = Math.max(0, depth - 1);
+            } else if (depth == 0 && text.startsWith(" / ", i)) {
+                var french = text.substring(0, i).strip();
+                var english = text.substring(i + 3).strip();
+                return french.isEmpty() || english.isEmpty() ? null : new String[] { french, english };
+            }
+        }
+        return null;
+    }
+
     public static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd");
     public static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 }
