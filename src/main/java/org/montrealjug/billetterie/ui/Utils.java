@@ -64,7 +64,7 @@ public class Utils {
         return new PresentationActivity(
             activity.getId(),
             activity.getTitle(),
-            html ? markdownToHtml(activity.getDescription()) : activity.getDescription(),
+            html ? activityDescriptionToHtml(activity.getDescription()) : activity.getDescription(),
             activity.getMaxParticipants(),
             activity.getMaxWaitingQueue(),
             activity.getParticipants().size(),
@@ -85,7 +85,7 @@ public class Utils {
         return new PresentationActivity(
             activity.getId(),
             activity.getTitle(),
-            html ? markdownToHtml(activity.getDescription()) : activity.getDescription(),
+            html ? activityDescriptionToHtml(activity.getDescription()) : activity.getDescription(),
             activity.getMaxParticipants(),
             activity.getMaxWaitingQueue(),
             activity.getParticipants().size(),
@@ -108,6 +108,73 @@ public class Utils {
 
     private static final Parser MD_PARSER = Parser.builder().build();
     private static final HtmlRenderer HTML_RENDERER = HtmlRenderer.builder().softbreak("<br />").build();
+
+    // the line between the French and the English parts of a workshop description (see `DefaultWorkshopService`)
+    public static final String ENGLISH_MARKER = "[English]";
+    private static final java.util.regex.Pattern ENGLISH_LINE = java.util.regex.Pattern.compile(
+        "(?im)^[ \\t]*\\[\\s*english\\s*\\][ \\t]*$"
+    );
+
+    /** The French and English parts of a description, split at its "[English]" line; null without that line. */
+    public static String[] bilingualDescription(String description) {
+        if (description == null) {
+            return null;
+        }
+        var matcher = ENGLISH_LINE.matcher(description);
+        if (!matcher.find()) {
+            return null;
+        }
+        return new String[] {
+            description.substring(0, matcher.start()).strip(),
+            description.substring(matcher.end()).strip(),
+        };
+    }
+
+    // the event description: "[English]" (or "*[English] English version*") starts the English part; an optional
+    // "[Français]" line starts the French one
+    private static final java.util.regex.Pattern EVENT_ENGLISH_LINE = java.util.regex.Pattern.compile(
+        "(?im)^[ \\t]*\\**[ \\t]*\\[\\s*(english|anglais)\\s*\\][^\\n]*$"
+    );
+    private static final java.util.regex.Pattern EVENT_FRENCH_LINE = java.util.regex.Pattern.compile(
+        "(?i)^[ \\t]*\\**[ \\t]*\\[\\s*(fran[cç]ais|french)\\s*\\][^\\n]*(\\n|$)"
+    );
+    static final String EVENT_ENGLISH_MARKER = "*[English] English version*";
+
+    /** The French and English parts of an event description (the edit form's tabs); null without English part. */
+    public static String[] bilingualEventDescription(String description) {
+        if (description == null) {
+            return null;
+        }
+        var matcher = EVENT_ENGLISH_LINE.matcher(description);
+        if (!matcher.find()) {
+            return null;
+        }
+        var french = EVENT_FRENCH_LINE.matcher(description.substring(0, matcher.start()).strip()).replaceFirst("");
+        return new String[] { french.strip(), description.substring(matcher.end()).strip() };
+    }
+
+    // the description saved from the French and English tabs of the event form
+    static String eventDescription(String french, String english) {
+        var fr = french == null ? "" : french.strip();
+        return english == null || english.isBlank()
+            ? fr
+            : fr + "\n\n" + EVENT_ENGLISH_MARKER + "\n\n" + english.strip();
+    }
+
+    // a workshop description with an "[English]" line: one part per language, shown by the language tab of the page
+    static String activityDescriptionToHtml(String description) {
+        var parts = bilingualDescription(description);
+        if (parts == null) {
+            return markdownToHtml(description);
+        }
+        return (
+            "<div data-lang=\"fr\">" +
+            markdownToHtml(parts[0]) +
+            "</div><div data-lang=\"en\">" +
+            markdownToHtml(parts[1]) +
+            "</div>"
+        );
+    }
 
     static String markdownToHtml(String markdown) {
         Node document = MD_PARSER.parse(markdown);

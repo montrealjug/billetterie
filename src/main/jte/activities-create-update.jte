@@ -5,6 +5,7 @@
 @param String errorMessage
 @param WorkshopType workshopType = null
 @param Integer minVolunteers = null
+@param String imageUrl = null
 
 @template.layouts.admin_layout(
 title = (activity != null ? "Update" : "Create") + " Activity",
@@ -70,6 +71,12 @@ content = @`
                            value="${minVolunteers != null ? minVolunteers.toString() : ""}"
                            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
                 </div>
+            </div>
+            <%-- an image chosen by an admin, instead of the one of the site --%>
+            <div class="mb-4">
+                <label for="imageUrl" class="block text-gray-700 font-medium mb-2">Image <span class="font-normal text-gray-500 text-sm">(https address; empty: the image of the site)</span></label>
+                <input type="url" id="imageUrl" name="imageUrl" maxlength="500" value="${imageUrl}"
+                       class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
             </div>
             <!-- Submit Button -->
             <div class="flex justify-center gap-2">

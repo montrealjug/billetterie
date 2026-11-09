@@ -28,6 +28,26 @@ public class UtilsTest {
     }
 
     @Test
+    void the_descriptions_are_split_in_french_and_english() {
+        org.assertj.core.api.Assertions.assertThat(
+            Utils.bilingualEventDescription(
+                "*[Francais] Version française*<br />\nBonjour\n\n*[English] English version*<br />\nHello"
+            )
+        ).containsExactly("Bonjour", "Hello");
+        org.assertj.core.api.Assertions.assertThat(Utils.bilingualEventDescription("Bonjour seulement")).isNull();
+        org.assertj.core.api.Assertions.assertThat(Utils.eventDescription("Bonjour", "")).isEqualTo("Bonjour");
+        org.assertj.core.api.Assertions.assertThat(
+            Utils.bilingualEventDescription(Utils.eventDescription("Bonjour", "Hello"))
+        ).containsExactly("Bonjour", "Hello");
+        org.assertj.core.api.Assertions.assertThat(
+            Utils.bilingualDescription("Des robots\n\n[English]\n\nRobots")
+        ).containsExactly("Des robots", "Robots");
+        org.assertj.core.api.Assertions.assertThat(Utils.activityDescriptionToHtml("Sans anglais")).doesNotContain(
+            "data-lang"
+        );
+    }
+
+    @Test
     void toPresentationActivities_should_count_participants_and_waiting_participants() {
         // Arrange
         Activity activity = new Activity();

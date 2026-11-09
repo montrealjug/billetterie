@@ -21,6 +21,7 @@ import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.service.BookerFeedbackService;
+import org.montrealjug.billetterie.service.DefaultWorkshopService;
 import org.montrealjug.billetterie.service.ParticipantNoteService;
 import org.montrealjug.billetterie.service.VolunteerService;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,7 @@ public class EventsController {
     private final VolunteerService volunteerService;
     private final BookerRepository bookerRepository;
     private final BookerFeedbackService bookerFeedbackService;
+    private final DefaultWorkshopService defaultWorkshopService;
 
     public EventsController(
         EventRepository eventRepository,
@@ -49,8 +51,10 @@ public class EventsController {
         ParticipantNoteService participantNoteService,
         VolunteerService volunteerService,
         BookerRepository bookerRepository,
-        BookerFeedbackService bookerFeedbackService
+        BookerFeedbackService bookerFeedbackService,
+        DefaultWorkshopService defaultWorkshopService
     ) {
+        this.defaultWorkshopService = defaultWorkshopService;
         this.bookerRepository = bookerRepository;
         this.bookerFeedbackService = bookerFeedbackService;
         this.eventRepository = eventRepository;
@@ -83,13 +87,23 @@ public class EventsController {
     }
 
     @PostMapping
-    public ResponseEntity<Void> createEvents(@Valid PresentationEvent event) {
+    public ResponseEntity<Void> createEvents(
+        @Valid PresentationEvent event,
+        // the French and English tabs of the description (else the `description` of the event)
+        @RequestParam(required = false) String descriptionFr,
+        @RequestParam(required = false) String descriptionEn,
+        // the box « Add the default workshops » of the form (absent: unchecked)
+        @RequestParam(required = false) Boolean withDefaultWorkshops
+    ) {
         Event entity = new Event();
-        entity.setDescription(event.description());
+        entity.setDescription(description(event, descriptionFr, descriptionEn));
         entity.setTitle(event.title());
         entity.setDate(event.date());
         entity.setLocation(event.location());
-        eventRepository.save(entity);
+        entity = eventRepository.save(entity);
+        if (Boolean.TRUE.equals(withDefaultWorkshops)) {
+            defaultWorkshopService.addTo(entity);
+        }
 
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/admin/events")).build();
     }
@@ -118,13 +132,18 @@ public class EventsController {
     }
 
     @PostMapping("{id}")
-    public ResponseEntity<Void> updateEvent(@Valid PresentationEvent presentationEvent, @PathVariable long id) {
+    public ResponseEntity<Void> updateEvent(
+        @Valid PresentationEvent presentationEvent,
+        @PathVariable long id,
+        @RequestParam(required = false) String descriptionFr,
+        @RequestParam(required = false) String descriptionEn
+    ) {
         Optional<Event> optionalEvent = this.eventRepository.findById(id);
 
         if (optionalEvent.isPresent()) {
             Event event = optionalEvent.get();
             event.setTitle(presentationEvent.title());
-            event.setDescription(presentationEvent.description());
+            event.setDescription(description(presentationEvent, descriptionFr, descriptionEn));
             event.setDate(presentationEvent.date());
             event.setLocation(presentationEvent.location());
             event.setActive(presentationEvent.active() != null ? presentationEvent.active() : false);
@@ -149,7 +168,8 @@ public class EventsController {
     }
 
     @GetMapping("createEvent")
-    public String createEvent() {
+    public String createEvent(Model model) {
+        model.addAttribute("defaultWorkshops", defaultWorkshopService.defaults().size());
         return "events-create-update";
     }
 
@@ -180,6 +200,7 @@ public class EventsController {
         model.addAttribute("activity", presentationActivity);
         model.addAttribute("workshopType", optionalActivity.get().getWorkshopType());
         model.addAttribute("minVolunteers", optionalActivity.get().getMinVolunteers());
+        model.addAttribute("imageUrl", optionalActivity.get().getImageUrl());
         model.addAttribute("eventId", eventId);
         return "activities-create-update";
     }
@@ -190,7 +211,8 @@ public class EventsController {
         @PathVariable long eventId,
         @PathVariable long activityId,
         @RequestParam(required = false) WorkshopType workshopType,
-        @RequestParam(required = false) Integer minVolunteers
+        @RequestParam(required = false) Integer minVolunteers,
+        @RequestParam(required = false) String imageUrl
     ) {
         Optional<Activity> optionalActivity = activityRepository.findById(activityId);
 
@@ -202,6 +224,7 @@ public class EventsController {
             activity.setMaxParticipants(presentationActivity.maxParticipants());
             activity.setMaxWaitingQueue(presentationActivity.maxWaitingQueue());
             applyVolunteersNeeds(activity, workshopType, minVolunteers);
+            activity.setImageUrl(validImageUrl(imageUrl));
 
             eventRepository.findById(eventId).ifPresent(event -> {
                 LocalDate date = event.getDate();
@@ -225,8 +248,10 @@ public class EventsController {
         @Valid PresentationActivity activity,
         @PathVariable long id,
         @RequestParam(required = false) WorkshopType workshopType,
-        @RequestParam(required = false) Integer minVolunteers
+        @RequestParam(required = false) Integer minVolunteers,
+        @RequestParam(required = false) String imageUrl
     ) {
+        var validImageUrl = validImageUrl(imageUrl);
         Optional<Event> byId = eventRepository.findById(id);
 
         byId.ifPresentOrElse(
@@ -237,6 +262,7 @@ public class EventsController {
                 entity.setMaxParticipants(activity.maxParticipants());
                 entity.setMaxWaitingQueue(activity.maxWaitingQueue());
                 applyVolunteersNeeds(entity, workshopType, minVolunteers);
+                entity.setImageUrl(validImageUrl);
                 entity.setEvent(event);
 
                 LocalDate date = event.getDate();
@@ -251,6 +277,26 @@ public class EventsController {
             }
         );
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/admin/events")).build();
+    }
+
+    // the description from the French and English tabs of the form, else the one field `description`
+    private static String description(PresentationEvent event, String descriptionFr, String descriptionEn) {
+        if (descriptionFr == null && descriptionEn == null) {
+            return event.description();
+        }
+        if (descriptionFr == null || descriptionFr.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The French description is required");
+        }
+        return Utils.eventDescription(descriptionFr, descriptionEn);
+    }
+
+    // an https address, else a bad request with its reason
+    private static String validImageUrl(String imageUrl) {
+        try {
+            return DefaultWorkshopService.imageUrl(imageUrl);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     // the kind of workshop and the minimum number of volunteers it needs (null: the default of the kind)

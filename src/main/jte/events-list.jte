@@ -29,6 +29,11 @@
        class="inline-block shadow-2xs font-semibold text-sm md:text-base px-2 py-1 md:px-3 md:py-2 rounded-md border-2 border-white border-dashed hover:bg-white hover:text-d4k-orange">
         + Create Event
     </a>
+    <%-- the workshops every new event gets --%>
+    <a href="/admin/defaults"
+       class="inline-block shadow-2xs font-semibold text-sm md:text-base px-2 py-1 md:px-3 md:py-2 rounded-md border-2 border-white border-dashed hover:bg-white hover:text-d4k-orange">
+        ⚙ Defaults
+    </a>
 `, content = @`
 
     <div class="flex flex-col items-center justify-center">

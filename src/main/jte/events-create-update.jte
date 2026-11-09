@@ -3,6 +3,8 @@
 @param PresentationEvent event
 
 @param String errorMessage
+<%-- Create Event: the number of default workshops (Events › Defaults) the new event can get --%>
+@param int defaultWorkshops = 0
 
 @template.layouts.admin_layout(
 title = (event != null ? "Update" : "Create") + " Event",
@@ -36,11 +38,24 @@ content = @`
                 <input type="text" id="title" name="title" required value="${event!=null ? event.title() : ""}"
                        class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
             </div>
-            <!-- Description Input -->
+            <%-- the description, one tab per language: the home page shows the one of its language tab; an existing
+                 description is split at its "[English]" line (else all of it is in Français) --%>
+            !{var parts = event != null ? org.montrealjug.billetterie.ui.Utils.bilingualEventDescription(event.description()) : null; }
+            !{var descriptionFr = parts != null ? parts[0] : event != null ? event.description() : ""; }
+            !{var descriptionEn = parts != null ? parts[1] : ""; }
             <div class="mb-4">
-                <label for="description" class="block text-gray-700 font-medium mb-2">Description</label>
-                <textarea id="description" name="description" rows="4" required
-                          class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">${event != null ? event.description() : ""}</textarea>
+                <span class="block text-gray-700 font-medium mb-2">Description <span class="font-normal text-gray-500 text-sm">(Markdown: **bold**, 1. a numbered rule, ### a title)</span></span>
+                <div class="rounded-md border border-gray-300">
+                    <div class="flex gap-1 px-3 pt-2 border-b border-gray-200" role="tablist">
+                        <button type="button" role="tab" data-text-lang="fr" class="px-3 py-1.5 text-sm font-semibold border-b-2 -mb-px">🇫🇷 Français</button>
+                        <button type="button" role="tab" data-text-lang="en" class="px-3 py-1.5 text-sm font-semibold border-b-2 -mb-px">🇬🇧 English</button>
+                    </div>
+                    <textarea id="descriptionFr" name="descriptionFr" rows="12" required aria-label="Description en français" data-text-panel="fr"
+                              class="block w-full px-4 py-2 border-0 rounded-b-md focus:ring focus:ring-blue-300 focus:outline-none">${descriptionFr}</textarea>
+                    <textarea id="descriptionEn" name="descriptionEn" rows="12" aria-label="English description" data-text-panel="en"
+                              class="hidden block w-full px-4 py-2 border-0 rounded-b-md focus:ring focus:ring-blue-300 focus:outline-none">${descriptionEn}</textarea>
+                </div>
+                <p class="mt-1 text-xs text-gray-500">The English tab is optional: without it, the home page shows the French text only.</p>
             </div>
             <!-- Location Input -->
             <div class="mb-4">
@@ -54,6 +69,21 @@ content = @`
                 <input type="date" id="date" name="date" required value="${event!=null ? event.date().toString() : ""}"
                        class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
             </div>
+            @if(event == null)
+                <%-- the default workshops, created on the date of the event --%>
+                <div class="mb-4 rounded-md border border-gray-200 bg-gray-50 p-3">
+                    @if(defaultWorkshops > 0)
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="withDefaultWorkshops" value="true" checked
+                                   class="w-5 h-5 border-gray-300 rounded focus:ring focus:ring-blue-300">
+                            <span class="text-gray-700 font-medium">Add the ${defaultWorkshops} default workshops</span>
+                        </label>
+                        <p class="mt-1 ml-7 text-xs text-gray-500">Change them in <a href="/admin/defaults" class="text-blue-600 hover:underline">⚙ Defaults</a>; the event's workshops can still be edited after.</p>
+                    @else
+                        <p class="text-sm text-gray-600">No default workshop: add them one by one after, or prepare them in <a href="/admin/defaults" class="text-blue-600 hover:underline">⚙ Defaults</a>.</p>
+                    @endif
+                </div>
+            @endif
             <!-- Submit Button -->
             <div class="flex justify-center gap-2">
                 <button type="submit"
@@ -68,4 +98,25 @@ content = @`
         @endif
     </div>
 </div>
+<script>
+    // one tab per language; the French text left empty brings its tab back
+    (() => {
+        const tabs = document.querySelectorAll("[data-text-lang]");
+        if (!tabs.length) return;
+        function showLang(lang) {
+            document.querySelectorAll("[data-text-panel]").forEach(panel => panel.classList.toggle("hidden", panel.dataset.textPanel !== lang));
+            tabs.forEach(tab => {
+                const active = tab.dataset.textLang === lang;
+                tab.setAttribute("aria-selected", active);
+                tab.classList.toggle("border-blue-500", active);
+                tab.classList.toggle("text-blue-700", active);
+                tab.classList.toggle("border-transparent", !active);
+                tab.classList.toggle("text-gray-500", !active);
+            });
+        }
+        tabs.forEach(tab => tab.addEventListener("click", () => showLang(tab.dataset.textLang)));
+        document.getElementById("descriptionFr").addEventListener("invalid", () => showLang("fr"));
+        showLang("fr");
+    })();
+</script>
 `)

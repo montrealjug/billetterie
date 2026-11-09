@@ -24,6 +24,7 @@
                     <div class="size-14 shrink-0 md:size-16">
                         @template.layouts.image_with_fallback(
                             entityType = "activity",
+                            imageUrl = activity.imageUrl(),
                             cssClass = "object-cover object-center size-full rounded-lg",
                             id = activity.id()
                         )

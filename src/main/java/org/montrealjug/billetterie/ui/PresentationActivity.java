@@ -20,4 +20,9 @@ public record PresentationActivity(
     Activity.RegistrationStatus registrationStatus,
     LocalTime time,
     String imagePath
-) {}
+) {
+    // the image chosen by an admin (an https address), else null: the image of the site for this workshop
+    public String imageUrl() {
+        return imagePath != null && imagePath.startsWith("https://") ? imagePath : null;
+    }
+}

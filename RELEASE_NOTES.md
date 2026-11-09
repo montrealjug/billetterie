@@ -11,7 +11,7 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - The workshops listed by **morning** and **afternoon**.
 - The **workshop names** written « Français / English » follow the language tab: only the French or the English
   part (home page and page of a parent); the « / » inside parentheses (« (après midi / PM) ») is kept.
-- The description is **easier to read**: the numbered rules become numbered cards, the bold words are highlighted,
+- The description is **easier to read**: the numbered rules become numbered cards, the bold words stand out,
   the section titles (Horaire, Coûts…) are orange with a line, the empty spacer lines are gone. Put the important
   words in **bold** (`**…**`) in the description of the event (Events › Edit).
 - The **registration email** says what it is for: the children are not registered yet, and its button
@@ -23,6 +23,15 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   the page before asks first.
 
 ### Events board (admins)
+
+- **⚙ Defaults** (next to + Create Event): the **default workshops** every new event gets, on its date (box
+  « Add the default workshops » of Create Event, checked). Each one has a **Français / English** tab (title and
+  description), a time, seats, a waiting list, a workshop type and an **image** (https address). « Start from the
+  workshops of … » copies the workshops of the last event: their « titre / title » is split in two, their
+  description too (by its « [English] » line, else half of the paragraphs each).
+- The **event description** is edited in **Français / English** tabs too; an existing one is split at its
+  « [English] » line. The workshop descriptions with an « [English] » line follow the language tab of the public pages.
+- A workshop can have its own **image** (https address, in its Edit form), instead of the one of the site.
 
 - **One tab per event**, newest first, with a compact header: date, place, seats taken, waiting lists.
 - Long descriptions collapsed (*Description*, *Read more*) so the board stays readable.
@@ -159,7 +168,7 @@ sessions*):
 
 ### Tests
 
-210 unit and integration tests, among them the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+216 unit and integration tests, among them the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

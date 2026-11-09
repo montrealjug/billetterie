@@ -28,6 +28,10 @@ public class Activity implements Comparable<Activity> {
     // null: the default of the workshop type
     private Integer minVolunteers;
 
+    // an https image chosen by an admin (Defaults, Edit); null: the image of the site for this workshop
+    @Column(length = 500)
+    private String imageUrl;
+
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "activity", orphanRemoval = true)
     private SortedSet<ActivityParticipant> participants = new TreeSet<>();
 
@@ -56,6 +60,14 @@ public class Activity implements Comparable<Activity> {
 
     public void setWorkshopType(WorkshopType workshopType) {
         this.workshopType = workshopType;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public Integer getMinVolunteers() {
@@ -182,6 +194,9 @@ public class Activity implements Comparable<Activity> {
 
     @Transient
     public String getImagePath() {
+        if (this.imageUrl != null) {
+            return this.imageUrl;
+        }
         if (this.id != 0) {
             return "img/activity/%d.png".formatted(this.id);
         } else {

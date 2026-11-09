@@ -20,10 +20,9 @@
   .event-description h1, .event-description h2, .event-description h3 {
     @apply font-bold mt-2 mb-1;
   }
-  /* the important words, highlighted like with a marker pen */
+  /* the important words: bold, darker */
   .event-description strong {
     @apply font-bold text-gray-900;
-    background: linear-gradient(transparent 55%, #fde68a 55%);
   }
   /* the description of the event: section titles with an orange line, rules as numbered cards */
   #event-description h3 {
