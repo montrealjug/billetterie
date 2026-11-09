@@ -13,6 +13,8 @@ public interface VolunteerParticipationRepository extends CrudRepository<Volunte
 
     List<VolunteerParticipation> findByEvent(Event event);
 
+    List<VolunteerParticipation> findByVolunteer(Volunteer volunteer);
+
     List<VolunteerParticipation> findByEventIn(List<Event> events);
 
     List<VolunteerParticipation> findAll();

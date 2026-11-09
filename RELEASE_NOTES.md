@@ -68,9 +68,13 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - **Diet**: none, vegetarian, vegan, the main allergies and a note; edited by the admins or by the volunteer.
 - **Personal link** (no account needed): the volunteer says whether they come to the next event and chooses their
   meal. The **Meals** page sums the choices, grouped or by person.
-- **Default workshop** of a volunteer, and the workshop of each volunteer for the current event.
+- **Default workshop** of a volunteer: chosen under their name on the Volunteers page, at any time (an active event
+  or not). A new event uses it for every volunteer.
 - **👥 Volunteers** page of an event: the volunteers of each workshop against its minimum (5-7: 3, 8-10: 3,
-  10-12: 2, video games: 2), with what is missing.
+  10-12: 2, video games: 2), with what is missing. Below, the **workshop of each volunteer at this event**: an admin
+  moves a volunteer for this event only (marked « ↪ this event »), without changing their default workshop.
+- The past events, and the volunteers' feedback, keep the workshop where the volunteer was, even when their default
+  workshop changes later.
 - **Accounts**: a *✉ Invite* button next to each volunteer without account emails them a link to choose their
   password (template editable in the Emails page; the link works once, for 7 days; the username is their email
   address). An admin can also set a username and a password. Signed in, the volunteer sees **the event of the day
@@ -136,7 +140,7 @@ sessions*):
 
 ### Tests
 
-204 unit and integration tests, among them the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+205 unit and integration tests, among them the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

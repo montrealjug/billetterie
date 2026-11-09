@@ -2,6 +2,7 @@
 package org.montrealjug.billetterie.service;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -112,7 +113,7 @@ public class VolunteerService {
         var previousUsername = volunteer.getUsername();
         var previousPasswordHash = volunteer.getPasswordHash();
         applyCredentials(volunteer, form.username(), form.password());
-        volunteer.setDefaultWorkshopType(form.defaultWorkshopType());
+        changeDefaultWorkshop(volunteer, form.defaultWorkshopType());
         applyDiet(volunteer, form.diet(), form.allergies(), form.dietNotes());
         var saved = volunteerRepository.save(volunteer);
         // new credentials: the sessions opened with the old ones end
@@ -332,14 +333,46 @@ public class VolunteerService {
             .collect(Collectors.groupingBy(p -> p.getEvent().getId(), Collectors.counting()));
     }
 
-    // an admin changes the workshop of a volunteer for the active event (null: back to their default one)
+    // an admin changes the workshop of a volunteer for one event only (null: back to their default one);
+    // their default workshop does not change
     @Transactional
-    public VolunteerParticipation setWorkshop(long volunteerId, WorkshopType workshopType) {
-        var event = activeEvent().orElseThrow(() -> new IllegalStateException("There is no active event"));
+    public VolunteerParticipation setWorkshop(Event event, long volunteerId, WorkshopType workshopType) {
         var participation = participation(volunteer(volunteerId), event);
         participation.setWorkshopType(workshopType);
         participation.setUpdateTime(Instant.now());
         return participationRepository.save(participation);
+    }
+
+    // an admin changes the workshop where the volunteer helps by default (the events to come follow it)
+    @Transactional
+    public Volunteer setDefaultWorkshop(long volunteerId, WorkshopType workshopType) {
+        var volunteer = volunteer(volunteerId);
+        changeDefaultWorkshop(volunteer, workshopType);
+        return volunteerRepository.save(volunteer);
+    }
+
+    // the past events, and the ones with a feedback, keep the workshop where the volunteer was: it is written on
+    // their participation before the default one changes
+    private void changeDefaultWorkshop(Volunteer volunteer, WorkshopType workshopType) {
+        var previous = volunteer.getDefaultWorkshopType();
+        if (previous == workshopType) {
+            return;
+        }
+        if (volunteer.getId() != null && previous != null) {
+            var today = LocalDate.now(Event.ZONE);
+            participationRepository
+                .findByVolunteer(volunteer)
+                .stream()
+                .filter(p -> p.getWorkshopType() == null)
+                .filter(
+                    p -> p.hasFeedback() || (p.getEvent().getDate() != null && p.getEvent().getDate().isBefore(today))
+                )
+                .forEach(p -> {
+                    p.setWorkshopType(previous);
+                    participationRepository.save(p);
+                });
+        }
+        volunteer.setDefaultWorkshopType(workshopType);
     }
 
     @Transactional
@@ -353,6 +386,8 @@ public class VolunteerService {
             .filter(VolunteerParticipation::isComing)
             .orElseThrow(() -> new IllegalStateException("Only the volunteers of the event give a feedback"));
         participation.setFeedback(rating, comment);
+        // the feedback is on the workshop where the volunteer was at this event, even if their default one changes
+        participation.setWorkshopType(participation.getEffectiveWorkshopType());
         participation.setUpdateTime(Instant.now());
         return participationRepository.save(participation);
     }

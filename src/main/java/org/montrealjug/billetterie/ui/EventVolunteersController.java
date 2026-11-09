@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.stream.Collectors;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailModel.EmailType;
 import org.montrealjug.billetterie.email.EmailService;
@@ -91,6 +92,29 @@ public class EventVolunteersController {
         model.addAttribute("event", event);
         model.addAttribute("staffings", staffings);
         model.addAttribute("withoutWorkshop", withoutWorkshop);
+        // the workshop of each volunteer coming, for this event: an admin can move them without changing their default
+        model.addAttribute(
+            "assignments",
+            coming
+                .stream()
+                .sorted(
+                    Comparator.comparing(
+                        (VolunteerParticipation p) -> p.getVolunteer().getFullName(),
+                        String.CASE_INSENSITIVE_ORDER
+                    )
+                )
+                .toList()
+        );
+        model.addAttribute(
+            "movedIds",
+            coming
+                .stream()
+                .filter(
+                    p -> p.getWorkshopType() != null && p.getWorkshopType() != p.getVolunteer().getDefaultWorkshopType()
+                )
+                .map(p -> p.getVolunteer().getId())
+                .collect(Collectors.toSet())
+        );
         model.addAttribute("comingCount", coming.size());
         model.addAttribute(
             "noAnswerCount",
@@ -106,6 +130,22 @@ public class EventVolunteersController {
             averageRating.isPresent() ? "%.1f".formatted(averageRating.getAsDouble()) : null
         );
         return "event-volunteers";
+    }
+
+    // null: back to the volunteer's default workshop
+    public record WorkshopRequest(WorkshopType workshopType) {}
+
+    // moves a volunteer to another workshop for this event only: their default workshop does not change
+    @PutMapping("/volunteers/{volunteerId}/workshop")
+    @ResponseBody
+    public ResponseEntity<?> workshop(
+        @PathVariable long eventId,
+        @PathVariable long volunteerId,
+        @RequestBody WorkshopRequest workshopRequest
+    ) {
+        var participation = volunteerService.setWorkshop(event(eventId), volunteerId, workshopRequest.workshopType());
+        var workshop = participation.getEffectiveWorkshopType();
+        return ResponseEntity.ok(Map.of("workshop", workshop == null ? "" : workshop.label()));
     }
 
     public record FeedbackEmailRequest(String subject, String body, Boolean throttled) {}

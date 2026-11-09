@@ -231,18 +231,14 @@ public class VolunteersController {
         }
     }
 
-    // null: the volunteer's default workshop
+    // null: no default workshop
     public record WorkshopRequest(WorkshopType workshopType) {}
 
-    @PutMapping("/{id}/workshop")
-    public ResponseEntity<?> workshop(@PathVariable long id, @RequestBody WorkshopRequest workshopRequest) {
-        try {
-            var participation = volunteerService.setWorkshop(id, workshopRequest.workshopType());
-            var workshop = participation.getEffectiveWorkshopType();
-            return ResponseEntity.ok(Map.of("workshop", workshop == null ? "" : workshop.label()));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
-        }
+    // the default workshop of the volunteer, for every event (the workshop of one event is on its workshops page)
+    @PutMapping("/{id}/default-workshop")
+    public ResponseEntity<?> defaultWorkshop(@PathVariable long id, @RequestBody WorkshopRequest workshopRequest) {
+        var workshop = volunteerService.setDefaultWorkshop(id, workshopRequest.workshopType()).getDefaultWorkshopType();
+        return ResponseEntity.ok(Map.of("workshop", workshop == null ? "" : workshop.label()));
     }
 
     // emails the volunteer a link to create their account (their password; the username is their email address)

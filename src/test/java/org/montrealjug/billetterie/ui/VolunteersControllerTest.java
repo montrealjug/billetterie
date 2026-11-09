@@ -23,6 +23,7 @@ import org.montrealjug.billetterie.email.EmailService;
 import org.montrealjug.billetterie.email.EmailTemplateService;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.Volunteer;
+import org.montrealjug.billetterie.entity.WorkshopType;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.MealOptionRepository;
 import org.montrealjug.billetterie.repository.VolunteerRepository;
@@ -151,6 +152,80 @@ class VolunteersControllerTest {
         assertThat(participation.getMealOption().getLabel()).isEqualTo("Pizza");
         assertThat(volunteerService.checkedInEventCounts()).containsEntry(volunteer.getId(), 1L);
         assertThat(adminPage("/admin/events/" + event.getId() + "/meals")).contains("Pizza", "Test Volunteer");
+    }
+
+    @Test
+    void admin_should_move_a_volunteer_for_one_event_without_changing_their_default_workshop() {
+        var event = activeEvent();
+        var past = new Event();
+        past.setTitle("Past test event");
+        past.setDescription("Test Description");
+        past.setDate(LocalDate.now().minusDays(60));
+        past = eventRepository.save(past);
+        createdEventIds.add(past.getId());
+        var volunteer = createVolunteer("moved-volunteer@test.org");
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(Map.of("workshopType", "ROBOTICS"))
+            .put("/admin/volunteers/" + volunteer.getId() + "/default-workshop")
+            .then()
+            .statusCode(200);
+        volunteerService.answer(volunteerRepository.findById(volunteer.getId()).orElseThrow(), past, true);
+        volunteerService.answer(volunteerRepository.findById(volunteer.getId()).orElseThrow(), event, true);
+
+        // moved for the active event only
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(Map.of("workshopType", "LEGO_SPIKE"))
+            .put("/admin/events/" + event.getId() + "/volunteers/" + volunteer.getId() + "/workshop")
+            .then()
+            .statusCode(200);
+        var reloaded = volunteerRepository.findById(volunteer.getId()).orElseThrow();
+        assertThat(reloaded.getDefaultWorkshopType()).isEqualTo(WorkshopType.ROBOTICS);
+        assertThat(
+            volunteerService.findParticipation(reloaded, event).orElseThrow().getEffectiveWorkshopType()
+        ).isEqualTo(WorkshopType.LEGO_SPIKE);
+        assertThat(adminPage("/admin/events/" + event.getId() + "/volunteers")).contains(
+            "moved for this event",
+            "data-event-workshop=\"" + volunteer.getId() + "\""
+        );
+        assertThat(adminPage("/admin/volunteers")).contains(
+            "data-volunteer-default-workshop=\"" + volunteer.getId() + "\""
+        );
+
+        // a new default workshop: the past event keeps the workshop where the volunteer was, the moved one stays
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(Map.of("workshopType", "VIDEO_GAMES"))
+            .put("/admin/volunteers/" + volunteer.getId() + "/default-workshop")
+            .then()
+            .statusCode(200);
+        reloaded = volunteerRepository.findById(volunteer.getId()).orElseThrow();
+        assertThat(reloaded.getDefaultWorkshopType()).isEqualTo(WorkshopType.VIDEO_GAMES);
+        assertThat(
+            volunteerService.findParticipation(reloaded, past).orElseThrow().getEffectiveWorkshopType()
+        ).isEqualTo(WorkshopType.ROBOTICS);
+        assertThat(
+            volunteerService.findParticipation(reloaded, event).orElseThrow().getEffectiveWorkshopType()
+        ).isEqualTo(WorkshopType.LEGO_SPIKE);
+
+        // back to the default one for the active event, then a feedback: it keeps the workshop of that day
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(Map.of())
+            .put("/admin/events/" + event.getId() + "/volunteers/" + volunteer.getId() + "/workshop")
+            .then()
+            .statusCode(200);
+        volunteerService.saveFeedback(reloaded, event, 4, "Super");
+        volunteerService.setDefaultWorkshop(volunteer.getId(), WorkshopType.FIRST_PROGRAMMING);
+        reloaded = volunteerRepository.findById(volunteer.getId()).orElseThrow();
+        assertThat(
+            volunteerService.findParticipation(reloaded, event).orElseThrow().getEffectiveWorkshopType()
+        ).isEqualTo(WorkshopType.VIDEO_GAMES);
     }
 
     @Test

@@ -1,15 +1,20 @@
 @import java.time.LocalTime
 @import java.time.format.DateTimeFormatter
 @import java.util.List
+@import java.util.Set
 @import gg.jte.support.ForSupport
 @import org.montrealjug.billetterie.entity.Event
 @import org.montrealjug.billetterie.entity.Volunteer
+@import org.montrealjug.billetterie.entity.VolunteerParticipation
+@import org.montrealjug.billetterie.entity.WorkshopType
 @import org.montrealjug.billetterie.ui.EventVolunteersController.Feedback
 @import org.montrealjug.billetterie.ui.EventVolunteersController.WorkshopStaffing
 
 @param Event event
 @param List<WorkshopStaffing> staffings
 @param List<Volunteer> withoutWorkshop
+@param List<VolunteerParticipation> assignments = List.of()
+@param Set<Long> movedIds = Set.of()
 @param int comingCount
 @param long noAnswerCount
 @param List<Feedback> feedbacks
@@ -65,7 +70,8 @@
                             </div>
                             <ul class="mt-2 text-xs text-gray-700 space-y-0.5">
                                 @for(Volunteer volunteer : staffing.volunteers())
-                                    <li>👤 ${volunteer.getFullName()}</li>
+                                    <li>👤 ${volunteer.getFullName()}@if(movedIds.contains(volunteer.getId()))
+                                        <span class="ml-1 px-1 rounded bg-blue-50 text-blue-700 border border-blue-200" title="Moved here for this event; default workshop: ${volunteer.getDefaultWorkshopType() != null ? volunteer.getDefaultWorkshopType().label() : "none"}">↪ this event</span>@endif</li>
                                 @endfor
                                 @if(staffing.volunteers().isEmpty())
                                     <li class="text-gray-400 italic">No volunteer yet</li>
@@ -80,12 +86,42 @@
         @if(!withoutWorkshop.isEmpty())
             <section class="mt-6 p-3 rounded bg-yellow-50 border border-yellow-200">
                 <h3 class="text-sm font-semibold text-yellow-900">Coming without workshop (${withoutWorkshop.size()})</h3>
-                <p class="text-xs text-gray-600 mb-1">Choose their workshop on the Volunteers page (or their default workshop in Edit).</p>
+                <p class="text-xs text-gray-600 mb-1">Choose their workshop for this event below, or their default workshop on the Volunteers page.</p>
                 <p class="text-sm text-gray-800">
                     @for(var entry : ForSupport.of(withoutWorkshop))
                         ${entry.get().getFullName()}@if(!entry.isLast()), @endif
                     @endfor
                 </p>
+            </section>
+        @endif
+
+        @if(!assignments.isEmpty())
+            <%-- the workshop of each volunteer for this event: the default one, unless an admin moves them --%>
+            <section class="mt-6" id="assignments">
+                <h3 class="text-sm font-semibold text-gray-700">Workshop of each volunteer at this event</h3>
+                <p class="text-xs text-gray-600 mb-2">A change here is for this event only: the default workshop of the volunteer (Volunteers page) stays the same. Their feedback goes with the workshop where they were.</p>
+                <ul class="divide-y divide-gray-200 border-y border-gray-200">
+                    @for(VolunteerParticipation assignment : assignments)
+                        !{var volunteer = assignment.getVolunteer(); }
+                        !{var defaultType = volunteer.getDefaultWorkshopType(); }
+                        !{var moved = movedIds.contains(volunteer.getId()); }
+                        <li class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 py-1.5 text-sm">
+                            <span class="sm:w-56 shrink-0 font-medium">${volunteer.getFullName()}</span>
+                            <select data-event-workshop="${volunteer.getId()}" aria-label="Workshop of ${volunteer.getFullName()} at this event"
+                                    class="max-w-full sm:w-80 text-sm border rounded px-1 py-0.5 ${moved ? "border-blue-300 bg-blue-50 text-blue-800" : "border-gray-300"}">
+                                <option value="" selected="${assignment.getWorkshopType() == null || !moved}">👥 ${defaultType != null ? "Default: " + defaultType.label() : "No default workshop"}</option>
+                                @for(WorkshopType type : WorkshopType.values())
+                                    @if(type != defaultType)
+                                        <option value="${type.name()}" selected="${moved && type == assignment.getWorkshopType()}">↪ ${type.label()}</option>
+                                    @endif
+                                @endfor
+                            </select>
+                            @if(moved)
+                                <span class="text-xs text-blue-700">moved for this event</span>
+                            @endif
+                        </li>
+                    @endfor
+                </ul>
             </section>
         @endif
 
@@ -116,4 +152,29 @@
         </section>
     </div>
 </div>
+
+<script>
+    // the workshop of a volunteer for this event only; the cards above are counted again
+    document.querySelectorAll("[data-event-workshop]").forEach(select => {
+        let previous = select.value;
+        select.addEventListener("change", async () => {
+            select.disabled = true;
+            try {
+                const response = await fetch("/admin/events/${event.getId()}/volunteers/" + select.dataset.eventWorkshop + "/workshop", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ workshopType: select.value === "" ? null : select.value }),
+                });
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                location.hash = "assignments";
+                location.reload();
+            } catch (error) {
+                console.error("Error while saving the workshop:", error);
+                select.value = previous;
+                select.disabled = false;
+                alert("The workshop could not be saved. Please try again.");
+            }
+        });
+    });
+</script>
 `)

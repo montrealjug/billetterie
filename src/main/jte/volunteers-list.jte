@@ -100,9 +100,6 @@
                         <p class="mt-0.5 flex flex-wrap gap-1 text-xs">
                             <span class="px-1.5 rounded ${row.checkedInEvents() > 0 ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"}"
                                   title="Number of events this volunteer was checked in to">${row.checkedInEvents()} event(s)</span>
-                            @if(volunteer.getDefaultWorkshopType() != null)
-                                <span class="px-1.5 rounded bg-teal-50 text-teal-800 border border-teal-200" title="Default workshop">${volunteer.getDefaultWorkshopType().label()}</span>
-                            @endif
                             @if(!volunteer.hasEmail())
                                 <span class="px-1.5 rounded bg-yellow-100 text-yellow-800" title="No email: no message, no personal link">no email</span>
                             @endif
@@ -118,6 +115,15 @@
                             @endif
                             @template.layouts.diet_badges(volunteer = volunteer)
                         </p>
+                        <%-- the default workshop, for every event; the workshop of one event is changed on its Workshops page --%>
+                        <select data-volunteer-default-workshop="${volunteer.getId()}" aria-label="Default workshop of ${volunteer.getFirstName()} ${volunteer.getLastName()}"
+                                title="Default workshop: where the volunteer helps at every event, unless moved on the Workshops page of an event"
+                                class="mt-1 max-w-full text-xs border rounded px-1 py-0.5 ${volunteer.getDefaultWorkshopType() == null ? "border-gray-300 text-gray-500" : "border-teal-200 bg-teal-50 text-teal-800"}">
+                            <option value="" selected="${volunteer.getDefaultWorkshopType() == null}">👥 no default workshop</option>
+                            @for(WorkshopType type : WorkshopType.values())
+                                <option value="${type.name()}" selected="${type == volunteer.getDefaultWorkshopType()}">👥 ${type.label()}</option>
+                            @endfor
+                        </select>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -142,15 +148,6 @@
                             @else
                                 <span class="text-gray-400" title="Add meal options from the Events page (Meals button)">no meal options</span>
                             @endif
-                            <%-- the workshop of this event: the default one unless an admin chooses another --%>
-                            !{var chosenWorkshop = row.participation() == null ? null : row.participation().getWorkshopType(); }
-                            <select data-volunteer-workshop="${volunteer.getId()}" aria-label="Workshop of ${volunteer.getFirstName()} ${volunteer.getLastName()}"
-                                    class="max-w-48 border border-gray-300 rounded px-1 py-0.5">
-                                <option value="" selected="${chosenWorkshop == null}">👥 ${volunteer.getDefaultWorkshopType() != null ? "default: " + volunteer.getDefaultWorkshopType().label() : "no workshop"}</option>
-                                @for(WorkshopType type : WorkshopType.values())
-                                    <option value="${type.name()}" selected="${type == chosenWorkshop}">👥 ${type.label()}</option>
-                                @endfor
-                            </select>
                             <label class="flex items-center gap-1 cursor-pointer select-none">
                                 <input type="checkbox" class="h-4 w-4 accent-green-600 cursor-pointer"
                                        data-volunteer-checkin="${volunteer.getId()}"
@@ -654,19 +651,23 @@
         modal.classList.remove("flex");
     }
 
-    // --- workshop of the active event, chosen by an admin ------------------------------------------
-    document.querySelectorAll("[data-volunteer-workshop]").forEach(select => {
+    // --- default workshop of the volunteer, for every event --------------------------------------
+    document.querySelectorAll("[data-volunteer-default-workshop]").forEach(select => {
         let previous = select.value;
         select.addEventListener("change", async () => {
             select.disabled = true;
             try {
-                const response = await fetch("/admin/volunteers/" + select.dataset.volunteerWorkshop + "/workshop", {
+                const response = await fetch("/admin/volunteers/" + select.dataset.volunteerDefaultWorkshop + "/default-workshop", {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ workshopType: select.value === "" ? null : select.value }),
                 });
                 if (!response.ok) throw new Error("HTTP " + response.status);
                 previous = select.value;
+                select.classList.toggle("bg-teal-50", select.value !== "");
+                select.classList.toggle("text-teal-800", select.value !== "");
+                select.classList.toggle("border-teal-200", select.value !== "");
+                select.classList.toggle("text-gray-500", select.value === "");
             } catch (error) {
                 console.error("Error while saving the workshop:", error);
                 select.value = previous;
