@@ -61,6 +61,7 @@
                         </p>
                     @endif
                     <p><span class="font-medium">Button</span>, alone on its line: <code class="bg-white border border-gray-200 px-1 rounded">[Text of the button]({link})</code></p>
+                    <p><span class="font-medium">Bold</span>: <code class="bg-white border border-gray-200 px-1 rounded">**words**</code> · <span class="font-medium">Alert</span>, a line starting with <code class="bg-white border border-gray-200 px-1 rounded">!! IMPORTANT : the text</code> (title orange and bigger, text bold)</p>
                     <p><span class="font-medium">Separator</span> (e.g. before the English version): a line with <code class="bg-white border border-gray-200 px-1 rounded">---</code> · an empty line starts a new paragraph.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">

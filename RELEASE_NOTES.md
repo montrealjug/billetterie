@@ -85,6 +85,10 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 
 ### Presence confirmation
 
+- In the confirmation email: the children, then « Ajoutez l'événement à votre calendrier maintenant » and the calendar
+  buttons, then the button to check the registrations, then the alert.
+- The emails' texts can put words in bold (`**words**`) and have an **alert** line (`!! IMPORTANT : the text`): its
+  title bigger, bold and orange (the color of the buttons), the rest bold.
 - The **confirmation email** says, in a « ⚠ IMPORTANT » paragraph, that a confirmation of presence will be asked
   by email 3 days before the event.
 - A **✉ Confirm** button (Parents row of each event) emails the parents of the **seated** children whose presence is
@@ -195,7 +199,7 @@ sessions*):
 
 ### Tests
 
-227 unit and integration tests, among them the year of birth of a child, the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+228 unit and integration tests, among them the bold and alert lines of the emails, the year of birth of a child, the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

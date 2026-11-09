@@ -55,6 +55,23 @@ class EmailTextsTest {
     }
 
     @Test
+    void the_body_has_bold_words_and_alerts() {
+        var body = EmailBody.render(
+            "Venez **{firstName}** !\n\n!! IMPORTANT : confirmez **vite** {firstName}",
+            Map.of("firstName", "<Léa>"),
+            Map.of()
+        );
+
+        assertThat(body.html())
+            .contains("Venez <strong>&lt;L&eacute;a&gt;</strong> !")
+            // the alert: its title orange and bigger, the rest bold, still escaped
+            .contains("color: #f0690a; font-size: 1.25em; font-weight: bold;\">⚠ IMPORTANT :</span>")
+            .contains("<strong>confirmez vite &lt;L&eacute;a&gt;</strong>")
+            .doesNotContain("<Léa>", "!!");
+        assertThat(body.plain()).contains("Venez <Léa> !", "⚠ IMPORTANT : confirmez vite <Léa>").doesNotContain("**");
+    }
+
+    @Test
     void the_text_of_the_admins_and_users_is_never_read_as_html() {
         var body = EmailBody.render(
             "<b>{firstName}</b>\n[Click](javascript:alert(1))",

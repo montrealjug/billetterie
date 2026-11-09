@@ -14,6 +14,9 @@ import org.springframework.web.util.HtmlUtils;
  *   <li>a line with only {@code {block}}: replaced by a list (the children of the parent...);</li>
  *   <li>a line with only {@code [Label]({link})}: a button (HTML), or "Label : url" (plain text);</li>
  *   <li>a line with only {@code ---}: a separator;</li>
+ *   <li>a line starting with {@code !!}: an alert, its title (before the first ":") bigger, bold and orange, the rest
+ *   bold;</li>
+ *   <li>{@code **text**}: bold;</li>
  *   <li>an empty line: a new paragraph.</li>
  * </ul>
  * Everything the admins and the users write is escaped in the HTML: the text is never read as HTML.
@@ -22,6 +25,8 @@ public final class EmailBody {
 
     private static final Pattern BLOCK = Pattern.compile("^\\{(\\w+)}$");
     private static final Pattern BUTTON = Pattern.compile("^\\[([^\\]]+)]\\(([^)\\s]+)\\)$");
+    private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
+    private static final String ORANGE = "#f0690a";
     private static final String BUTTON_STYLE =
         "display: inline-block; padding: 8px 16px; background: #f0690a; color: #ffffff; " +
         "text-decoration: none; border-radius: 6px;";
@@ -108,6 +113,25 @@ public final class EmailBody {
                     .append(HtmlUtils.htmlEscape(label))
                     .append("</a></td></tr>\n");
                 plain.append(label).append(" : ").append(url).append('\n');
+            } else if (line.startsWith("!!")) {
+                flush(paragraph, html, plain);
+                var alert = EmailTexts.substitute(line.substring(2).strip(), variables);
+                var colon = alert.indexOf(':');
+                // the title with its colon, as typed (« IMPORTANT : » in French, « IMPORTANT: » in English)
+                var title = colon > 0 ? alert.substring(0, colon + 1) : alert;
+                var rest = colon > 0 ? alert.substring(colon + 1).strip() : "";
+                html.append("<tr><td style=\"padding: 8px 0;\"><span style=\"color: ")
+                    .append(ORANGE)
+                    .append("; font-size: 1.25em; font-weight: bold;\">⚠ ")
+                    .append(HtmlUtils.htmlEscape(stripBold(title)))
+                    .append("</span>");
+                if (!rest.isEmpty()) {
+                    html.append(" <strong>")
+                        .append(HtmlUtils.htmlEscape(stripBold(rest)))
+                        .append("</strong>");
+                }
+                html.append("</td></tr>\n");
+                plain.append("⚠ ").append(stripBold(alert)).append('\n');
             } else if (line.equals("---")) {
                 flush(paragraph, html, plain);
                 html.append(
@@ -132,13 +156,23 @@ public final class EmailBody {
                     "<br>",
                     paragraph
                         .stream()
-                        .map(line -> HtmlUtils.htmlEscape(line.strip()))
+                        .map(line -> bold(HtmlUtils.htmlEscape(line.strip())))
                         .toList()
                 )
             )
             .append("</td></tr>\n");
-        paragraph.forEach(line -> plain.append(line.strip()).append('\n'));
+        paragraph.forEach(line -> plain.append(stripBold(line.strip())).append('\n'));
         paragraph.clear();
+    }
+
+    // **text** in bold, in an escaped line (the asterisks are not escaped: nothing else can be added)
+    private static String bold(String escaped) {
+        return BOLD.matcher(escaped).replaceAll("<strong>$1</strong>");
+    }
+
+    // the plain text keeps the words, without the asterisks
+    private static String stripBold(String text) {
+        return BOLD.matcher(text).replaceAll("$1");
     }
 
     // a button only links to a web page (never `javascript:` or another scheme)
