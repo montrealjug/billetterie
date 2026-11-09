@@ -81,6 +81,11 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   password (template editable in the Emails page; the link works once, for 7 days; the username is their email
   address). An admin can also set a username and a password. Signed in, the volunteer sees **the event of the day
   only**, without the admin actions: they **comment** on a child or **report** an issue (⚠️ for the admins).
+- In their space, **every volunteer** reads the **⭐ parents' feedback** on the event (the names of the parents,
+  never their emails) and opens **👥 Workshops**: who helps in which workshop and the volunteers' feedback, read only.
+- **Moderators**: a *🛡 Moderator* box under each volunteer (Volunteers page) gives a few more rights; for now they
+  **check the children in and out** from their space, for the event of the day only (with the same confirmation
+  before undoing). A change ends the volunteer's sessions: a removed right stops at once.
 - **Expenses**: in their space, the volunteers send the photo (or PDF) of their receipts, with the amount, the date,
   a description and the event. The receipt is **required**. The page says what it must show: the **complete,
   itemized receipt** with the GST and QST, not a bank statement line. The photos are resized before sending and
@@ -142,7 +147,7 @@ sessions*):
 
 ### Tests
 
-206 unit and integration tests, among them the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+208 unit and integration tests, among them the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

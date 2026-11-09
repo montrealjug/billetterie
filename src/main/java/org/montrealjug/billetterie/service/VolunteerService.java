@@ -343,6 +343,20 @@ public class VolunteerService {
         return participationRepository.save(participation);
     }
 
+    // an admin makes a volunteer a moderator, or not; their roles are read when they sign in, so their sessions end:
+    // a removed right stops at once, a new one comes with their next sign in
+    @Transactional
+    public Volunteer setModerator(long volunteerId, boolean moderator) {
+        var volunteer = volunteer(volunteerId);
+        if (volunteer.isModerator() == moderator) {
+            return volunteer;
+        }
+        volunteer.setModerator(moderator);
+        var saved = volunteerRepository.save(volunteer);
+        sessionRevocationService.revokeSessions(saved.getUsername());
+        return saved;
+    }
+
     // an admin changes the workshop where the volunteer helps by default (the events to come follow it)
     @Transactional
     public Volunteer setDefaultWorkshop(long volunteerId, WorkshopType workshopType) {

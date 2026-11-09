@@ -60,7 +60,12 @@ public class EventVolunteersController {
     @GetMapping("/volunteers")
     @Transactional(readOnly = true)
     public String volunteers(@PathVariable long eventId, Model model) {
-        var event = event(eventId);
+        addWorkshopsModel(event(eventId), model);
+        return "event-volunteers";
+    }
+
+    // the volunteers of each workshop and their feedback: for the admins, and read only in the volunteer space
+    void addWorkshopsModel(Event event, Model model) {
         var participations = volunteerService.participations(event);
         var coming = participations.stream().filter(VolunteerParticipation::isComing).toList();
         var staffings = event
@@ -129,7 +134,6 @@ public class EventVolunteersController {
             "averageRating",
             averageRating.isPresent() ? "%.1f".formatted(averageRating.getAsDouble()) : null
         );
-        return "event-volunteers";
     }
 
     // null: back to the volunteer's default workshop

@@ -43,6 +43,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // the volunteer space (sign in, comments, alerts, feedback) and the admin tools around it
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -77,6 +79,9 @@ class VolunteerSpaceTest {
 
     @MockitoSpyBean
     EmailService emailService;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     final List<Long> createdEventIds = new ArrayList<>();
     final List<Long> createdActivityIds = new ArrayList<>();
@@ -524,6 +529,128 @@ class VolunteerSpaceTest {
             .then()
             .statusCode(403);
         assertThat(volunteerService.findParticipation(volunteer, event)).isEmpty();
+    }
+
+    @Test
+    void only_a_moderator_checks_the_children_of_the_event_of_the_day_in_and_out() {
+        var event = activeEvent();
+        var activity = createActivity(event, 12);
+        var child = register(createBooker("moderated-parent@test.org"), activity);
+        var otherActivity = createActivity(createEvent(), 12);
+        var otherChild = register(createBooker("other-event-parent@test.org"), otherActivity);
+        var volunteer = createVolunteer("future-moderator", "future-moderator@test.org");
+        var session = signIn(volunteer.getUsername(), PASSWORD);
+
+        // a volunteer: no check-in box, and the check-in is refused
+        assertThat(given().spec(session).get("/admin/volunteer-space").then().statusCode(200).extract().asString())
+            .contains("⭐ Parents' feedback", "/admin/volunteer-space/workshops")
+            .doesNotContain("data-child-name=");
+        given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .contentType(ContentType.JSON)
+            .body(Map.of("activityId", activity.getId(), "participantId", child.getId(), "checked", true))
+            .put("/admin/volunteer-space/checkin")
+            .then()
+            .statusCode(org.hamcrest.Matchers.not(200));
+        assertThat(checkInTime(activity, child)).isNull();
+
+        // made a moderator by an admin: their session ends, the new right comes with the next sign in
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(Map.of("moderator", true))
+            .put("/admin/volunteers/" + volunteer.getId() + "/moderator")
+            .then()
+            .statusCode(200);
+        given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .get("/admin/volunteer-space")
+            .then()
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith("/admin/login"));
+        var moderatorSession = signIn(volunteer.getUsername(), PASSWORD);
+        assertThat(given().spec(moderatorSession).get("/admin/volunteer-space").then().extract().asString()).contains(
+            "data-child-name=",
+            // the strings of the page's script are escaped by JTE (`\/`, `\-`): the same address for the browser
+            "\\/admin\\/volunteer\\-space\\/checkin",
+            "undo-checkin-dialog"
+        );
+        for (var checked : List.of(true, false, true)) {
+            given()
+                .spec(moderatorSession)
+                .contentType(ContentType.JSON)
+                .body(Map.of("activityId", activity.getId(), "participantId", child.getId(), "checked", checked))
+                .put("/admin/volunteer-space/checkin")
+                .then()
+                .statusCode(200);
+            assertThat(checkInTime(activity, child) != null).isEqualTo(checked);
+        }
+        // only the event of the day, the one of their space
+        given()
+            .spec(moderatorSession)
+            .contentType(ContentType.JSON)
+            .body(Map.of("activityId", otherActivity.getId(), "participantId", otherChild.getId(), "checked", true))
+            .put("/admin/volunteer-space/checkin")
+            .then()
+            .statusCode(404);
+        assertThat(checkInTime(otherActivity, otherChild)).isNull();
+        // still no admin page
+        given()
+            .spec(moderatorSession)
+            .redirects()
+            .follow(false)
+            .contentType(ContentType.JSON)
+            .body(Map.of("activityId", activity.getId(), "participantId", child.getId(), "checked", false))
+            .put("/admin/bookings/checkin")
+            .then()
+            .statusCode(org.hamcrest.Matchers.not(200));
+
+        // no more a moderator: the right stops at once
+        volunteerService.setModerator(volunteer.getId(), false);
+        given()
+            .spec(moderatorSession)
+            .redirects()
+            .follow(false)
+            .get("/admin/volunteer-space")
+            .then()
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith("/admin/login"));
+        assertThat(checkInTime(activity, child)).isNotNull();
+    }
+
+    @Test
+    void every_volunteer_reads_the_workshops_of_the_event_of_the_day_without_changing_them() {
+        activeEvent();
+        var volunteer = createVolunteer("workshops-reader", "workshops-reader@test.org");
+        var page = given()
+            .spec(signIn(volunteer.getUsername(), PASSWORD))
+            .get("/admin/volunteer-space/workshops")
+            .then()
+            .statusCode(200)
+            .extract()
+            .asString();
+        assertThat(page)
+            .contains("Back to the event of the day", "Feedback")
+            .doesNotContain("data-event-workshop", "Back to events");
+    }
+
+    private Instant checkInTime(Activity activity, Participant child) {
+        // the participants of an activity are read in a transaction (lazy collection)
+        return new TransactionTemplate(transactionManager).execute(status ->
+            activityRepository
+                .findById(activity.getId())
+                .orElseThrow()
+                .getParticipants()
+                .stream()
+                .filter(ap -> ap.getParticipant().getId() == child.getId())
+                .findFirst()
+                .orElseThrow()
+                .getCheckInTime()
+        );
     }
 
     @Test

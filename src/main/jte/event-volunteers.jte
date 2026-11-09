@@ -19,11 +19,13 @@
 @param long noAnswerCount
 @param List<Feedback> feedbacks
 @param String averageRating = null
+<%-- the volunteer space: read only (no change of workshop, no admin hint) --%>
+@param boolean volunteerView = false
 
 !{var time = DateTimeFormatter.ofPattern("H:mm"); }
 !{var missingTotal = staffings.stream().mapToInt(WorkshopStaffing::missing).sum(); }
 
-@template.layouts.admin_layout(title = "Volunteers per workshop", content = @`
+@template.layouts.admin_layout(title = "Volunteers per workshop", volunteerSpace = volunteerView, content = @`
 
 <div class="flex flex-col items-center">
     <div class="bg-white p-3 md:p-6 md:rounded md:shadow-md w-full max-w-6xl">
@@ -39,7 +41,11 @@
                     @endif
                 </p>
             </div>
-            <a href="/admin/events" class="text-sm text-blue-600 hover:underline">&larr; Back to events</a>
+            @if(volunteerView)
+                <a href="/admin/volunteer-space" class="text-sm text-blue-600 hover:underline">&larr; Back to the event of the day</a>
+            @else
+                <a href="/admin/events" class="text-sm text-blue-600 hover:underline">&larr; Back to events</a>
+            @endif
         </div>
 
         <%-- one card per workshop, morning then afternoon --%>
@@ -55,7 +61,7 @@
                             <p class="text-xs text-gray-500">${staffing.activity().getStartTime().toLocalTime().format(time)}</p>
                             <h4 class="text-sm font-semibold text-gray-800">${staffing.type() != null ? staffing.type().label() : staffing.activity().getTitle()}</h4>
                             @if(staffing.type() == null)
-                                <p class="text-xs text-orange-700 mt-1">Unknown workshop type: choose it in the activity's Edit.</p>
+                                @if(!volunteerView)<p class="text-xs text-orange-700 mt-1">Unknown workshop type: choose it in the activity's Edit.</p>@endif
                             @endif
                             <div class="flex items-baseline justify-between mt-2">
                                 <span class="text-2xl font-bold tabular-nums ${staffing.isStaffed() ? "text-green-700" : "text-red-700"}">${count}<span class="text-sm font-normal text-gray-500"> / ${staffing.minimum()} min</span></span>
@@ -86,7 +92,7 @@
         @if(!withoutWorkshop.isEmpty())
             <section class="mt-6 p-3 rounded bg-yellow-50 border border-yellow-200">
                 <h3 class="text-sm font-semibold text-yellow-900">Coming without workshop (${withoutWorkshop.size()})</h3>
-                <p class="text-xs text-gray-600 mb-1">Choose their workshop for this event below (unfold « Workshop of each volunteer »), or their default workshop on the Volunteers page.</p>
+                @if(!volunteerView)<p class="text-xs text-gray-600 mb-1">Choose their workshop for this event below (unfold « Workshop of each volunteer »), or their default workshop on the Volunteers page.</p>@endif
                 <p class="text-sm text-gray-800">
                     @for(var entry : ForSupport.of(withoutWorkshop))
                         ${entry.get().getFullName()}@if(!entry.isLast()), @endif
@@ -95,7 +101,7 @@
             </section>
         @endif
 
-        @if(!assignments.isEmpty())
+        @if(!volunteerView && !assignments.isEmpty())
             <%-- the workshop of each volunteer for this event: the default one, unless an admin moves them --%>
             <%-- folded: unfolded when needed (and again after a change, which reloads the page) --%>
             <details class="group mt-6 rounded-md border border-gray-200 bg-white" id="assignments">
@@ -138,7 +144,7 @@
                 Feedback @if(averageRating != null)<span class="font-normal text-gray-600">— average ${averageRating}/5 (${feedbacks.size()})</span>@endif
             </h3>
             @if(feedbacks.isEmpty())
-                <p class="text-sm text-gray-500">No feedback yet. Use « ✉ Volunteers' feedback » on the Events page to ask the volunteers.</p>
+                <p class="text-sm text-gray-500">No feedback yet.@if(!volunteerView) Use « Volunteers › ✉ Feedback » on the Events page to ask the volunteers.@endif</p>
             @else
                 <ul class="divide-y divide-gray-200 mt-2">
                     @for(Feedback feedback : feedbacks)
@@ -161,6 +167,7 @@
     </div>
 </div>
 
+@if(!volunteerView)
 <script>
     // folded by default; unfolded again only right after a change (the page reloads once), not on later visits
     const REOPEN = "billetterie.assignments.reopen";
@@ -198,4 +205,5 @@
         });
     });
 </script>
+@endif
 `)

@@ -241,6 +241,15 @@ public class VolunteersController {
         return ResponseEntity.ok(Map.of("workshop", workshop == null ? "" : workshop.label()));
     }
 
+    public record ModeratorRequest(boolean moderator) {}
+
+    // a moderator has a few more rights in the volunteer space (for now: the check-in of the children)
+    @PutMapping("/{id}/moderator")
+    public ResponseEntity<?> moderator(@PathVariable long id, @RequestBody ModeratorRequest moderatorRequest) {
+        var volunteer = volunteerService.setModerator(id, moderatorRequest.moderator());
+        return ResponseEntity.ok(Map.of("moderator", volunteer.isModerator()));
+    }
+
     // emails the volunteer a link to create their account (their password; the username is their email address)
     @PostMapping("/{id}/invite")
     @ResponseBody

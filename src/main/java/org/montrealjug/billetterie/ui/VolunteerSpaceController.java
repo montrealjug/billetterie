@@ -2,6 +2,7 @@
 package org.montrealjug.billetterie.ui;
 
 import static org.montrealjug.billetterie.security.SecurityConfiguration.ADMIN_ROLE;
+import static org.montrealjug.billetterie.security.SecurityConfiguration.MODERATOR_ROLE;
 import static org.montrealjug.billetterie.security.SecurityConfiguration.VOLUNTEER_SPACE;
 import static org.montrealjug.billetterie.ui.RegistrationController.retrieveBaseUrl;
 
@@ -18,6 +19,7 @@ import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.security.RoleBasedSuccessHandler;
+import org.montrealjug.billetterie.service.BookerFeedbackService;
 import org.montrealjug.billetterie.service.ExpenseService;
 import org.montrealjug.billetterie.service.ParticipantNoteService;
 import org.montrealjug.billetterie.service.VolunteerService;
@@ -45,26 +47,55 @@ public class VolunteerSpaceController {
     private final VolunteerService volunteerService;
     private final ParticipantNoteService participantNoteService;
     private final ExpenseService expenseService;
+    private final BookerFeedbackService bookerFeedbackService;
+    private final EventVolunteersController eventVolunteersController;
 
     public VolunteerSpaceController(
         VolunteerService volunteerService,
         ParticipantNoteService participantNoteService,
-        ExpenseService expenseService
+        ExpenseService expenseService,
+        BookerFeedbackService bookerFeedbackService,
+        EventVolunteersController eventVolunteersController
     ) {
         this.volunteerService = volunteerService;
         this.participantNoteService = participantNoteService;
         this.expenseService = expenseService;
+        this.bookerFeedbackService = bookerFeedbackService;
+        this.eventVolunteersController = eventVolunteersController;
     }
 
     @GetMapping("")
     @Transactional(readOnly = true)
-    public String eventOfTheDay(Model model) {
+    public String eventOfTheDay(Model model, Principal principal) {
         var activeEvent = volunteerService.activeEvent();
         model.addAttribute("events", activeEvent.map(Utils::toPresentationEvent).stream().toList());
         model.addAttribute("volunteerView", true);
+        // the moderators (and the admins) check the children in and out
+        model.addAttribute("canCheckIn", canCheckIn(principal));
+        // every volunteer reads the parents' feedback on the event
+        model.addAttribute("parentsFeedbacks", bookerFeedbackService.feedbacksByEvent(activeEvent.stream().toList()));
         model.addAttribute("participantsTexts", EmailTexts.NONE);
         model.addAttribute("waitingListTexts", EmailTexts.NONE);
         return "events-list";
+    }
+
+    // the volunteers of each workshop of the event of the day and their feedback, read only
+    @GetMapping("/workshops")
+    @Transactional(readOnly = true)
+    public String workshops(Model model) {
+        var event = volunteerService
+            .activeEvent()
+            .orElseThrow(() -> new EntityNotFoundException("There is no event in progress"));
+        eventVolunteersController.addWorkshopsModel(event, model);
+        model.addAttribute("volunteerView", true);
+        return "event-volunteers";
+    }
+
+    static boolean canCheckIn(Principal principal) {
+        return (
+            RoleBasedSuccessHandler.hasRole(principal, ADMIN_ROLE) ||
+            RoleBasedSuccessHandler.hasRole(principal, MODERATOR_ROLE)
+        );
     }
 
     public record NoteRequest(Long participantId, String text, boolean alert) {}

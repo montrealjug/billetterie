@@ -6,6 +6,8 @@
 @param ActivityParticipant activityParticipant
 @param boolean waiting
 @param boolean volunteerView
+<%-- the check-in box: the admins, and the moderators in the volunteer space --%>
+@param boolean canCheckIn = false
 @param NoteSummary noteSummary = null
 @param boolean blacklisted = false
 
@@ -19,8 +21,10 @@
 <li class="flex flex-wrap sm:flex-nowrap justify-between items-start gap-2 text-xs ${waiting ? "text-orange-600" : ""}"
     data-participant="${childName} ${bookerName}${volunteerView ? "" : " " + booker.getEmail()}">
     <span class="flex items-start gap-2 min-w-0">
-        @if(!volunteerView)
+        @if(!volunteerView || canCheckIn)
             @template.layouts.checkin_checkbox(activityId = activityId, activityParticipant = activityParticipant)
+        @endif
+        @if(!volunteerView)
             <%-- direct email to the parent, without template --%>
             <button type="button" data-email-booker="${booker.getEmail()}" data-event-id="${eventId}"
                     data-booker-name="${bookerName}" data-child="${childName}"

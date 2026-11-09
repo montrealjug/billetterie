@@ -21,6 +21,8 @@
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
 <%-- the volunteer space: the event of the day without the admin actions, with comment / report on each child --%>
 @param boolean volunteerView = false
+<%-- the volunteer space: true for the moderators (and the admins), who check the children in and out --%>
+@param boolean canCheckIn = false
 
 @template.layouts.admin_layout(title = volunteerView ? "Event of the day" : "Event List", volunteerSpace = volunteerView, headerActions = @`
     <a href="/admin/events/createEvent"
@@ -151,6 +153,15 @@
                                 </div>
                             </div>
                         </div>
+                        @else
+                        <%-- the volunteers: the workshops of the event, who helps where and their feedback (read only) --%>
+                        <div class="flex flex-wrap gap-1.5 text-sm">
+                            <a href="/admin/volunteer-space/workshops"
+                               class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                               title="The volunteers of each workshop and their feedback">
+                                👥 Workshops
+                            </a>
+                        </div>
                         @endif
                     </div>
 
@@ -243,7 +254,7 @@
                                                     @endif
                                                     @for(ActivityParticipant activityParticipant : activity.participants())
                                                         @template.layouts.participant_row(eventId = event.id(), activityId = activity.id(),
-                                                            activityParticipant = activityParticipant, waiting = false, volunteerView = volunteerView,
+                                                            activityParticipant = activityParticipant, waiting = false, volunteerView = volunteerView, canCheckIn = canCheckIn,
                                                             noteSummary = noteSummaries.getOrDefault(event.id(), Map.of()).get(activityParticipant.getParticipant().getId()),
                                                             blacklisted = blacklistedEmails.contains(activityParticipant.getParticipant().getBooker().getEmail()))
                                                     @endfor
@@ -252,7 +263,7 @@
                                                     @endif
                                                     @for(ActivityParticipant activityParticipant : activity.waitingParticipants())
                                                         @template.layouts.participant_row(eventId = event.id(), activityId = activity.id(),
-                                                            activityParticipant = activityParticipant, waiting = true, volunteerView = volunteerView,
+                                                            activityParticipant = activityParticipant, waiting = true, volunteerView = volunteerView, canCheckIn = canCheckIn,
                                                             noteSummary = noteSummaries.getOrDefault(event.id(), Map.of()).get(activityParticipant.getParticipant().getId()),
                                                             blacklisted = blacklistedEmails.contains(activityParticipant.getParticipant().getBooker().getEmail()))
                                                     @endfor
@@ -281,8 +292,7 @@
                         @endfor
                     </div>
 
-                    @if(!volunteerView)
-                    <%-- the parents' feedback on the event, folded: a bar to unfold --%>
+                    <%-- the parents' feedback on the event, folded: a bar to unfold (admins and volunteers; names only) --%>
                     !{var feedbackRows = parentsFeedbacks.getOrDefault(event.id(), List.of()); }
                     <details class="group mt-4 rounded-md border border-gray-200 bg-white" data-parents-feedback>
                         <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden hover:bg-gray-50 rounded-md">
@@ -299,7 +309,7 @@
                         </summary>
                         <div class="px-3 pb-3 border-t border-gray-200">
                             @if(feedbackRows.isEmpty())
-                                <p class="text-sm text-gray-500 pt-2">No answer yet. « Parents › ✉ Feedback » asks the parents of the children who came.</p>
+                                <p class="text-sm text-gray-500 pt-2">No answer yet.@if(!volunteerView) « Parents › ✉ Feedback » asks the parents of the children who came.@endif</p>
                             @else
                                 <ul class="divide-y divide-gray-100">
                                     @for(var row : feedbackRows)
@@ -321,10 +331,11 @@
                                     @endfor
                                 </ul>
                             @endif
-                            <a href="/admin/events/${event.id()}/feedback" class="inline-block mt-1 text-xs text-blue-600 hover:underline">Open on its own page →</a>
+                            @if(!volunteerView)
+                                <a href="/admin/events/${event.id()}/feedback" class="inline-block mt-1 text-xs text-blue-600 hover:underline">Open on its own page →</a>
+                            @endif
                         </div>
                     </details>
-                    @endif
                 </div>
             </details>
             @endfor
@@ -707,7 +718,8 @@
                 }
                 checkbox.disabled = true;
                 try {
-                    const response = await fetch("/admin/bookings/checkin", {
+                    // the volunteer space (moderators) has its own endpoint, limited to the event of the day
+                    const response = await fetch("${volunteerView ? "/admin/volunteer-space/checkin" : "/admin/bookings/checkin"}", {
                         method: "PUT",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import org.hibernate.annotations.ColumnDefault;
 
 // a volunteer, shared by all events; reaches their personal page with a signed link (no password)
 @Entity
@@ -43,6 +44,12 @@ public class Volunteer {
 
     @Column(nullable = false, updatable = false)
     private Instant creationTime = Instant.now();
+
+    // a moderator has a few more rights in the volunteer space (for now: check the children in and out);
+    // the default in the column: the volunteers already saved are not moderators
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean moderator;
 
     // dietary needs, for every event
     @Enumerated(EnumType.STRING)
@@ -220,6 +227,14 @@ public class Volunteer {
 
     public String getFullName() {
         return (Objects.requireNonNullElse(firstName, "") + " " + Objects.requireNonNullElse(lastName, "")).strip();
+    }
+
+    public boolean isModerator() {
+        return moderator;
+    }
+
+    public void setModerator(boolean moderator) {
+        this.moderator = moderator;
     }
 
     public Instant getCreationTime() {

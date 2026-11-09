@@ -46,6 +46,10 @@ public class SecurityConfiguration {
     // volunteers sign in to their space only (`/admin/volunteer-space/**`): the event of the day, comments, feedback
     public static final String VOLUNTEER_ROLE = "volunteer";
     public static final String VOLUNTEER_SPACE = "/admin/volunteer-space";
+    // a volunteer chosen by an admin (Volunteers page): a few more rights in their space, for now the check-in
+    public static final String MODERATOR_ROLE = "moderator";
+    // checks a child in or out (moderators and admins): see `CheckInController`
+    public static final String VOLUNTEER_SPACE_CHECKIN = VOLUNTEER_SPACE + "/checkin";
     static final String LOGIN_PAGE = "/admin/login";
     static final String LOGOUT_URL = "/admin/logout";
     // the CSRF token of the session, read by the pages' script (see `layouts/csrf_script.jte`)
@@ -112,6 +116,8 @@ public class SecurityConfiguration {
                     .requestMatchers(LOGIN_PAGE, CSRF_TOKEN_URL)
                     .permitAll()
                     // under `/admin` because the session cookie is limited to this path
+                    .requestMatchers(VOLUNTEER_SPACE_CHECKIN)
+                    .hasAnyRole(ADMIN_ROLE, MODERATOR_ROLE)
                     .requestMatchers(VOLUNTEER_SPACE, VOLUNTEER_SPACE + "/**")
                     .hasAnyRole(ADMIN_ROLE, VOLUNTEER_ROLE)
                     .requestMatchers("/admin/**")
@@ -266,7 +272,11 @@ public class SecurityConfiguration {
                     User.builder()
                         .username(volunteer.getUsername())
                         .password(volunteer.getPasswordHash())
-                        .roles(VOLUNTEER_ROLE)
+                        .roles(
+                            volunteer.isModerator()
+                                ? new String[] { VOLUNTEER_ROLE, MODERATOR_ROLE }
+                                : new String[] { VOLUNTEER_ROLE }
+                        )
                         .build()
                 )
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
