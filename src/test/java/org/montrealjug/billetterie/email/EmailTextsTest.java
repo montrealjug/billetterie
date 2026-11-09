@@ -129,8 +129,9 @@ class EmailTextsTest {
     @Test
     void the_presence_is_announced_in_the_confirmation_and_asked_with_a_button() {
         var confirmation = EmailTemplateService.defaults(messageSource, EmailType.AFTER_PARTICIPANTS_CHANGES);
+        assertThat(confirmation.subject()).startsWith("Inscription confirmée").contains("Registration confirmed");
         assertThat(confirmation.body())
-            .contains("3 jours avant l'événement", "3 days before the event")
+            .contains("3 jours avant l'événement", "3 days before the event", "Voici les inscriptions de vos enfants")
             .contains("{calendar}");
 
         var attendance = EmailTemplateService.defaults(messageSource, EmailType.BOOKER_ATTENDANCE);

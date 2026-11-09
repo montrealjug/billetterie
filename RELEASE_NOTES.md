@@ -22,6 +22,8 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   in French / English tabs, the workshops by morning and afternoon. On each workshop: the seats, « Add a child », the
   parent's children (to remove). **« Add » registers the child at once** and sends the confirmation email (no more
   « Save registrations » button); a green notice says so after the page reloads.
+- The confirmation email is titled **« Inscription confirmée / Registration confirmed »** (instead of « Mise à jour de
+  votre participation ») and lists the children's registrations.
 - The **confirmation email** (and « a seat freed up ») has buttons to add the event to a **calendar**: Google Calendar,
   Outlook, and an **.ics** file for Apple Calendar and the others (block `{calendar}` of the editable text). The entry
   goes from the check-in (30 min before the first workshop) to the end of the parents' demonstration (2 h 15 after
