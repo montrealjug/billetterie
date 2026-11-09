@@ -51,13 +51,6 @@ content = @`
                         @endif
                     </p>
                 </div>
-                <div class="w-full h-24 md:w-64 md:h-28 shrink-0">
-                    @template.layouts.image_with_fallback(
-                        entityType = "event",
-                        cssClass = "object-contain size-full rounded-lg",
-                        id = event.id()
-                    )
-                </div>
             </div>
 
             @template.layouts.event_description(description = event.description())

@@ -9,6 +9,7 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 
 - Redesigned home page: the event description in **French / English tabs** (instead of both one after the other).
 - The workshops listed by **morning** and **afternoon**.
+- No logo above the description (it is already in the header), and no blank line at the top of the description.
 - The **workshop names** written « Français / English » follow the language tab: only the French or the English
   part (home page and page of a parent); the « / » inside parentheses (« (après midi / PM) ») is kept.
 - The description is **easier to read**: the numbered rules become numbered cards, the bold words stand out,

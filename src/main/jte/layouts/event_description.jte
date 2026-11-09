@@ -31,9 +31,11 @@
         function removeMarker(element) {
             const first = element.firstElementChild;
             if (first && /^\[/.test(first.textContent.trim()) && element.textContent.trim().startsWith(first.textContent.trim())) {
-                const next = first.nextSibling;
                 first.remove();
-                if (next && next.nodeName === "BR") next.remove();
+                // the line breaks after the marker ("<br />" typed, and the one of the end of the line): no blank line
+                while (element.firstChild && (element.firstChild.nodeName === "BR" || (element.firstChild.nodeType === Node.TEXT_NODE && !element.firstChild.textContent.trim()))) {
+                    element.firstChild.remove();
+                }
             }
             if (!element.textContent.trim()) element.remove();
         }
