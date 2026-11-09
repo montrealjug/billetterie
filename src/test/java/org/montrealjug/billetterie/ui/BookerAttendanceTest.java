@@ -108,15 +108,32 @@ class BookerAttendanceTest {
         var link = "/bookings/" + seated.getEmailSignature() + "/attendance/" + event.getId();
         assertThat(email.variables().get("link")).endsWith(link);
 
-        // opening the link confirms nothing (mail scanners): the button does
+        // opening the link confirms nothing (mail scanners): the button does, grey until each seated child is checked
+        var childId = activityParticipantRepository
+            .findAllActivityParticipantByEventIdAndBookerEmail(event.getId(), seated.getEmail())
+            .getFirst()
+            .getParticipant()
+            .getId();
         assertThat(given().get(link).then().statusCode(200).extract().asString()).contains(
             "Je confirme leur présence",
-            "Léa"
+            "Léa",
+            "name=\"children\" value=\"" + childId + "\"",
+            "id=\"attendance-submit\" disabled"
         );
+        assertThat(confirmed(seated)).isFalse();
+        // without the child checked: refused
+        given()
+            .redirects()
+            .follow(false)
+            .post(link)
+            .then()
+            .statusCode(302)
+            .header("Location", endsWith("?missing=true"));
         assertThat(confirmed(seated)).isFalse();
         given()
             .redirects()
             .follow(false)
+            .formParam("children", childId)
             .post(link)
             .then()
             .statusCode(302)
@@ -131,6 +148,21 @@ class BookerAttendanceTest {
             given().spec(TestSessions.admin()).get("/admin/events").then().statusCode(200).extract().asString()
         ).contains("data-presence-confirmed");
         assertThat(sendConfirmEmail()).isZero();
+    }
+
+    @Test
+    void a_child_on_the_waiting_list_has_nothing_to_confirm() {
+        var link = "/bookings/" + waiting.getEmailSignature() + "/attendance/" + event.getId();
+        assertThat(given().get(link).then().statusCode(200).extract().asString())
+            .contains("Waiting list: nothing to confirm")
+            .doesNotContain("name=\"children\"", "id=\"attendance-submit\"");
+        given().redirects().follow(false).post(link).then().statusCode(302);
+        assertThat(
+            activityParticipantRepository
+                .findAllActivityParticipantByEventIdAndBookerEmail(event.getId(), waiting.getEmail())
+                .getFirst()
+                .getConfirmationTime()
+        ).isNull();
     }
 
     @Test

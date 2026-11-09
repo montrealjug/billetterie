@@ -20,8 +20,8 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   email »); keep it to come back later. Same for returning parents. Both stay editable in the Emails page.
 - The **page of a parent** (opened with that button) has the look of the home page: the event header, the description
   in French / English tabs, the workshops by morning and afternoon. On each workshop: the seats, « Add a child », the
-  parent's children (to remove); the added children are marked « to save » until « Save registrations », and leaving
-  the page before asks first.
+  parent's children (to remove). **« Add » registers the child at once** and sends the confirmation email (no more
+  « Save registrations » button); a green notice says so after the page reloads.
 - The **confirmation email** (and « a seat freed up ») has buttons to add the event to a **calendar**: Google Calendar,
   Outlook, and an **.ics** file for Apple Calendar and the others (block `{calendar}` of the editable text). The entry
   goes from the check-in (30 min before the first workshop) to the end of the parents' demonstration (2 h 15 after
@@ -86,8 +86,10 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - A **✉ Confirm** button (Parents row of each event) emails the parents of the **seated** children whose presence is
   not confirmed yet (a new sending skips the ones who answered): same popup as the others, its default text is
   editable in the Emails page (« Booker attendance »).
-- Its button opens the parent's page (signed personal link): their children and workshops, and
-  **« Je confirme leur présence / I confirm their presence »**; opening the link alone confirms nothing (mail scanners).
+- Its text is short: a second confirmation of the presence, with only the button to confirm.
+- Its button opens the parent's page (signed personal link): **one box per child with a seat**, and
+  **« Je confirme leur présence / I confirm their presence »**, grey until every child with a seat is checked (also
+  checked by the server); the waiting list has nothing to confirm. Opening the link alone confirms nothing (mail scanners).
   A child who can't come anymore is removed from the page of the registrations.
 - On the events board, a **green ✓** next to each confirmed child (with the date in its tooltip), and the number of
   confirmed children on the ✉ Confirm button.
@@ -189,7 +191,7 @@ sessions*):
 
 ### Tests
 
-225 unit and integration tests, among them the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+226 unit and integration tests, among them the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

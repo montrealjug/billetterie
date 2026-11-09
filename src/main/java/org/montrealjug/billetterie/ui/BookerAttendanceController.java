@@ -52,6 +52,7 @@ public class BookerAttendanceController {
         @PathVariable String signature,
         @PathVariable long eventId,
         @RequestParam(required = false) Boolean confirmed,
+        @RequestParam(required = false) Boolean missing,
         Model model,
         HttpServletResponse response
     ) {
@@ -72,10 +73,10 @@ public class BookerAttendanceController {
                 )
                 .toList()
         );
-        // the latest confirmation of the family, if any
+        // the latest confirmation of the family, if any (only the children with a seat are confirmed)
         model.addAttribute(
             "confirmedTime",
-            registrations
+            seated(registrations)
                 .stream()
                 .map(ActivityParticipant::getConfirmationTime)
                 .filter(Objects::nonNull)
@@ -83,6 +84,7 @@ public class BookerAttendanceController {
                 .orElse(null)
         );
         model.addAttribute("justConfirmed", Boolean.TRUE.equals(confirmed));
+        model.addAttribute("missing", Boolean.TRUE.equals(missing));
         if (registrations.isEmpty()) {
             // no child at this event (anymore): a page that says so, no button
             response.setStatus(HttpStatus.FORBIDDEN.value());
@@ -90,22 +92,43 @@ public class BookerAttendanceController {
         return "booker-attendance";
     }
 
+    // `children`: the checked children; every child with a seat must be checked (the waiting list is not confirmed)
     @PostMapping("/bookings/{signature}/attendance/{eventId}")
     @Transactional
-    public String confirm(@PathVariable String signature, @PathVariable long eventId) {
+    public String confirm(
+        @PathVariable String signature,
+        @PathVariable long eventId,
+        @RequestParam(name = "children", required = false) List<Long> children
+    ) {
         var booker = booker(signature);
         var event = event(eventId);
+        var page = "redirect:/bookings/" + signature + "/attendance/" + eventId;
+        var seated = seated(registrations(booker, event));
+        if (seated.isEmpty()) {
+            return page;
+        }
+        var checked = children == null ? List.<Long>of() : children;
+        if (!seated.stream().allMatch(registration -> checked.contains(registration.getParticipant().getId()))) {
+            return page + "?missing=true";
+        }
         var now = Instant.now();
-        var registrations = registrations(booker, event);
-        registrations.forEach(registration -> registration.setConfirmationTime(now));
-        activityParticipantRepository.saveAll(registrations);
-        return (
-            "redirect:/bookings/" +
-            signature +
-            "/attendance/" +
-            eventId +
-            (registrations.isEmpty() ? "" : "?confirmed=true")
-        );
+        seated.forEach(registration -> registration.setConfirmationTime(now));
+        activityParticipantRepository.saveAll(seated);
+        return page + "?confirmed=true";
+    }
+
+    // the registrations with a seat (not on a waiting list)
+    static List<ActivityParticipant> seated(List<ActivityParticipant> registrations) {
+        return registrations
+            .stream()
+            .filter(registration ->
+                registration
+                    .getActivity()
+                    .getNonWaitingParticipants()
+                    .stream()
+                    .anyMatch(other -> other.getParticipant().getId() == registration.getParticipant().getId())
+            )
+            .toList();
     }
 
     private List<ActivityParticipant> registrations(Booker booker, Event event) {

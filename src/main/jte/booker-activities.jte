@@ -31,13 +31,18 @@ content = @`
             <div class="rounded-lg border-2 border-d4k-orange bg-orange-50 p-3 md:p-4 text-gray-800">
                 <p class="font-semibold">👋 ${booker.getFirstName()} ${booker.getLastName()}</p>
                 <p class="mt-1 text-sm">
-                    Ajoutez chacun de vos enfants à son atelier avec « Ajouter un enfant », puis cliquez sur
-                    <b>« Enregistrer les inscriptions »</b> en bas de la page. Revenez ici avec le lien du courriel pour voir ou modifier vos inscriptions.
+                    Inscrivez chacun de vos enfants à son atelier avec <b>« Ajouter un enfant »</b> : l'inscription est enregistrée
+                    tout de suite et un courriel de confirmation vous est envoyé. Revenez ici avec le lien du courriel pour voir ou modifier vos inscriptions.
                 </p>
                 <p class="mt-1 text-sm text-gray-600">
-                    Add each of your children to their workshop with « Add a child », then click
-                    <b>« Save registrations »</b> at the bottom of the page. Come back here with the link of the email to see or change your registrations.
+                    Register each of your children to their workshop with <b>« Add a child »</b>: the registration is saved at once
+                    and a confirmation email is sent to you. Come back here with the link of the email to see or change your registrations.
                 </p>
+            </div>
+            <%-- after « Add »: the page is reloaded with the child as the server registered them --%>
+            <div id="registered-notice" class="hidden rounded-lg border-2 border-green-300 bg-green-50 p-3 text-green-900" role="status">
+                <p class="font-semibold">✓ Inscription enregistrée ! Un courriel de confirmation est en route (avec les boutons pour l'ajouter à votre calendrier).</p>
+                <p class="text-sm">Registration saved! A confirmation email is on its way (with the buttons to add it to your calendar).</p>
             </div>
 
             <%-- event header, as on the home page --%>
@@ -164,21 +169,6 @@ content = @`
                 </section>
                 @endif
             @endfor
-
-            <%-- room for the save bar fixed at the bottom --%>
-            <div class="h-20"></div>
-        </div>
-
-        <%-- the save bar, fixed at the bottom of the screen --%>
-        <div id="submit-changes-container" class="fixed bottom-0 left-0 right-0 w-full bg-white p-3 border-t border-gray-200 flex flex-col items-center gap-1 shadow-md z-40">
-            <p id="pending-changes-hint" class="hidden text-sm font-semibold text-orange-700">
-                ⚠ Pas encore enregistré / Not saved yet
-            </p>
-            <button id="submit-changes-button" type="button"
-                    class="bg-gray-400 text-white font-semibold px-4 py-2 rounded cursor-not-allowed"
-                    disabled>
-                Enregistrer les inscriptions / Save registrations
-            </button>
         </div>
     </div>
     @else
@@ -238,13 +228,9 @@ content = @`
 <script>
     const bookerEmailSignature = "${booker.getEmailSignature()}";
     const eventId = "${event.id()}";
-    // the children added on this page, saved together with « Save registrations »
-    const pendingParticipants = [];
     let currentActivityId = null;
     let pendingRemoval = null;
-
-    const article = activityId => document.querySelector("article[data-activity-id='" + activityId + "']");
-    const counter = (element) => element.textContent.split("/").map(Number);
+    const REGISTERED = "billetterie.registered";
 
     function openModal(modal) {
         modal.classList.remove("hidden");
@@ -258,7 +244,17 @@ content = @`
         button.addEventListener("click", () => closeModal(button.closest(".fixed")))
     );
 
-    // --- add a child (pending until saved) ---------------------------------------------------------
+    // back from a registration: the notice, once
+    try {
+        if (sessionStorage.getItem(REGISTERED)) {
+            sessionStorage.removeItem(REGISTERED);
+            const notice = document.getElementById("registered-notice");
+            notice.classList.remove("hidden");
+            notice.scrollIntoView({ block: "center" });
+        }
+    } catch (e) { /* no storage: no notice */ }
+
+    // --- add a child: registered at once, the confirmation email is sent by the server -------------
     const participantModal = document.getElementById("participant-modal");
     const participantForm = document.getElementById("participant-form");
     const participantError = document.getElementById("participant-error");
@@ -266,7 +262,8 @@ content = @`
     // « Add » only once the parent checked that they are responsible for the attendance of their child
     const responsibility = document.getElementById("responsibility");
     const participantSubmit = document.getElementById("participant-submit");
-    const updateParticipantSubmit = () => { participantSubmit.disabled = !responsibility.checked; };
+    let submitting = false;
+    const updateParticipantSubmit = () => { participantSubmit.disabled = submitting || !responsibility.checked; };
     responsibility.addEventListener("change", updateParticipantSubmit);
 
     document.querySelectorAll("[data-add-child]:not([disabled])").forEach(button =>
@@ -282,136 +279,41 @@ content = @`
         })
     );
 
-    participantForm.addEventListener("submit", event => {
+    participantForm.addEventListener("submit", async event => {
         event.preventDefault();
         const firstName = participantForm.firstName.value.trim();
         const lastName = participantForm.lastName.value.trim();
         const yearOfBirth = parseInt(participantForm.yearOfBirth.value);
-        if (!responsibility.checked) {
+        if (submitting || !responsibility.checked) {
             return;
         }
         if (!firstName || !lastName || !yearOfBirth) {
             showError(participantError, "Merci de remplir tous les champs. / Please fill in all fields.");
             return;
         }
-        const alreadyPending = pendingParticipants.some(p =>
-            p.activityId === currentActivityId &&
-            p.firstName.toLowerCase() === firstName.toLowerCase() &&
-            p.lastName.toLowerCase() === lastName.toLowerCase() &&
-            p.yearOfBirth === yearOfBirth
-        );
-        if (alreadyPending) {
-            showError(participantError, "Cet enfant est déjà ajouté à cet atelier. / This child is already added to this workshop.");
-            return;
-        }
-        const participant = { activityId: currentActivityId, firstName, lastName, yearOfBirth, bookerEmailSignature };
-        pendingParticipants.push(participant);
-        addPendingChild(participant);
-        updateSaveBar();
-        closeModal(participantModal);
-    });
-
-    function addPendingChild(participant) {
-        const card = article(participant.activityId);
-        const list = document.getElementById("participants-list-" + participant.activityId);
-        const [seated, maxSeats] = counter(card.querySelector("[data-seats]"));
-        const waiting = seated >= maxSeats;
-
-        const item = document.createElement("li");
-        item.className = "flex justify-between items-center gap-2 " + (waiting ? "text-orange-700" : "");
-        const name = document.createElement("span");
-        name.textContent = (waiting ? "⏳ " : "👧 ") + participant.firstName + " " + participant.lastName + " (" + participant.yearOfBirth + ")";
-        const badge = document.createElement("span");
-        badge.className = "ml-1 text-xs font-semibold px-1.5 rounded bg-orange-100 text-orange-800";
-        badge.textContent = "à enregistrer / to save";
-        name.appendChild(badge);
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "shrink-0 bg-white border border-gray-300 text-gray-700 px-2 py-0.5 text-xs rounded hover:bg-gray-50";
-        remove.textContent = "Annuler / Undo";
-        remove.addEventListener("click", () => {
-            pendingParticipants.splice(pendingParticipants.indexOf(participant), 1);
-            item.remove();
-            changeCount(card, waiting, -1);
-            updateSaveBar();
-        });
-        item.append(name, remove);
-
-        const header = list.querySelector(waiting ? "[data-waiting-section]" : "[data-seated-section]");
-        header.classList.remove("hidden");
-        // after the last child of the section
-        if (waiting) {
-            list.appendChild(item);
-        } else {
-            list.insertBefore(item, list.querySelector("[data-waiting-section]"));
-        }
-        document.getElementById("participants-container-" + participant.activityId).classList.remove("hidden");
-        changeCount(card, waiting, 1);
-    }
-
-    function changeCount(card, waiting, delta) {
-        const element = card.querySelector(waiting ? "[data-waiting]" : "[data-seats]");
-        const [count, max] = counter(element);
-        element.textContent = (count + delta) + "/" + max;
-        // the waiting list is full: no more child for this workshop
-        if (waiting) {
-            const button = card.querySelector("[data-add-child]");
-            const full = count + delta >= max;
-            button.disabled = full;
-            button.classList.toggle("bg-gray-400", full);
-            button.classList.toggle("cursor-not-allowed", full);
-            button.classList.toggle("bg-d4k-orange", !full);
-        }
-    }
-
-    // --- save the added children ---------------------------------------------------------------------
-    const saveButton = document.getElementById("submit-changes-button");
-    const pendingHint = document.getElementById("pending-changes-hint");
-    function updateSaveBar() {
-        const pending = pendingParticipants.length > 0;
-        saveButton.disabled = !pending;
-        saveButton.classList.toggle("bg-gray-400", !pending);
-        saveButton.classList.toggle("cursor-not-allowed", !pending);
-        saveButton.classList.toggle("bg-d4k-orange", pending);
-        saveButton.classList.toggle("hover:opacity-80", pending);
-        pendingHint.classList.toggle("hidden", !pending);
-    }
-
-    let submitting = false;
-    saveButton.addEventListener("click", async () => {
-        if (submitting || pendingParticipants.length === 0) return;
         // no double submission while the request is in flight
         submitting = true;
-        saveButton.disabled = true;
+        updateParticipantSubmit();
         try {
             const response = await fetch("/events/" + eventId + "/registerParticipants", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(pendingParticipants),
+                body: JSON.stringify([{ activityId: currentActivityId, firstName, lastName, yearOfBirth, bookerEmailSignature }]),
             });
             if (response.ok) {
-                pendingParticipants.length = 0;
-                alert("Inscriptions enregistrées ! Un courriel de confirmation est en route.\nRegistrations saved! A confirmation email is on its way.");
-                // the children as the server registered them (seat or waiting list)
+                try { sessionStorage.setItem(REGISTERED, "1"); } catch (e) { /* no notice */ }
+                // the child as the server registered them (seat or waiting list)
                 window.location.reload();
-            } else {
-                const errorData = await response.json().catch(() => ({}));
-                alert(errorData.message || "L'enregistrement a échoué. / Saving failed.");
+                return;
             }
+            const errorData = await response.json().catch(() => ({}));
+            showError(participantError, errorData.message || "L'inscription a échoué. / Registration failed.");
         } catch (error) {
             console.error("Error during registration:", error);
-            alert("Une erreur est survenue, merci de réessayer. / An error occurred, please try again.");
-        } finally {
-            submitting = false;
-            updateSaveBar();
+            showError(participantError, "Une erreur est survenue, merci de réessayer. / An error occurred, please try again.");
         }
-    });
-
-    // leaving with children not saved: the browser asks first
-    window.addEventListener("beforeunload", event => {
-        if (pendingParticipants.length > 0 && !submitting) {
-            event.preventDefault();
-        }
+        submitting = false;
+        updateParticipantSubmit();
     });
 
     // --- remove one of your children (saved at once) --------------------------------------------------
