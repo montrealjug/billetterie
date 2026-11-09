@@ -229,6 +229,16 @@ class VolunteersControllerTest {
     }
 
     @Test
+    void the_events_board_should_ask_before_a_check_in_is_undone() {
+        activeEvent();
+        assertThat(adminPage("/admin/events")).contains(
+            "id=\"undo-checkin-dialog\"",
+            "Keep checked in",
+            "confirmUndoCheckIn("
+        );
+    }
+
+    @Test
     void volunteer_should_answer_and_choose_a_meal_with_their_personal_link() {
         var event = activeEvent();
         var volunteer = createVolunteer("link-volunteer@test.org");

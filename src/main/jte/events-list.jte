@@ -699,6 +699,12 @@
         document.querySelectorAll("[data-checkin]").forEach(checkbox => {
             checkbox.addEventListener("change", async () => {
                 const checked = checkbox.checked;
+                // undoing a check-in is asked first: a tap by mistake changes nothing
+                if (!checked) {
+                    checkbox.checked = true;
+                    if (!(await confirmUndoCheckIn(checkbox.dataset.childName))) return;
+                    checkbox.checked = false;
+                }
                 checkbox.disabled = true;
                 try {
                     const response = await fetch("/admin/bookings/checkin", {
@@ -853,4 +859,5 @@
         }
 
     </script>
+    @template.layouts.undo_checkin_dialog()
 `)

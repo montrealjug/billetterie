@@ -10,6 +10,7 @@
        data-checkin
        data-activity-id="${activityId}"
        data-participant-id="${participant.getId()}"
+       data-child-name="${participant.getFirstName()} ${participant.getLastName()}"
        checked="${activityParticipant.getCheckInTime() != null}"
        title="Check in"
        aria-label="Check in ${participant.getFirstName()} ${participant.getLastName()}">

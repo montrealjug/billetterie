@@ -87,6 +87,7 @@ content = @`
                                                                class="mr-2 checkin-checkbox"
                                                                data-activity-id="${activity.id()}"
                                                                data-participant-id="${participant.getId()}"
+                                                               data-child-name="${participant.getFirstName()} ${participant.getLastName()}"
                                                                checked="${activityParticipant.getCheckInTime() != null}"
                                                         >
                                                         <label for="checkin-${activity.id()}-${participant.getId()}">
@@ -116,6 +117,7 @@ content = @`
                                                                class="mr-2 checkin-checkbox"
                                                                data-activity-id="${activity.id()}"
                                                                data-participant-id="${participant.getId()}"
+                                                               data-child-name="${participant.getFirstName()} ${participant.getLastName()}"
                                                                checked="${activityParticipant.getCheckInTime() != null}"
                                                                >
                                                         <label for="checkin-${activity.id()}-${participant.getId()}">
@@ -194,6 +196,12 @@ content = @`
         const activityId = checkbox.getAttribute('data-activity-id');
         const participantId = checkbox.getAttribute('data-participant-id');
         const isChecked = checkbox.checked;
+        // undoing a check-in is asked first: a tap by mistake changes nothing
+        if (!isChecked) {
+            checkbox.checked = true;
+            if (!(await confirmUndoCheckIn(checkbox.getAttribute('data-child-name')))) return;
+            checkbox.checked = false;
+        }
 
         try {
             const response = await fetch('/admin/bookings/checkin', {
@@ -225,4 +233,5 @@ content = @`
         }
     }
 </script>
+@template.layouts.undo_checkin_dialog()
 `)

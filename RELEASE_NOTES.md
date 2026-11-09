@@ -17,6 +17,8 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - **Search** a child or a parent (name, email) to filter the board.
 - Workshops by **morning / afternoon / all**, each with its seats gauge and its participants on the full width.
 - **Check-in from the board**: one checkbox per child, plus a ✉ button next to it to email their parent.
+- **Undoing a check-in is asked first**: un-checking a checked-in child opens a window with their name;
+  « Keep checked in » is the default button, only « Undo check-in » removes it (board, volunteer space and check-in page).
 - **Print** the participants and waiting lists of the event, laid out for paper.
 - The event's actions are grouped in three rows, **Parents** (emails to the participants, the waiting list, the
   feedback), **Volunteers** (workshops, meals, feedback) and **Event** (activity, print, status, edit, delete),
@@ -140,7 +142,7 @@ sessions*):
 
 ### Tests
 
-205 unit and integration tests, among them the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+206 unit and integration tests, among them the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.
