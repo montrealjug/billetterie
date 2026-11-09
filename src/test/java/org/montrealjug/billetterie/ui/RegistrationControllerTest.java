@@ -514,6 +514,45 @@ class RegistrationControllerTest {
     }
 
     @Test
+    void registerParticipants_should_explain_a_refused_year_or_an_empty_field() {
+        createBooker("register-old@test.org", true);
+        var event = createEventWithActivity();
+        var activityId = event.getActivities().getFirst().getId();
+        var thisYear = LocalDate.now(Event.ZONE).getYear();
+
+        // an adult: refused, with the limits in the message (not the technical one of the validation)
+        given()
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission("Grown", "Up", thisYear - 26, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body(
+                "message",
+                equalTo(
+                    "L'année de naissance doit être entre %d et %d. / The year of birth must be between %d and %d.".formatted(
+                        thisYear - 18,
+                        thisYear,
+                        thisYear - 18,
+                        thisYear
+                    )
+                )
+            );
+        given()
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission(" ", "Empty", 2018, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("message", equalTo("Merci de remplir tous les champs. / Please fill in all fields."));
+        // the booking page has the same limits
+        var page = given().pathParam("signature", SIGNATURE).get("/bookings/{signature}").then().extract().asString();
+        assertThat(page).contains("min=\"" + (thisYear - 18) + "\" max=\"" + thisYear + "\"");
+    }
+
+    @Test
     void removeParticipant_should_return_404_for_a_participant_never_registered() {
         createBooker("remove-unknown@test.org", true);
         var event = createEventWithActivity();

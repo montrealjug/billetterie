@@ -195,7 +195,7 @@ content = @`
             </div>
             <div>
                 <label for="yearOfBirth" class="block text-sm text-gray-700">Année de naissance / Year of birth</label>
-                <input type="number" id="yearOfBirth" name="yearOfBirth" min="2000" class="border border-gray-300 rounded px-3 py-2 w-full" required>
+                <input type="number" id="yearOfBirth" name="yearOfBirth" min="${java.time.LocalDate.now(org.montrealjug.billetterie.entity.Event.ZONE).getYear() - org.montrealjug.billetterie.ui.RegistrationController.MAX_AGE}" max="${java.time.LocalDate.now(org.montrealjug.billetterie.entity.Event.ZONE).getYear()}" class="border border-gray-300 rounded px-3 py-2 w-full" required>
             </div>
             <%-- the parent agrees before booking: the « Add » button stays disabled until it is checked --%>
             <label class="flex items-start gap-2 rounded border border-orange-200 bg-orange-50 p-2 text-sm text-gray-800 cursor-pointer">
@@ -258,7 +258,6 @@ content = @`
     const participantModal = document.getElementById("participant-modal");
     const participantForm = document.getElementById("participant-form");
     const participantError = document.getElementById("participant-error");
-    participantForm.yearOfBirth.max = new Date().getFullYear();
     // « Add » only once the parent checked that they are responsible for the attendance of their child
     const responsibility = document.getElementById("responsibility");
     const participantSubmit = document.getElementById("participant-submit");

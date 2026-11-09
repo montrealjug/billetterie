@@ -29,6 +29,8 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   goes from the check-in (30 min before the first workshop) to the end of the parents' demonstration (2 h 15 after
   the last one), with each child, their workshop and the waiting list. The .ics is served by
   `/bookings/{signature}/calendar/{eventId}.ics`, authorized by the signed personal link.
+- The **year of birth** of a child: from 18 years ago to this year (instead of « 2005 or later »), the same limits on
+  the page and on the server; a refused child gets a clear message (French and English), never the technical one.
 - In « Add a child », the parent checks « I understand that I am booking a seat for my child and that I am
   responsible for their attendance at the workshop » (French and English) before « Add » can be clicked.
 
@@ -193,7 +195,7 @@ sessions*):
 
 ### Tests
 
-226 unit and integration tests, among them the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+227 unit and integration tests, among them the year of birth of a child, the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

@@ -5,11 +5,11 @@ import static org.montrealjug.billetterie.ui.Utils.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailService;
@@ -127,7 +127,8 @@ public class RegistrationController {
     public record ParticipantSubmission(
         @NotBlank String firstName,
         @NotBlank String lastName,
-        @Min(2005) int yearOfBirth,
+        // checked by `registerParticipants`: a child (see `MAX_AGE`)
+        int yearOfBirth,
         @NotNull Long activityId,
         @NotBlank String bookerEmailSignature
     ) {
@@ -233,6 +234,17 @@ public class RegistrationController {
         }
     }
 
+    // the oldest child a parent can register, in years
+    public static final int MAX_AGE = 18;
+
+    // a field left empty: a message for the parent, not the technical one of the validation
+    @ExceptionHandler(org.springframework.web.method.annotation.HandlerMethodValidationException.class)
+    public ResponseEntity<Map<String, String>> invalidSubmission() {
+        return ResponseEntity.badRequest().body(
+            Map.of("message", "Merci de remplir tous les champs. / Please fill in all fields.")
+        );
+    }
+
     @PostMapping("/events/{eventId}/registerParticipants")
     public ResponseEntity<?> registerParticipants(
         @PathVariable Long eventId,
@@ -248,6 +260,23 @@ public class RegistrationController {
 
         if (participantSubs.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"message\":\"No participants provided\"}");
+        }
+        // a child: born in the last MAX_AGE years (the page has the same limits)
+        var thisYear = java.time.LocalDate.now(Event.ZONE).getYear();
+        if (
+            participantSubs.stream().anyMatch(p -> p.yearOfBirth() < thisYear - MAX_AGE || p.yearOfBirth() > thisYear)
+        ) {
+            return ResponseEntity.badRequest().body(
+                Map.of(
+                    "message",
+                    "L'année de naissance doit être entre %d et %d. / The year of birth must be between %d and %d.".formatted(
+                        thisYear - MAX_AGE,
+                        thisYear,
+                        thisYear - MAX_AGE,
+                        thisYear
+                    )
+                )
+            );
         }
 
         Booker booker = bookerRepository
