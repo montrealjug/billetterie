@@ -420,6 +420,50 @@ class RegistrationControllerTest {
     }
 
     @Test
+    void the_confirmation_email_adds_the_event_to_the_calendars_and_the_family_gets_its_ics_file() {
+        var email = "calendar-parent@test.org";
+        createBooker(email, true);
+        var event = createEventWithActivity();
+        var activityId = event.getActivities().getFirst().getId();
+
+        given()
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission("Léa", "Calendrier", 2018, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.OK.value());
+
+        // the confirmation email: the Google, Outlook and .ics buttons
+        verify(emailService, timeout(5000)).sendEmail(emailCaptor.capture());
+        var calendar = emailCaptor.getValue().blocks().get("calendar");
+        assertThat(calendar.html()).contains(
+            "https://calendar.google.com/calendar/render?action=TEMPLATE",
+            "https://outlook.live.com/calendar/0/deeplink/compose",
+            "/bookings/" + SIGNATURE + "/calendar/" + event.getId() + ".ics"
+        );
+
+        var response = given()
+            .when()
+            .get("/bookings/{signature}/calendar/{eventId}.ics", SIGNATURE, event.getId())
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .contentType("text/calendar")
+            .header("Content-Disposition", org.hamcrest.Matchers.containsString("attachment"))
+            .extract()
+            .asString();
+        assertThat(response)
+            .contains("BEGIN:VEVENT", "SUMMARY:Devoxx4Kids Québec", "Léa – ")
+            .doesNotContain(SIGNATURE + "@");
+        // an unknown personal link: nothing
+        given()
+            .when()
+            .get("/bookings/{signature}/calendar/{eventId}.ics", "unknown-signature", event.getId())
+            .then()
+            .statusCode(HttpStatus.NOT_FOUND.value());
+    }
+
+    @Test
     void registerParticipants_should_ignore_a_participant_already_registered_in_the_activity() {
         var email = "register-twice@test.org";
         createBooker(email, true);

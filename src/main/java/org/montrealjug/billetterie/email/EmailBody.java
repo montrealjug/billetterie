@@ -28,6 +28,11 @@ public final class EmailBody {
 
     // a part of an email computed from the data (e.g. the list of the children), in both versions
     public record Block(String html, String plain) {
+        // links side by side, as small buttons in the HTML version
+        public static Block buttons(List<Map.Entry<String, String>> buttons) {
+            return buttonsBlock(buttons);
+        }
+
         // one line per item, as a list in the HTML version
         public static Block list(List<String> items) {
             var html = new StringBuilder("<ul>");
@@ -44,6 +49,31 @@ public final class EmailBody {
                 )
             );
         }
+    }
+
+    // small buttons side by side (the calendars of an event): "Label : url" lines in the plain text
+    private static final String SMALL_BUTTON_STYLE =
+        "display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; background: #ffffff; color: #f0690a; " +
+        "border: 1px solid #f0690a; text-decoration: none; border-radius: 6px; font-size: 14px;";
+
+    static Block buttonsBlock(List<Map.Entry<String, String>> buttons) {
+        var html = new StringBuilder("<div>");
+        var plain = new StringBuilder();
+        for (var button : buttons) {
+            if (!isWebLink(button.getValue())) {
+                continue;
+            }
+            html.append("<a href=\"")
+                .append(HtmlUtils.htmlEscape(button.getValue()))
+                .append("\" target=\"_blank\" style=\"")
+                .append(SMALL_BUTTON_STYLE)
+                .append("\">")
+                .append(HtmlUtils.htmlEscape(button.getKey()))
+                .append("</a>");
+            plain.append(button.getKey()).append(" : ").append(button.getValue()).append('\n');
+        }
+        html.append("</div>");
+        return new Block(html.toString(), plain.toString().stripTrailing());
     }
 
     public record Rendered(String html, String plain) {}

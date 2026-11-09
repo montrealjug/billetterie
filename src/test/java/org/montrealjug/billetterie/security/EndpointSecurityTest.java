@@ -52,6 +52,8 @@ class EndpointSecurityTest {
         "GET /bookings/{signature}/delete",
         "POST /bookings/{signature}/delete",
         "GET /bookings/{signature}/feedback/{eventId}",
+        // the .ics file of a family (confirmation email), authorized by the signed personal link
+        "GET /bookings/{signature}/calendar/{eventId}.ics",
         "POST /bookings/{signature}/feedback/{eventId}",
         "GET /volunteers/{signature}",
         "POST /volunteers/{signature}/participation",

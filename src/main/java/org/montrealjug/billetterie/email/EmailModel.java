@@ -182,7 +182,9 @@ public class EmailModel {
         public List<String> blocks() {
             return switch (this) {
                 case AFTER_BOOKING -> List.of("activities", "activitiesEn");
-                case AFTER_PARTICIPANTS_CHANGES, LAST_REMINDER -> List.of("participants", "participantsEn");
+                case AFTER_PARTICIPANTS_CHANGES -> List.of("participants", "participantsEn", "calendar");
+                case LAST_REMINDER -> List.of("participants", "participantsEn");
+                case PARTICIPANT_UPGRADED -> List.of("calendar");
                 default -> List.of();
             };
         }
@@ -268,6 +270,28 @@ public class EmailModel {
                         .stream()
                         .map(p -> childLine(p, true))
                         .toList()
+                )
+            );
+        }
+
+        // the buttons to add the event to a calendar: Google, Outlook, and the .ics file (Apple and the others)
+        static Optional<EmailBody.Block> calendarBlock(
+            Event event,
+            List<PresentationActivityParticipant> participants,
+            Booker booker,
+            String baseUrl
+        ) {
+            var links = CalendarLinks.of(event, participants, booker, baseUrl);
+            if (links == null) {
+                return Optional.empty();
+            }
+            return Optional.of(
+                EmailBody.Block.buttons(
+                    List.of(
+                        Map.entry("📅 Google Calendar", links.google()),
+                        Map.entry("📅 Outlook", links.outlook()),
+                        Map.entry("📅 Apple / .ics", links.ics())
+                    )
                 )
             );
         }
@@ -535,7 +559,9 @@ public class EmailModel {
 
         @Override
         public Map<String, EmailBody.Block> blocks() {
-            return Email.participantBlocks(participants);
+            var blocks = new HashMap<>(Email.participantBlocks(participants));
+            Email.calendarBlock(event, participants, booker, baseUrl).ifPresent(block -> blocks.put("calendar", block));
+            return blocks;
         }
 
         public String registrationLink() {
@@ -566,6 +592,13 @@ public class EmailModel {
             variables.put("participant", Email.childLine(participant, false));
             variables.put("participantEn", Email.childLine(participant, true));
             return variables;
+        }
+
+        @Override
+        public Map<String, EmailBody.Block> blocks() {
+            return Email.calendarBlock(event, List.of(participant), booker, baseUrl)
+                .map(block -> Map.of("calendar", block))
+                .orElse(Map.of());
         }
 
         public String registrationLink() {
