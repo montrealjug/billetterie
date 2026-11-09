@@ -207,10 +207,18 @@ content = @`
                 <label for="yearOfBirth" class="block text-sm text-gray-700">Année de naissance / Year of birth</label>
                 <input type="number" id="yearOfBirth" name="yearOfBirth" min="2000" class="border border-gray-300 rounded px-3 py-2 w-full" required>
             </div>
+            <%-- the parent agrees before booking: the « Add » button stays disabled until it is checked --%>
+            <label class="flex items-start gap-2 rounded border border-orange-200 bg-orange-50 p-2 text-sm text-gray-800 cursor-pointer">
+                <input type="checkbox" id="responsibility" name="responsibility" required class="mt-0.5 size-4 shrink-0 accent-orange-600 cursor-pointer">
+                <span>
+                    Je comprends que je réserve une place pour mon enfant et que je suis responsable de sa présence à l'atelier.
+                    <span class="block text-gray-600">I understand that I am booking a seat for my child and that I am responsible for their attendance at the workshop.</span>
+                </span>
+            </label>
             <p id="participant-error" class="text-red-600 text-sm hidden"></p>
             <div class="flex justify-end gap-2">
                 <button type="button" data-close-modal class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded hover:bg-gray-300 focus:outline-none focus:ring">Annuler / Cancel</button>
-                <button type="submit" class="bg-d4k-orange text-white font-semibold px-3 py-1.5 rounded hover:opacity-80 focus:outline-none focus:ring focus:ring-orange-300">Ajouter / Add</button>
+                <button type="submit" id="participant-submit" disabled class="bg-d4k-orange text-white font-semibold px-3 py-1.5 rounded hover:opacity-80 focus:outline-none focus:ring focus:ring-orange-300 disabled:opacity-40 disabled:cursor-not-allowed">Ajouter / Add</button>
             </div>
         </form>
     </div>
@@ -255,12 +263,18 @@ content = @`
     const participantForm = document.getElementById("participant-form");
     const participantError = document.getElementById("participant-error");
     participantForm.yearOfBirth.max = new Date().getFullYear();
+    // « Add » only once the parent checked that they are responsible for the attendance of their child
+    const responsibility = document.getElementById("responsibility");
+    const participantSubmit = document.getElementById("participant-submit");
+    const updateParticipantSubmit = () => { participantSubmit.disabled = !responsibility.checked; };
+    responsibility.addEventListener("change", updateParticipantSubmit);
 
     document.querySelectorAll("[data-add-child]:not([disabled])").forEach(button =>
         button.addEventListener("click", () => {
             const card = button.closest("article");
             currentActivityId = Number(card.dataset.activityId);
             participantForm.reset();
+            updateParticipantSubmit();
             participantError.classList.add("hidden");
             participantModal.querySelector("[data-modal-activity]").textContent = card.querySelector("h4").innerText.trim();
             openModal(participantModal);
@@ -273,6 +287,9 @@ content = @`
         const firstName = participantForm.firstName.value.trim();
         const lastName = participantForm.lastName.value.trim();
         const yearOfBirth = parseInt(participantForm.yearOfBirth.value);
+        if (!responsibility.checked) {
+            return;
+        }
         if (!firstName || !lastName || !yearOfBirth) {
             showError(participantError, "Merci de remplir tous les champs. / Please fill in all fields.");
             return;

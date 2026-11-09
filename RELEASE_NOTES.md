@@ -22,6 +22,8 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   in French / English tabs, the workshops by morning and afternoon. On each workshop: the seats, « Add a child », the
   parent's children (to remove); the added children are marked « to save » until « Save registrations », and leaving
   the page before asks first.
+- In « Add a child », the parent checks « I understand that I am booking a seat for my child and that I am
+  responsible for their attendance at the workshop » (French and English) before « Add » can be clicked.
 
 ### Events board (admins)
 
@@ -169,7 +171,7 @@ sessions*):
 
 ### Tests
 
-216 unit and integration tests, among them the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+217 unit and integration tests, among them the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

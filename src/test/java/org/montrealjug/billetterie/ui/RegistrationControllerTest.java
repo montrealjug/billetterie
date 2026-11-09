@@ -305,6 +305,28 @@ class RegistrationControllerTest {
     }
 
     @Test
+    void the_booking_page_asks_the_parent_to_agree_before_adding_a_child() {
+        createBooker("agreeing-parent@test.org", true);
+        getOrCreateActiveEvent();
+
+        var page = given()
+            .pathParam("signature", SIGNATURE)
+            .when()
+            .get("/bookings/{signature}")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .extract()
+            .asString();
+
+        // the « Add » button of the popup stays disabled until the box is checked
+        assertThat(page).contains(
+            "id=\"responsibility\" name=\"responsibility\" required",
+            "je suis responsable de sa présence à l'atelier",
+            "id=\"participant-submit\" disabled"
+        );
+    }
+
+    @Test
     void startBooking_should_not_update_validationTime_if_already_set() {
         // create an already validated Booker
         var email = "start-booking@test.org";
