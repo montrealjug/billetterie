@@ -36,9 +36,12 @@ public class EmailTemplatesController {
     static final Map<EmailType, String> DESCRIPTIONS = Map.ofEntries(
         Map.entry(
             EmailType.AFTER_REGISTRATION,
-            "Sent when a new booker registers their email: link to validate and book."
+            "Sent when a new parent clicks Register: its button confirms their email and opens the page to register their children."
         ),
-        Map.entry(EmailType.RETURNING_BOOKER, "Sent when a known booker comes back: link to book."),
+        Map.entry(
+            EmailType.RETURNING_BOOKER,
+            "Sent when a known parent clicks Register again: its button opens their page to register their children."
+        ),
         Map.entry(EmailType.AFTER_BOOKING, "Booking confirmation."),
         Map.entry(
             EmailType.AFTER_PARTICIPANTS_CHANGES,

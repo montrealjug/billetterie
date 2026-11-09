@@ -9,6 +9,13 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 
 - Redesigned home page: the event description in **French / English tabs** (instead of both one after the other).
 - The workshops listed by **morning** and **afternoon**.
+- The **registration email** says what it is for: the children are not registered yet, and its button
+  « Inscrire mes enfants / Register my children » opens the page to choose their workshops (not just « confirm your
+  email »); keep it to come back later. Same for returning parents. Both stay editable in the Emails page.
+- The **page of a parent** (opened with that button) has the look of the home page: the event header, the description
+  in French / English tabs, the workshops by morning and afternoon. On each workshop: the seats, « Add a child », the
+  parent's children (to remove); the added children are marked « to save » until « Save registrations », and leaving
+  the page before asks first.
 
 ### Events board (admins)
 
@@ -147,7 +154,7 @@ sessions*):
 
 ### Tests
 
-208 unit and integration tests, among them the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+209 unit and integration tests, among them the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.

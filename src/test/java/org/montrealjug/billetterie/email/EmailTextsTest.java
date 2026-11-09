@@ -127,6 +127,17 @@ class EmailTextsTest {
     }
 
     @Test
+    void the_registration_email_says_it_is_to_register_the_children() {
+        var defaults = EmailTemplateService.defaults(messageSource, EmailType.AFTER_REGISTRATION);
+
+        // not only "confirm your email": the button is the way to register the children
+        assertThat(defaults.subject()).contains("inscrivez vos enfants", "register your children");
+        assertThat(defaults.body())
+            .contains("[Inscrire mes enfants]({link})", "[Register my children]({link})")
+            .contains("ne sont pas encore inscrits", "are not registered yet");
+    }
+
+    @Test
     void write_should_send_the_volunteer_message_with_its_own_subject_and_body() {
         var writer = new EmailWriter(templateEngine, messageSource);
         var volunteer = new Volunteer();

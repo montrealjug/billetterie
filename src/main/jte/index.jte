@@ -41,17 +41,7 @@ content = @`
                 </div>
             </div>
 
-            <%-- the description must be read by the parents: always visible, readable --%>
-            <div class="bg-white rounded-lg border-l-4 border-d4k-orange shadow-sm">
-                <%-- language tabs, shown by the script below when the description has a "[English]" part --%>
-                <div id="description-tabs" class="hidden gap-1 px-4 pt-3 md:px-6 border-b border-gray-200" role="tablist">
-                    <button type="button" role="tab" data-description-lang="fr" class="px-3 py-1.5 text-sm font-semibold border-b-2 -mb-px">Français</button>
-                    <button type="button" role="tab" data-description-lang="en" class="px-3 py-1.5 text-sm font-semibold border-b-2 -mb-px">English</button>
-                </div>
-                <div id="event-description" class="event-description p-4 md:p-6 text-gray-800 leading-relaxed">
-                    $unsafe{event.description()}
-                </div>
-            </div>
+            @template.layouts.event_description(description = event.description())
 
             <%-- workshops, morning then afternoon --%>
             @template.layouts.activity_section(icon = "☀️", label = "Matin / Morning", activities = morning,
@@ -66,10 +56,12 @@ content = @`
             </button>
         </div>
         <div id="success-registration-message" class="md:mt-4 p-4 bg-green-100 text-green-700 rounded-md hidden">
-            You have successfully registered your email address, please check your inbox and click on the verification link to register your kids to the activities
+            📧 Vérifiez vos courriels : cliquez sur « Inscrire mes enfants » dans le courriel que nous venons d'envoyer pour choisir les ateliers de vos enfants (ils ne sont pas encore inscrits).<br>
+            📧 Check your inbox: click « Register my children » in the email we just sent to choose the workshops of your children (they are not registered yet).
         </div>
         <div id="success-returning-message" class="md:mt-4 p-4 bg-green-100 text-green-700 rounded-md hidden">
-            We've sent you an email to finish the registration, please check your inbox and click on the registration link to register your kids to the activities
+            📧 Vérifiez vos courriels : cliquez sur « Inscrire mes enfants » dans le courriel que nous venons d'envoyer pour choisir ou modifier les ateliers de vos enfants.<br>
+            📧 Check your inbox: click « Register my children » in the email we just sent to choose or change the workshops of your children.
         </div>
     </div>
     @else
@@ -79,54 +71,6 @@ content = @`
     @endif
 </div>
 <script>
-    // the description is written in French, then in English after a "[English]" paragraph: one tab per language
-    (function () {
-        const description = document.getElementById("event-description");
-        const tabs = document.getElementById("description-tabs");
-        if (!description || !tabs) return;
-        const blocks = Array.from(description.children);
-        const ENGLISH = /^\[\s*(english|anglais)\s*\]/i;
-        const FRENCH = /^\[\s*(fran[cç]ais|french)\s*\]/i;
-        const marker = (element, pattern) => pattern.test(element.textContent.trim());
-        // the marker ("[English] English version") is replaced by the tabs: remove it, keep the text that follows
-        function removeMarker(element) {
-            const first = element.firstElementChild;
-            if (first && /^\[/.test(first.textContent.trim()) && element.textContent.trim().startsWith(first.textContent.trim())) {
-                const next = first.nextSibling;
-                first.remove();
-                if (next && next.nodeName === "BR") next.remove();
-            }
-            if (!element.textContent.trim()) element.remove();
-        }
-        const englishStart = blocks.findIndex(element => marker(element, ENGLISH));
-        if (englishStart <= 0) return; // no English part: everything stays visible
-        const parts = { fr: document.createElement("div"), en: document.createElement("div") };
-        blocks.forEach((element, index) => {
-            (index < englishStart ? parts.fr : parts.en).appendChild(element);
-            if (index === englishStart || marker(element, FRENCH)) removeMarker(element);
-        });
-        description.append(parts.fr, parts.en);
-        const buttons = tabs.querySelectorAll("[data-description-lang]");
-        function show(lang) {
-            parts.fr.hidden = lang !== "fr";
-            parts.en.hidden = lang !== "en";
-            buttons.forEach(button => {
-                const active = button.dataset.descriptionLang === lang;
-                button.setAttribute("aria-selected", active);
-                button.classList.toggle("border-d4k-orange", active);
-                button.classList.toggle("text-d4k-orange", active);
-                button.classList.toggle("border-transparent", !active);
-                button.classList.toggle("text-gray-500", !active);
-            });
-            try { localStorage.setItem("description-lang", lang); } catch (e) { /* private mode */ }
-        }
-        buttons.forEach(button => button.addEventListener("click", () => show(button.dataset.descriptionLang)));
-        let initial = null;
-        try { initial = localStorage.getItem("description-lang"); } catch (e) { /* private mode */ }
-        show(initial === "fr" || initial === "en" ? initial : (navigator.language || "fr").toLowerCase().startsWith("en") ? "en" : "fr");
-        tabs.classList.remove("hidden");
-        tabs.classList.add("flex");
-    })();
 
     function displayRegistrationModal() {
         // Create the modal elements

@@ -1,16 +1,20 @@
 Bonjour booker-firstName booker-lastName,
 
-Merci de votre intérêt pour notre prochain événement ! Si c'est bien vous qui souhaitez réserver une activité, utilisez ce lien :
+Merci de votre intérêt pour notre prochain événement ! Ce bouton ouvre votre page d'inscription : vous y choisissez les ateliers de chacun de vos enfants, ou voyez et modifiez leurs inscriptions.
 Inscrire mes enfants : https://billetterie.test/bookings/signature
 
-Vous pourrez inscrire votre(vos) enfant(s) aux différentes activités du prochain événement.
+Gardez ce courriel : le même bouton vous permet de revenir plus tard voir ou modifier vos inscriptions (aucun mot de passe n'est nécessaire).
+Si vous n'avez rien demandé, ignorez simplement ce message.
+
 L'équipe Devoxx4Kids Québec
 
 ---
 Hi booker-firstName booker-lastName,
 
-Thanks for your interest in our next event! If it was you who wanted to book an activity, use this link:
-Book for my children : https://billetterie.test/bookings/signature
+Thanks for your interest in our next event! This button opens your registration page: choose the workshops of each of your children there, or see and change their registrations.
+Register my children : https://billetterie.test/bookings/signature
 
-You'll be able to book activities for your child(ren).
+Keep this email: the same button brings you back later to see or change your registrations (no password needed).
+If you did not ask for anything, just ignore this message.
+
 The Devoxx4Kids Québec team
