@@ -86,7 +86,7 @@
         @if(!withoutWorkshop.isEmpty())
             <section class="mt-6 p-3 rounded bg-yellow-50 border border-yellow-200">
                 <h3 class="text-sm font-semibold text-yellow-900">Coming without workshop (${withoutWorkshop.size()})</h3>
-                <p class="text-xs text-gray-600 mb-1">Choose their workshop for this event below, or their default workshop on the Volunteers page.</p>
+                <p class="text-xs text-gray-600 mb-1">Choose their workshop for this event below (unfold « Workshop of each volunteer »), or their default workshop on the Volunteers page.</p>
                 <p class="text-sm text-gray-800">
                     @for(var entry : ForSupport.of(withoutWorkshop))
                         ${entry.get().getFullName()}@if(!entry.isLast()), @endif
@@ -97,10 +97,17 @@
 
         @if(!assignments.isEmpty())
             <%-- the workshop of each volunteer for this event: the default one, unless an admin moves them --%>
-            <section class="mt-6" id="assignments">
-                <h3 class="text-sm font-semibold text-gray-700">Workshop of each volunteer at this event</h3>
-                <p class="text-xs text-gray-600 mb-2">A change here is for this event only: the default workshop of the volunteer (Volunteers page) stays the same. Their feedback goes with the workshop where they were.</p>
-                <ul class="divide-y divide-gray-200 border-y border-gray-200">
+            <%-- folded: unfolded when needed (and again after a change, which reloads the page) --%>
+            <details class="group mt-6 rounded-md border border-gray-200 bg-white" id="assignments">
+                <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden hover:bg-gray-50 rounded-md">
+                    <span class="text-sm font-semibold text-gray-700">Workshop of each volunteer at this event
+                        <span class="font-normal text-gray-500">· ${assignments.size()} volunteer(s)@if(!movedIds.isEmpty()) · <span class="text-blue-700">${movedIds.size()} moved for this event</span>@endif</span>
+                    </span>
+                    <span class="text-gray-500 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">▼</span>
+                </summary>
+                <div class="px-3 pb-2 border-t border-gray-200">
+                <p class="text-xs text-gray-600 my-2">A change here is for this event only: the default workshop of the volunteer (Volunteers page) stays the same. Their feedback goes with the workshop where they were.</p>
+                <ul class="divide-y divide-gray-200 border-t border-gray-200">
                     @for(VolunteerParticipation assignment : assignments)
                         !{var volunteer = assignment.getVolunteer(); }
                         !{var defaultType = volunteer.getDefaultWorkshopType(); }
@@ -122,7 +129,8 @@
                         </li>
                     @endfor
                 </ul>
-            </section>
+                </div>
+            </details>
         @endif
 
         <section class="mt-6">
@@ -154,6 +162,19 @@
 </div>
 
 <script>
+    // folded by default; unfolded again only right after a change (the page reloads once), not on later visits
+    const REOPEN = "billetterie.assignments.reopen";
+    try {
+        if (sessionStorage.getItem(REOPEN)) {
+            sessionStorage.removeItem(REOPEN);
+            const section = document.getElementById("assignments");
+            section?.setAttribute("open", "");
+            section?.scrollIntoView({ block: "start" });
+        }
+    } catch (e) { /* no storage: stays folded */ }
+    if (location.hash === "#assignments") {
+        history.replaceState(null, "", location.pathname + location.search);
+    }
     // the workshop of a volunteer for this event only; the cards above are counted again
     document.querySelectorAll("[data-event-workshop]").forEach(select => {
         let previous = select.value;
@@ -166,7 +187,7 @@
                     body: JSON.stringify({ workshopType: select.value === "" ? null : select.value }),
                 });
                 if (!response.ok) throw new Error("HTTP " + response.status);
-                location.hash = "assignments";
+                try { sessionStorage.setItem(REOPEN, "1"); } catch (e) { /* stays folded after the reload */ }
                 location.reload();
             } catch (error) {
                 console.error("Error while saving the workshop:", error);
