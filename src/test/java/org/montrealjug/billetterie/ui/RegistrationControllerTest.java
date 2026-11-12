@@ -530,14 +530,20 @@ class RegistrationControllerTest {
             .statusCode(HttpStatus.BAD_REQUEST.value())
             .body(
                 "message",
-                equalTo(
-                    "L'année de naissance doit être entre %d et %d. / The year of birth must be between %d and %d.".formatted(
-                        thisYear - 18,
-                        thisYear,
-                        thisYear - 18,
-                        thisYear
-                    )
-                )
+                equalTo("L'année de naissance doit être entre %d et %d.".formatted(thisYear - 18, thisYear))
+            );
+        // in the language of the page (the fetch carries the `lang` cookie)
+        given()
+            .cookie("lang", "en")
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission("Grown", "Up", thisYear - 26, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body(
+                "message",
+                equalTo("The year of birth must be between %d and %d.".formatted(thisYear - 18, thisYear))
             );
         given()
             .contentType(ContentType.JSON)
@@ -546,7 +552,7 @@ class RegistrationControllerTest {
             .post("/events/{eventId}/registerParticipants", event.getId())
             .then()
             .statusCode(HttpStatus.BAD_REQUEST.value())
-            .body("message", equalTo("Merci de remplir tous les champs. / Please fill in all fields."));
+            .body("message", equalTo("Merci de remplir tous les champs."));
         // the booking page has the same limits
         var page = given().pathParam("signature", SIGNATURE).get("/bookings/{signature}").then().extract().asString();
         assertThat(page).contains("min=\"" + (thisYear - 18) + "\" max=\"" + thisYear + "\"");

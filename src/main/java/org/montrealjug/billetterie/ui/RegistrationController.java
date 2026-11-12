@@ -240,9 +240,7 @@ public class RegistrationController {
     // a field left empty: a message for the parent, not the technical one of the validation
     @ExceptionHandler(org.springframework.web.method.annotation.HandlerMethodValidationException.class)
     public ResponseEntity<Map<String, String>> invalidSubmission() {
-        return ResponseEntity.badRequest().body(
-            Map.of("message", "Merci de remplir tous les champs. / Please fill in all fields.")
-        );
+        return ResponseEntity.badRequest().body(Map.of("message", I18n.t("form.allFields")));
     }
 
     @PostMapping("/events/{eventId}/registerParticipants")
@@ -269,12 +267,7 @@ public class RegistrationController {
             return ResponseEntity.badRequest().body(
                 Map.of(
                     "message",
-                    "L'année de naissance doit être entre %d et %d. / The year of birth must be between %d and %d.".formatted(
-                        thisYear - MAX_AGE,
-                        thisYear,
-                        thisYear - MAX_AGE,
-                        thisYear
-                    )
+                    I18n.t("form.yearOfBirth", String.valueOf(thisYear - MAX_AGE), String.valueOf(thisYear))
                 )
             );
         }

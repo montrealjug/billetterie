@@ -1,3 +1,4 @@
+@import org.montrealjug.billetterie.ui.I18n
 @import org.montrealjug.billetterie.entity.ActivityParticipant
 @import org.montrealjug.billetterie.ui.PresentationEvent
 @import org.montrealjug.billetterie.ui.PresentationActivity
@@ -34,7 +35,7 @@ content = @`
                         <h2 class="text-lg font-semibold text-gray-700">${event.title()}</h2>
                         <p class="mt-1">${Utils.DATE_FORMAT.format(event.date())}</p>
                         <p class="mt-1 text-sm md:text-base">
-                            <span class="font-semibold text-gray-700">Lieu / Location:&nbsp;</span>
+                            <span class="font-semibold text-gray-700">${I18n.t("checkin.location")}:&nbsp;</span>
                             <span>${event.location()}</span>
                         </p>
                     </div>
