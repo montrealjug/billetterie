@@ -5,6 +5,21 @@
 A big release for the event day: the volunteers get their own accounts and space, the admins get a redesigned
 events board, email tools, data and print pages, and the sign in follows the OWASP recommendations.
 
+### One language at a time (French or English)
+
+- The public pages (home, page of a parent, presence confirmation, feedback, volunteer pages, sign in) are in
+  **one language**: an **FR / EN** switch in the header, kept in a cookie; else the language of the browser if it is
+  English; else French. The texts of the site are in `ui.properties` (French) and `ui_en.properties` (English).
+- The **events and workshops** have a French and an English **title** and **description** (new columns `title_en`,
+  `description_en`): the edit forms have both; without English, the English pages show the French text.
+- **At the first start** of this version, the old « Français / English » texts are split once into the two languages
+  (the « / » of the titles, the « [English] » line or the French then English paragraphs of the descriptions).
+  What can only be guessed stays in French and is listed **« to check »** at the top of the Events page, with a link
+  to each form; saving the form removes it. **Back up the database before deploying.**
+- The **emails** stay in French and English for now (the titles « Français / English »).
+- The **Emails** page is grouped by moment (Parents: registration, before the event, after the event; Volunteers;
+  Expenses), each email marked **auto** (sent by the site) or **admin** (sent from a button).
+
 ### Home page (parents)
 
 - Redesigned home page: the event description in **French / English tabs** (instead of both one after the other).
