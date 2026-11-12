@@ -154,7 +154,7 @@ class BookerAttendanceTest {
     void a_child_on_the_waiting_list_has_nothing_to_confirm() {
         var link = "/bookings/" + waiting.getEmailSignature() + "/attendance/" + event.getId();
         assertThat(given().get(link).then().statusCode(200).extract().asString())
-            .contains("Waiting list: nothing to confirm")
+            .contains("rien à confirmer")
             .doesNotContain("name=\"children\"", "id=\"attendance-submit\"");
         given().redirects().follow(false).post(link).then().statusCode(302);
         assertThat(

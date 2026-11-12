@@ -1,10 +1,12 @@
+@import org.montrealjug.billetterie.ui.I18n
 @import gg.jte.Content
 
 @param String title
 @param Content content
 
 <!DOCTYPE html>
-<html lang="en">
+<%-- the language of the page (see I18n); data-show-lang: the « French / English » contents show one part --%>
+<html lang="${I18n.lang()}" data-show-lang="${I18n.lang()}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -44,6 +46,11 @@
         />
     </a>
     <p class="font-bold py-2 md:p-4 text-sm text-shadow-xs md:grow-1 md:text-2xl lg:text-3xl">Billetterie Devoxx4Kids Québec</p>
+    <%-- the language of the site: one at a time --%>
+    <nav class="flex items-center gap-1 text-sm font-semibold md:absolute md:top-8 md:right-28 absolute top-24 right-20" aria-label="${I18n.t("layout.language")}">
+        <a href="?lang=fr" lang="fr" class="px-2 py-1 rounded-md border-2 border-white ${I18n.isEnglish() ? "hover:bg-white hover:text-d4k-orange" : "bg-white text-d4k-orange"}">FR</a>
+        <a href="?lang=en" lang="en" class="px-2 py-1 rounded-md border-2 border-white ${I18n.isEnglish() ? "bg-white text-d4k-orange" : "hover:bg-white hover:text-d4k-orange"}">EN</a>
+    </nav>
     <!-- TODO: remove admin link -->
     <a class="inline-block absolute top-24 right-2 md:top-8 md:p-2 text-xs shadow-2xs font-semibold p-1 rounded-md border-2 border-white hover:bg-white hover:text-d4k-orange md:text-xl"
        href="/admin/events">Admin</a>
@@ -54,8 +61,8 @@
 <footer class="bg-white p-2 flex justify-between items-center text-gray-500 text-xs md:p-4 md:text-sm">
     <span>&copy;&nbsp;${java.time.LocalDate.now().getYear()}&nbsp;Devoxx4Kids Québec</span>
     <ul class="flex flex-col text-right">
-        <li><a href="#">Privacy Policy</a></li>
-        <li><a href="#">Terms and Conditions</a></li>
+        <li><a href="#">${I18n.t("layout.privacy")}</a></li>
+        <li><a href="#">${I18n.t("layout.terms")}</a></li>
     </ul>
 </footer>
 </body>

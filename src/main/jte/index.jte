@@ -1,3 +1,4 @@
+@import org.montrealjug.billetterie.ui.I18n
 @import org.montrealjug.billetterie.ui.PresentationEvent
 @import org.montrealjug.billetterie.ui.PresentationActivity
 @import org.montrealjug.billetterie.ui.Utils
@@ -37,33 +38,47 @@ content = @`
             @template.layouts.event_description(description = event.description())
 
             <%-- workshops, morning then afternoon --%>
-            @template.layouts.activity_section(icon = "☀️", label = "Matin / Morning", activities = morning,
+            @template.layouts.activity_section(icon = "☀️", label = I18n.t("period.morning"), activities = morning,
                 sectionClass = "bg-amber-50 border-amber-300", badgeClass = "bg-amber-100 text-amber-900")
-            @template.layouts.activity_section(icon = "🌇", label = "Après-midi / Afternoon", activities = afternoon,
+            @template.layouts.activity_section(icon = "🌇", label = I18n.t("period.afternoon"), activities = afternoon,
                 sectionClass = "bg-indigo-50 border-indigo-300", badgeClass = "bg-indigo-100 text-indigo-900")
         </div>
         <div class="flex justify-end pt-2 pr-2 md:pr-0 md:pt-4 lg:pt-8">
             <button id="register-button" onclick="displayRegistrationModal()"
                     class="bg-d4k-orange text-white px-3 py-2 rounded border hover:opacity-80 focus:outline-none focus:ring focus:ring-orange-300">
-                Register
+                ${I18n.t("home.register")}
             </button>
         </div>
         <div id="success-registration-message" class="md:mt-4 p-4 bg-green-100 text-green-700 rounded-md hidden">
-            📧 Vérifiez vos courriels : cliquez sur « Inscrire mes enfants » dans le courriel que nous venons d'envoyer pour choisir les ateliers de vos enfants (ils ne sont pas encore inscrits).<br>
-            📧 Check your inbox: click « Register my children » in the email we just sent to choose the workshops of your children (they are not registered yet).
+            ${I18n.t("home.registered")}
         </div>
         <div id="success-returning-message" class="md:mt-4 p-4 bg-green-100 text-green-700 rounded-md hidden">
-            📧 Vérifiez vos courriels : cliquez sur « Inscrire mes enfants » dans le courriel que nous venons d'envoyer pour choisir ou modifier les ateliers de vos enfants.<br>
-            📧 Check your inbox: click « Register my children » in the email we just sent to choose or change the workshops of your children.
+            ${I18n.t("home.returning")}
         </div>
     </div>
     @else
     <div class="bg-white p-8 rounded shadow-md w-full max-w-4xl">
-        There is no event planned currently
+        ${I18n.t("home.noEvent")}
     </div>
     @endif
 </div>
 <script>
+    // the texts of the registration popup, in the language of the page (the html of the popup is built below)
+    const T = {
+        register: "${I18n.t("home.register")}",
+        firstTime: "${I18n.t("home.firstTime")}",
+        email: "${I18n.t("form.email")}",
+        firstName: "${I18n.t("form.firstName")}",
+        lastName: "${I18n.t("form.lastName")}",
+        confirmEmail: "${I18n.t("form.confirmEmail")}",
+        cancel: "${I18n.t("form.cancel")}",
+        submit: "${I18n.t("form.submit")}",
+        noEmail: "${I18n.t("home.noEmail")}",
+        allFields: "${I18n.t("form.allFields")}",
+        emailsDiffer: "${I18n.t("home.emailsDiffer")}",
+        failed: "${I18n.t("home.failed")}",
+        error: "${I18n.t("form.error")}",
+    };
 
     function displayRegistrationModal() {
         // Create the modal elements
@@ -73,21 +88,21 @@ content = @`
         @raw
         modal.innerHTML = `
         <div class="bg-white rounded-lg shadow-md p-6 w-96">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">Register</h2>
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">${T.register}</h2>
             <p id="first-registration-message" class="text-gray-800 text-sm mb-4 hidden">
-              You're registering for the first time, please let us know a little more about yourself
+              ${T.firstTime}
             </p>
             <form id="registration-form" class="space-y-4">
                 <fieldset>
                     <div>
-                        <label for="email" class="block text-gray-700">Email</label>
+                        <label for="email" class="block text-gray-700">${T.email}</label>
                         <input type="email" id="email" name="email" class="border border-gray-300 rounded px-3 py-2 w-full" required>
                     </div>
                 </fieldset>
                 <p id="error-message" class="text-red-500 text-sm hidden"></p>
                 <div class="flex justify-end gap-2">
-                    <button type="button" onclick="closeModal()" class="bg-gray-300 text-gray-700 px-3 py-1 rounded hover:bg-gray-400 focus:outline-none focus:ring">Cancel</button>
-                    <button type="submit" class="bg-d4k-orange text-white px-3 py-1 rounded hover:opacity-80 focus:outline-none focus:ring focus:ring-orange-300">Submit</button>
+                    <button type="button" onclick="closeModal()" class="bg-gray-300 text-gray-700 px-3 py-1 rounded hover:bg-gray-400 focus:outline-none focus:ring">${T.cancel}</button>
+                    <button type="submit" class="bg-d4k-orange text-white px-3 py-1 rounded hover:opacity-80 focus:outline-none focus:ring focus:ring-orange-300">${T.submit}</button>
                 </div>
             </form>
         </div>
@@ -111,19 +126,19 @@ content = @`
         @raw
         fieldSet.innerHTML = `
         <div>
-            <label for="first-name" class="block text-gray-700">First Name</label>
+            <label for="first-name" class="block text-gray-700">${T.firstName}</label>
             <input type="text" id="first-name" name="firstName" class="border border-gray-300 rounded px-3 py-2 w-full" required>
         </div>
         <div>
-            <label for="last-name" class="block text-gray-700">Last Name</label>
+            <label for="last-name" class="block text-gray-700">${T.lastName}</label>
             <input type="text" id="last-name" name="lastName" class="border border-gray-300 rounded px-3 py-2 w-full" required>
         </div>
         <div>
-            <label for="email" class="block text-gray-700">Email</label>
+            <label for="email" class="block text-gray-700">${T.email}</label>
             <input type="email" id="email" name="email" class="border border-gray-300 rounded px-3 py-2 w-full" required>
         </div>
         <div>
-            <label for="confirm-email" class="block text-gray-700">Confirm Email</label>
+            <label for="confirm-email" class="block text-gray-700">${T.confirmEmail}</label>
             <input type="email" id="confirm-email" name="confirmEmail" class="border border-gray-300 rounded px-3 py-2 w-full" required>
         </div>
         `;
@@ -147,7 +162,7 @@ content = @`
     async function checkReturningBooker(form, errorMessage) {
         const email = form.email.value.trim();
         if (!email) {
-            errorMessage.textContent = "Please provide an email address.";
+            errorMessage.textContent = T.noEmail;
             errorMessage.classList.remove("hidden");
             return;
         }
@@ -168,13 +183,13 @@ content = @`
                     break;
                 default:
                     console.error("unexpected status code: " + response.status);
-                    errorMessage.textContent = "An error occurred. Please try again.";
+                    errorMessage.textContent = T.error;
                     errorMessage.classList.remove("hidden");
                     break;
             }
         } catch (error) {
             console.error("Error during registration:", error);
-            errorMessage.textContent = "An error occurred. Please try again.";
+            errorMessage.textContent = T.error;
             errorMessage.classList.remove("hidden");
         }
     }
@@ -187,12 +202,12 @@ content = @`
         const confirmEmail = form.confirmEmail.value.trim();
         // Validate inputs
         if (!firstName || !lastName || !email || !confirmEmail) {
-            errorMessage.textContent = "Please fill in all fields.";
+            errorMessage.textContent = T.allFields;
             errorMessage.classList.remove("hidden");
             return;
         }
         if (email !== confirmEmail) {
-            errorMessage.textContent = "Emails do not match.";
+            errorMessage.textContent = T.emailsDiffer;
             errorMessage.classList.remove("hidden");
             return;
         }
@@ -209,12 +224,12 @@ content = @`
                 onRegistrationCompleted("registration");
             } else {
                 const errorData = await response.json();
-                errorMessage.textContent = errorData.message || "Registration failed.";
+                errorMessage.textContent = errorData.message || T.failed;
                 errorMessage.classList.remove("hidden");
             }
         } catch (error) {
             console.error("Error during registration:", error);
-            errorMessage.textContent = "An error occurred. Please try again.";
+            errorMessage.textContent = T.error;
             errorMessage.classList.remove("hidden");
         }
     }

@@ -613,7 +613,7 @@ class RegistrationControllerTest {
             .extract()
             .asString();
 
-        assertThat(html).contains("has been deleted from our system");
+        assertThat(html).contains("a été supprimée de notre système");
         assertFalse(bookerRepository.existsById("delete-me@test.org"));
     }
 
@@ -638,7 +638,7 @@ class RegistrationControllerTest {
             .extract()
             .asString();
 
-        assertThat(html).contains("can't be deleted");
+        assertThat(html).contains("ne peut pas être supprimée");
         assertTrue(bookerRepository.existsById("delete-registered@test.org"));
     }
 
@@ -652,7 +652,7 @@ class RegistrationControllerTest {
             .extract()
             .asString();
 
-        assertThat(html).contains("doesn't exist (anymore) in our system");
+        assertThat(html).contains("(ou plus) dans notre système");
     }
 
     private Event createEventWithActivity() {

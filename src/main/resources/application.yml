@@ -32,6 +32,8 @@ spring:
     # if `on`, the app will fail to launch if the connection to the SMTP server fails
     test-connection: off
   messages:
+    # messages: the default texts of the emails; ui (and ui_en): the texts of the public pages (see I18n)
+    basename: messages,ui
     fallback-to-system-locale: false
   mvc:
     static-path-pattern: /static/**

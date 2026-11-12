@@ -58,7 +58,7 @@ public class SecurityTest {
             .get("/admin/login?error")
             .then()
             .statusCode(200)
-            .body(org.hamcrest.Matchers.containsString("Wrong username or password"));
+            .body(org.hamcrest.Matchers.containsString("Identifiant ou mot de passe incorrect"));
     }
 
     @Test
@@ -92,7 +92,7 @@ public class SecurityTest {
             .get("/admin/login?locked")
             .then()
             .statusCode(200)
-            .body(org.hamcrest.Matchers.containsString("Too many attempts"));
+            .body(org.hamcrest.Matchers.containsString("réessayez dans 15 minutes"));
     }
 
     @ParameterizedTest

@@ -1,3 +1,4 @@
+@import org.montrealjug.billetterie.ui.I18n
 @import java.util.List
 @import org.montrealjug.billetterie.entity.Activity.RegistrationStatus
 @import org.montrealjug.billetterie.ui.PresentationActivity
@@ -13,7 +14,7 @@
 @if(!activities.isEmpty())
     <section class="rounded-lg border-2 ${sectionClass} p-3 md:p-4">
         <h3 class="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-gray-900 mb-3">
-            <span>${icon} ${label}</span>
+            <span>${label}</span>
             <span class="text-sm font-semibold px-2 py-0.5 rounded ${badgeClass}">
                 ${Utils.TIME_FORMAT.format(activities.getFirst().time())}@if(!activities.getFirst().time().equals(activities.getLast().time())) – ${Utils.TIME_FORMAT.format(activities.getLast().time())}@endif
             </span>
@@ -34,19 +35,19 @@
                             <time class="shrink-0 text-lg font-bold text-gray-900">${Utils.TIME_FORMAT.format(activity.time())}</time>
                             @if(activity.registrationStatus() == RegistrationStatus.OPEN)
                                 <span class="text-xs font-semibold px-2 py-0.5 rounded bg-green-100 text-green-800 text-right">
-                                    ${activity.maxParticipants() - activity.participants().size()} place(s) / seat(s) left
+                                    ${I18n.t("workshop.seatsLeft", activity.maxParticipants() - activity.participants().size())}
                                 </span>
                             @elseif(activity.registrationStatus() == RegistrationStatus.WAITING_LIST)
                                 <span class="text-xs font-semibold px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-right">
-                                    Liste d'attente / Waiting list ${activity.waitingParticipants().size()}/${activity.maxWaitingQueue()}
+                                    ${I18n.t("workshop.waitingList")} ${activity.waitingParticipants().size()}/${activity.maxWaitingQueue()}
                                 </span>
                             @else
-                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800 text-right">Complet / Full</span>
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800 text-right">${I18n.t("workshop.full")}</span>
                             @endif
                         </div>
                         <h4 class="mt-1 font-semibold text-gray-800">@template.layouts.bilingual_text(text = activity.title())</h4>
                         <details name="activity" class="mt-1">
-                            <summary class="text-sm text-gray-600 underline cursor-pointer">Détails / Details</summary>
+                            <summary class="text-sm text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
                             <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>
                         </details>
                     </div>

@@ -1,3 +1,4 @@
+@import org.montrealjug.billetterie.ui.I18n
 @param boolean error = false
 @param boolean locked = false
 @param boolean created = false
@@ -6,21 +7,21 @@
   <div class="flex items-center justify-center">
     <form class="max-w-md w-full rounded bg-white p-8 shadow-md space-y-8" action="/admin/login" method="POST">
       <fieldset class="space-y-8 bg-gray-100 p-4 rounded-md shadow">
-        <h1 class="text-center text-2xl md:text-3xl font-bold">Connexion / Sign in</h1>
-        <p class="text-center text-sm text-gray-600">Admins et bénévoles / Admins and volunteers</p>
+        <h1 class="text-center text-2xl md:text-3xl font-bold">${I18n.t("login.title")}</h1>
+        <p class="text-center text-sm text-gray-600">${I18n.t("login.who")}</p>
         @if(error)
             <p class="text-center text-sm bg-red-100 text-red-700 px-3 py-2 rounded" role="alert">
-                Identifiant ou mot de passe incorrect. / Wrong username or password.
+                ${I18n.t("login.error")}
             </p>
         @endif
         @if(created)
             <p class="text-center text-sm bg-green-100 text-green-800 px-3 py-2 rounded" role="status">
-                Compte créé : connectez-vous avec votre adresse courriel. / Account created: sign in with your email address.
+                ${I18n.t("login.created")}
             </p>
         @endif
         @if(locked)
             <p class="text-center text-sm bg-red-100 text-red-700 px-3 py-2 rounded" role="alert">
-                Trop d'essais : réessayez dans 15 minutes. / Too many attempts: try again in 15 minutes.
+                ${I18n.t("login.locked")}
             </p>
         @endif
         <label for="username" class="hidden">Username:</label>

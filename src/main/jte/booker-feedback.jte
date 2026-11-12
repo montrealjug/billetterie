@@ -1,3 +1,4 @@
+@import org.montrealjug.billetterie.ui.I18n
 @import java.time.format.DateTimeFormatter
 @import java.util.List
 @import org.montrealjug.billetterie.entity.BookerFeedback
@@ -14,7 +15,7 @@
 !{var currentRating = feedback != null ? feedback.getRating() : 0; }
 !{var currentComment = feedback != null && feedback.getComment() != null ? feedback.getComment() : ""; }
 
-@template.layouts.guest_layout(title = "Votre avis / Your feedback", content = @`
+@template.layouts.guest_layout(title = I18n.t("feedback.title"), content = @`
 <div class="flex items-center justify-center">
     <div class="max-w-xl w-full rounded bg-white p-6 shadow-md space-y-4">
         <div>
@@ -24,18 +25,17 @@
             @endif
         </div>
         @if(children.isEmpty())
-            <p lang="fr-CA">Ce formulaire est réservé aux parents des enfants venus à cet événement.</p>
-            <p lang="en-CA" class="italic text-gray-600">This form is for the parents of the children who came to this event.</p>
-            <p><a href="/bookings/${signature}" class="text-d4k-orange underline">Mes inscriptions / My bookings</a></p>
+            <p>${I18n.t("feedback.notAllowed")}</p>
+            <p><a href="/bookings/${signature}" class="text-d4k-orange underline">${I18n.t("booking.mine")}</a></p>
         @else
             @if(saved)
-                <p class="bg-green-100 text-green-800 px-3 py-2 rounded text-sm">Merci pour votre avis ! / Thanks for your feedback!</p>
+                <p class="bg-green-100 text-green-800 px-3 py-2 rounded text-sm">${I18n.t("feedback.thanks")}</p>
             @endif
             @if(invalid)
-                <p class="bg-red-100 text-red-800 px-3 py-2 rounded text-sm">Choisissez une note de 1 à 5 étoiles. / Choose a rating from 1 to 5 stars.</p>
+                <p class="bg-red-100 text-red-800 px-3 py-2 rounded text-sm">${I18n.t("feedback.invalid")}</p>
             @endif
             <div class="text-sm text-gray-700">
-                <p>Vos enfants venus / Your children who came:</p>
+                <p>${I18n.t("feedback.children")}</p>
                 <ul class="list-disc">
                     @for(var child : children)
                         <li><b>${child.firstName()}</b> — ${child.workshop()}</li>
@@ -44,7 +44,7 @@
             </div>
             <form method="POST" action="/bookings/${signature}/feedback/${event.getId()}" class="space-y-4">
                 <fieldset>
-                    <legend class="block text-gray-700 font-medium mb-2">Qu'en ont pensé vos enfants ? / What did your children think of it?</legend>
+                    <legend class="block text-gray-700 font-medium mb-2">${I18n.t("feedback.question")}</legend>
                     <%-- big touch targets: used on phones --%>
                     <div class="flex flex-row-reverse justify-end gap-1" role="radiogroup">
                         @for(int star = 5; star >= 1; star--)
@@ -57,13 +57,13 @@
                     </div>
                 </fieldset>
                 <div>
-                    <label for="comment" class="block text-gray-700 font-medium mb-2">Commentaire / Comment</label>
+                    <label for="comment" class="block text-gray-700 font-medium mb-2">${I18n.t("feedback.comment")}</label>
                     <textarea id="comment" name="comment" rows="5" maxlength="${BookerFeedback.MAX_COMMENT}"
-                              placeholder="Ce qui leur a plu, ce qu'on peut améliorer… / What they liked, what we can improve…"
+                              placeholder="${I18n.t("feedback.placeholder")}"
                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring focus:ring-blue-300">${currentComment}</textarea>
                 </div>
                 <button type="submit" class="w-full text-white bg-blue-600 hover:bg-blue-700 font-medium px-4 py-2 rounded-md">
-                    Envoyer / Send
+                    ${I18n.t("form.submit")}
                 </button>
             </form>
             <script>

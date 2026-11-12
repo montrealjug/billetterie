@@ -1,4 +1,8 @@
 spring:
+  # the default texts of the emails, and the texts of the public pages (as in the main application.yml)
+  messages:
+    basename: messages,ui
+    fallback-to-system-locale: false
   # required to have the Postgres dependency up and running during tests
   docker:
     compose:
