@@ -18,10 +18,13 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - The **registration email** says what it is for: the children are not registered yet, and its button
   « Inscrire mes enfants / Register my children » opens the page to choose their workshops (not just « confirm your
   email »); keep it to come back later. Same for returning parents. Both stay editable in the Emails page.
-- The **page of a parent** (opened with that button) has the look of the home page: the event header, the description
-  in French / English tabs, the workshops by morning and afternoon. On each workshop: the seats, « Add a child », the
-  parent's children (to remove). **« Add » registers the child at once** and sends the confirmation email (no more
-  « Save registrations » button); a green notice says so after the page reloads.
+- The **page of a parent** (opened with that button) has the look of the home page: the event header and the
+  workshops by morning and afternoon (the description of the event is on the home page only). On each workshop: the
+  seats, a small **+** to add a child, the parent's children (to remove). The added children are marked « to save »
+  until the orange **« Save registrations »** button at the bottom, which sends the confirmation email; leaving the
+  page before asks first.
+- The **QR code** of the check-in is shown in the confirmation, « seat freed up » and last reminder emails (and still
+  attached): « show it when you arrive » (block `{qrCode}` of the texts). Scanning it opens the family's check-in page.
 - The confirmation email is titled **« Inscription confirmée / Registration confirmed »** (instead of « Mise à jour de
   votre participation ») and lists the children's registrations.
 - The **confirmation email** (and « a seat freed up ») has buttons to add the event to a **calendar**: Google Calendar,
@@ -76,6 +79,9 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - Compact rows, a scrollable list, a search bar, and filters (active event, children who never came,
   blacklisted only).
 - The number of **check-ins and no-shows** of each parent.
+- The **newest bookers first**. The ones who left their email for the active event but have **no child registered**
+  to it get a « 🚸 No child » marker, a filter, a count on their contact button, and come **first** in the
+  « contact all bookers » sending.
 - **Blacklist** a parent (⚫ next to their name): they can't register children anymore, and no booking link is
   emailed to them.
 - The volunteers' **alerts** about their children: ⚠️ once per open alert, the notes in a popup, *Mark as handled*.
@@ -99,7 +105,7 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   **« Je confirme leur présence / I confirm their presence »**, grey until every child with a seat is checked (also
   checked by the server); the waiting list has nothing to confirm. Opening the link alone confirms nothing (mail scanners).
   A child who can't come anymore is removed from the page of the registrations.
-- On the events board, a **green ✓** next to each confirmed child (with the date in its tooltip), and the number of
+- On the events board, a green **« ✓ Confirmé »** badge next to each confirmed child (with the date in its tooltip), and the number of
   confirmed children on the ✉ Confirm button.
 
 ### Parents' feedback
@@ -133,11 +139,25 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   password (template editable in the Emails page; the link works once, for 7 days; the username is their email
   address). An admin can also set a username and a password. Signed in, the volunteer sees **the event of the day
   only**, without the admin actions: they **comment** on a child or **report** an issue (⚠️ for the admins).
-- In their space, **every volunteer** reads the **⭐ parents' feedback** on the event (the names of the parents,
-  never their emails) and opens **👥 Workshops**: who helps in which workshop and the volunteers' feedback, read only.
-- **Moderators**: a *🛡 Moderator* box under each volunteer (Volunteers page) gives a few more rights; for now they
-  **check the children in and out** from their space, for the event of the day only (with the same confirmation
-  before undoing). A change ends the volunteer's sessions: a removed right stops at once.
+- In their space, every volunteer reads the **⭐ parents' feedback** on the event (the names of the parents, never
+  their emails).
+- **Roles** (🛡 menu under each volunteer, Volunteers page), each with the rights of the ones below:
+  - **Volunteer**: their space (the event of the day, the parents' feedback, their expenses and feedback);
+  - **Workshop lead**: also **comments** and **reports** on the children, sees the **check-ins** and **👥 Workshops**
+    (who helps in which workshop and the volunteers' feedback, read only);
+  - **Check-in**: also **checks the children in and out**, from the event of the day or the page of a family's
+    **QR code** (with the confirmation before undoing);
+  - **Organizer**: also everything about the events (board, creation and edition, default workshops, emails to the
+    parents and volunteers, meals, workshops, notes on the children, QR codes), **without deleting anything**; not
+    the Bookers, Volunteers, Emails and Data pages;
+  - **Admin**: everything.
+
+  The pages only show what the role can do (no Delete button for an organizer, for instance). A role change ends the
+  volunteer's sessions: a removed right stops at once. The « moderators » of a previous build become **Check-in**.
+- The volunteers say if they come **in the morning and/or the afternoon** (two boxes, at least one); the admins see
+  the periods next to « attending », and the workshops page counts a volunteer only in the periods they come for.
+- The Volunteers page lists the volunteers **of the active event first**, then the others, each part in
+  alphabetical order.
 - **Expenses**: in their space, the volunteers send the photo (or PDF) of their receipts, with the amount, the date,
   a description and the event. The receipt is **required**. The page says what it must show: the **complete,
   itemized receipt** with the GST and QST, not a bank statement line. The photos are resized before sending and
@@ -189,6 +209,8 @@ sessions*):
   `participant_note`, `email_template`; `volunteer_allergy`; new columns on `activity` and `booker`). A **local** database created
   with an earlier version of the volunteers needs the `ALTER TABLE` of the README (*Database schema changes*).
 - `APP_BASE_URL` is set to `https://billetterie.devoxx4kids.montrealjug.org` in `fly.toml` (see the README).
+- New table `default_workshop`; new columns `volunteer.role` (default `VOLUNTEER`), `volunteer_participation.morning` /
+  `afternoon`, `activity.image_url`; `activity_participant.confirmation_time` is now used (presence confirmation).
 - New tables `expense_receipt` and `booker_feedback`, new columns of `volunteer` for the invitations, `heading` / `body` of
   `email_template`: created by Hibernate at startup. A local database of a previous build may keep an unused
   `receipt_file` table and `intro` / `outro` columns: harmless.
@@ -199,7 +221,7 @@ sessions*):
 
 ### Tests
 
-228 unit and integration tests, among them the bold and alert lines of the emails, the year of birth of a child, the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the moderators' check-in, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
+232 unit and integration tests, among them the roles (organizer, check-in, workshop lead), the volunteers' periods and order, the bookers without child, the bold and alert lines of the emails, the year of birth of a child, the presence confirmation, the calendar links and .ics file, the box to check before adding a child, the default workshops and the French / English texts, the split of the bilingual workshop names, the registration email's text, the check-in from the volunteer space, the confirmation before undoing a check-in, the workshop of a volunteer per event, the parents' feedback (who is asked, who can answer), the editable emails (escaping, buttons), the throttled sending, the
 promotion recipients (blacklist, no-shows), the reimbursements, the volunteers' space, the CSV import, the workshops staffing, the
 blacklist, the invitations, the expense receipts, the CSRF protection, the lockout, the end of the sessions, the
 security headers, the address of the emails' links, and a check of every endpoint of the app.
