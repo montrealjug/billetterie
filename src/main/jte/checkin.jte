@@ -59,7 +59,7 @@ content = @`
                                         )
                                     </div>
                                     <div class="grow-1 flex flex-col justify-between mt-2 md:mt-0">
-                                        <h4 class="font-semibold">${activity.title()}</h4>
+                                        <h4 class="font-semibold">@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</h4>
                                     </div>
                                     <div class="flex flex-col justify-between items-end mx-2 self-stretch md:mx-4 mt-2 md:mt-0">
                                         <time>${activity.time().format(DateTimeFormatter.ofPattern("H:mm a"))}</time>

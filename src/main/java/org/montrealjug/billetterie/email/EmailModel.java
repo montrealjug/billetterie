@@ -243,7 +243,7 @@ public class EmailModel {
             variables.put("firstName", Objects.requireNonNullElse(firstName, ""));
             variables.put("lastName", Objects.requireNonNullElse(lastName, ""));
             if (event != null) {
-                variables.put("event", Objects.requireNonNullElse(event.getTitle(), ""));
+                variables.put("event", Objects.requireNonNullElse(event.getBilingualTitle(), ""));
                 variables.put("eventDate", event.getDate() != null ? FR_DATE_FORMAT.format(event.getDate()) : "");
                 variables.put("eventDateEn", event.getDate() != null ? EN_DATE_FORMAT.format(event.getDate()) : "");
                 variables.put("location", Objects.requireNonNullElse(event.getLocation(), ""));
@@ -504,7 +504,7 @@ public class EmailModel {
                             "%s %s: %s, at %s".formatted(
                                 r.getParticipant().getFirstName(),
                                 r.getParticipant().getLastName(),
-                                r.getActivity().getTitle(),
+                                r.getActivity().title(true),
                                 formatTime(r.getActivity().getStartTime())
                             )
                         )

@@ -6,6 +6,10 @@
 @param WorkshopType workshopType = null
 @param Integer minVolunteers = null
 @param String imageUrl = null
+<%-- the English description (the English title is `activity.titleEn()`); null: none yet --%>
+@param String descriptionEn = null
+<%-- its French / English split was guessed from the old « Français / English » texts: to check --%>
+@param boolean translationToCheck = false
 
 @template.layouts.admin_layout(
 title = (activity != null ? "Update" : "Create") + " Activity",
@@ -20,17 +24,33 @@ content = @`
         @endif
         @if(errorMessage == null)
         <form action="/admin/events/${eventId}/activities${activity != null ? "/" + activity.id() : ""}" method="POST">
-            <!-- Title Input -->
-            <div class="mb-4">
-                <label for="title" class="block text-gray-700 font-medium mb-2">Activity Title</label>
-                <input type="text" id="title" name="title" required value="${activity!=null ? activity.title() : ""}"
-                       class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+            @if(translationToCheck)
+                <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-translation-to-check>
+                    ⚠ <b>To check:</b> the French and English texts were split automatically from the old « Français / English » text. Check both, then save.
+                </div>
+            @endif
+            <%-- one title and one description per language: the public pages show the ones of their language --%>
+            <div class="mb-4 grid gap-3 md:grid-cols-2">
+                <div>
+                    <label for="title" class="block text-gray-700 font-medium mb-2">🇫🇷 Titre</label>
+                    <input type="text" id="title" name="title" required value="${activity!=null ? activity.title() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label for="titleEn" class="block text-gray-700 font-medium mb-2">🇬🇧 Title <span class="font-normal text-gray-500 text-sm">(optional)</span></label>
+                    <input type="text" id="titleEn" name="titleEn" value="${activity != null && activity.titleEn() != null ? activity.titleEn() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
             </div>
-            <!-- Description Input -->
             <div class="mb-4">
-                <label for="description" class="block text-gray-700 font-medium mb-2">Description</label>
+                <label for="description" class="block text-gray-700 font-medium mb-2">🇫🇷 Description</label>
                 <textarea id="description" name="description" rows="4" required
                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">${activity != null ? activity.description() : ""}</textarea>
+            </div>
+            <div class="mb-4">
+                <label for="descriptionEn" class="block text-gray-700 font-medium mb-2">🇬🇧 Description <span class="font-normal text-gray-500 text-sm">(optional: else the French one)</span></label>
+                <textarea id="descriptionEn" name="descriptionEn" rows="4"
+                          class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">${descriptionEn != null ? descriptionEn : ""}</textarea>
             </div>
             <!-- Date Picker -->
             <div class="mb-4">

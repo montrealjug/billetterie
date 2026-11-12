@@ -14,4 +14,7 @@ public interface EventRepository extends CrudRepository<Event, Long> {
 
     // admin event list: most recent event first
     List<Event> findAllByOrderByDateDescIdDesc();
+
+    // the events saved before the English columns (see `LanguageSplit`)
+    java.util.List<Event> findByLanguagesSplitFalse();
 }

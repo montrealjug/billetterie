@@ -14,7 +14,6 @@ import org.montrealjug.billetterie.entity.WorkshopType;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.DefaultWorkshopRepository;
-import org.montrealjug.billetterie.ui.Utils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -115,17 +114,11 @@ public class DefaultWorkshopService {
             .toList();
         for (var activity : activities) {
             var workshop = new DefaultWorkshop();
-            // one version: the title "titre / title" split in two; the description by its "[English]" line, if any
-            var titles = Utils.bilingual(activity.getTitle());
-            workshop.setTitleFr(titles != null ? titles[0] : activity.getTitle());
-            workshop.setTitleEn(titles != null ? titles[1] : null);
-            var description = activity.getDescription() == null ? "" : activity.getDescription();
-            var descriptions = Utils.bilingualDescription(description);
-            if (descriptions == null && titles != null) {
-                descriptions = halves(description);
-            }
-            workshop.setDescriptionFr(descriptions != null ? descriptions[0] : description);
-            workshop.setDescriptionEn(descriptions != null ? descriptions[1] : null);
+            // the French and English columns of the workshop (split at startup, see `LanguageSplit`)
+            workshop.setTitleFr(activity.getTitle());
+            workshop.setTitleEn(activity.getTitleEn());
+            workshop.setDescriptionFr(activity.getDescription() == null ? "" : activity.getDescription());
+            workshop.setDescriptionEn(activity.getDescriptionEn());
             workshop.setStartTime(
                 activity.getStartTime() != null ? activity.getStartTime().toLocalTime() : LocalTime.of(10, 0)
             );
@@ -147,8 +140,10 @@ public class DefaultWorkshopService {
         for (var workshop : defaults) {
             var activity = new Activity();
             activity.setEvent(event);
-            activity.setTitle(workshop.getTitle());
-            activity.setDescription(workshop.getDescription());
+            activity.setTitle(workshop.getTitleFr());
+            activity.setTitleEn(workshop.getTitleEn());
+            activity.setDescription(workshop.getDescriptionFr());
+            activity.setDescriptionEn(workshop.getDescriptionEn());
             activity.setStartTime(event.getDate().atTime(workshop.getStartTime()));
             activity.setMaxParticipants(workshop.getMaxParticipants());
             activity.setMaxWaitingQueue(workshop.getMaxWaitingQueue());

@@ -20,7 +20,7 @@
 <div class="flex flex-col items-center w-full bg-gray-100 py-2 md:p-4">
     <div class="w-full max-w-xl bg-white rounded-lg shadow-sm md:shadow-md p-4 md:p-6 flex flex-col gap-4">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">${event.getTitle()}</h2>
+            <h2 class="text-2xl font-bold text-gray-900">${event.title(I18n.isEnglish())}</h2>
             <p class="mt-1 flex flex-wrap gap-x-4 text-gray-700">
                 <span>📅 <strong>${Utils.DATE_FORMAT.format(event.getDate())}</strong></span>
                 @if(event.getLocation() != null && !event.getLocation().isBlank())
@@ -48,7 +48,7 @@
                             <li class="rounded bg-gray-50 px-3 py-2 text-sm text-orange-700">
                                 ⏳ <b>${registration.participant().getFirstName()}</b>
                                 · ${Utils.TIME_FORMAT.format(registration.presentationActivity().time())}
-                                · @template.layouts.bilingual_text(text = registration.presentationActivity().title())
+                                · @template.layouts.bilingual_text(text = registration.presentationActivity().title(), english = registration.presentationActivity().titleEn())
                                 <span class="block text-xs font-semibold">${I18n.t("attendance.waiting")}</span>
                             </li>
                         @else
@@ -62,7 +62,7 @@
                                     @endif
                                     <span>👧 <b>${registration.participant().getFirstName()}</b>
                                         · ${Utils.TIME_FORMAT.format(registration.presentationActivity().time())}
-                                        · @template.layouts.bilingual_text(text = registration.presentationActivity().title())</span>
+                                        · @template.layouts.bilingual_text(text = registration.presentationActivity().title(), english = registration.presentationActivity().titleEn())</span>
                                 </label>
                             </li>
                         @endif

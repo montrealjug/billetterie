@@ -117,6 +117,7 @@ class CalendarLinksTest {
             waiting ? List.of() : List.of(activityParticipant),
             null,
             time,
+            null,
             null
         );
         return new PresentationActivityParticipant(activity, child);

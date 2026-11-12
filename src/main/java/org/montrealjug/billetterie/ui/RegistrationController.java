@@ -513,15 +513,9 @@ public class RegistrationController {
             var bookerParticipants = booker.getParticipants();
 
             // Create presentation event
-            PresentationEvent presentationEvent = new PresentationEvent(
-                event.getId(),
-                event.getTitle(),
-                markdownToHtml(event.getDescription()),
-                event.getDate(),
-                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants),
-                event.isActive(),
-                event.getImagePath(),
-                event.getLocation()
+            PresentationEvent presentationEvent = Utils.toPublicEvent(
+                event,
+                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants)
             );
 
             // Add attributes to model
@@ -534,15 +528,9 @@ public class RegistrationController {
             // or the Booker is missing, or there is no active Event, so we go to `index`
             if (event != null) {
                 // add the Event for index, if any
-                PresentationEvent presentationEvent = new PresentationEvent(
-                    event.getId(),
-                    event.getTitle(),
-                    event.getDescription(),
-                    event.getDate(),
-                    toPresentationActivities(event.getActivities()),
-                    event.isActive(),
-                    event.getImagePath(),
-                    event.getLocation()
+                PresentationEvent presentationEvent = Utils.toPublicEvent(
+                    event,
+                    toPresentationActivities(event.getActivities())
                 );
                 model.addAttribute("event", presentationEvent);
             }

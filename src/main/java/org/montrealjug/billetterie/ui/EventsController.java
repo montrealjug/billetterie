@@ -80,7 +80,32 @@ public class EventsController {
         // default messages of the "contact" buttons; each event's values are filled in by the template
         model.addAttribute("participantsTexts", emailTemplateService.effective(EmailType.BOOKER_PARTICIPANTS));
         model.addAttribute("waitingListTexts", emailTemplateService.effective(EmailType.BOOKER_WAITING_LIST));
+        model.addAttribute("translationsToCheck", translationsToCheck(events));
         return "events-list";
+    }
+
+    /** A text split automatically in French and English (see `LanguageSplit`): its name and its edit form. */
+    public record TranslationToCheck(String label, String link) {}
+
+    // the events, then their workshops, whose French / English split was guessed
+    static List<TranslationToCheck> translationsToCheck(List<Event> events) {
+        var items = new java.util.ArrayList<TranslationToCheck>();
+        for (var event : events) {
+            if (event.isTranslationToCheck()) {
+                items.add(new TranslationToCheck(event.getTitle(), "/admin/events/" + event.getId()));
+            }
+            for (var activity : event.getActivities()) {
+                if (activity.isTranslationToCheck()) {
+                    items.add(
+                        new TranslationToCheck(
+                            event.getTitle() + " › " + activity.getTitle(),
+                            "/admin/events/" + event.getId() + "/activities/" + activity.getId()
+                        )
+                    );
+                }
+            }
+        }
+        return items;
     }
 
     private java.util.Set<String> blacklistedEmails() {
@@ -93,12 +118,13 @@ public class EventsController {
         // the French and English tabs of the description (else the `description` of the event)
         @RequestParam(required = false) String descriptionFr,
         @RequestParam(required = false) String descriptionEn,
+        @RequestParam(required = false) String titleEn,
         // the box « Add the default workshops » of the form (absent: unchecked)
         @RequestParam(required = false) Boolean withDefaultWorkshops
     ) {
         Event entity = new Event();
-        entity.setDescription(description(event, descriptionFr, descriptionEn));
         entity.setTitle(event.title());
+        setTexts(entity, event, titleEn, descriptionFr, descriptionEn);
         entity.setDate(event.date());
         entity.setLocation(event.location());
         entity = eventRepository.save(entity);
@@ -129,6 +155,9 @@ public class EventsController {
             throw new EntityNotFoundException("Event with id " + id + " not found", "events-create-update");
         }
         model.addAttribute("event", presentationEvent);
+        model.addAttribute("titleEn", optionalEvent.get().getTitleEn());
+        model.addAttribute("descriptionEn", optionalEvent.get().getDescriptionEn());
+        model.addAttribute("translationToCheck", optionalEvent.get().isTranslationToCheck());
         return "events-create-update";
     }
 
@@ -137,14 +166,15 @@ public class EventsController {
         @Valid PresentationEvent presentationEvent,
         @PathVariable long id,
         @RequestParam(required = false) String descriptionFr,
-        @RequestParam(required = false) String descriptionEn
+        @RequestParam(required = false) String descriptionEn,
+        @RequestParam(required = false) String titleEn
     ) {
         Optional<Event> optionalEvent = this.eventRepository.findById(id);
 
         if (optionalEvent.isPresent()) {
             Event event = optionalEvent.get();
             event.setTitle(presentationEvent.title());
-            event.setDescription(description(presentationEvent, descriptionFr, descriptionEn));
+            setTexts(event, presentationEvent, titleEn, descriptionFr, descriptionEn);
             event.setDate(presentationEvent.date());
             event.setLocation(presentationEvent.location());
             event.setActive(presentationEvent.active() != null ? presentationEvent.active() : false);
@@ -202,6 +232,8 @@ public class EventsController {
         model.addAttribute("workshopType", optionalActivity.get().getWorkshopType());
         model.addAttribute("minVolunteers", optionalActivity.get().getMinVolunteers());
         model.addAttribute("imageUrl", optionalActivity.get().getImageUrl());
+        model.addAttribute("descriptionEn", optionalActivity.get().getDescriptionEn());
+        model.addAttribute("translationToCheck", optionalActivity.get().isTranslationToCheck());
         model.addAttribute("eventId", eventId);
         return "activities-create-update";
     }
@@ -213,15 +245,15 @@ public class EventsController {
         @PathVariable long activityId,
         @RequestParam(required = false) WorkshopType workshopType,
         @RequestParam(required = false) Integer minVolunteers,
-        @RequestParam(required = false) String imageUrl
+        @RequestParam(required = false) String imageUrl,
+        @RequestParam(required = false) String descriptionEn
     ) {
         Optional<Activity> optionalActivity = activityRepository.findById(activityId);
 
         if (optionalActivity.isPresent()) {
             Activity activity = optionalActivity.get();
 
-            activity.setTitle(presentationActivity.title());
-            activity.setDescription(presentationActivity.description());
+            setTexts(activity, presentationActivity, descriptionEn);
             activity.setMaxParticipants(presentationActivity.maxParticipants());
             activity.setMaxWaitingQueue(presentationActivity.maxWaitingQueue());
             applyVolunteersNeeds(activity, workshopType, minVolunteers);
@@ -250,7 +282,8 @@ public class EventsController {
         @PathVariable long id,
         @RequestParam(required = false) WorkshopType workshopType,
         @RequestParam(required = false) Integer minVolunteers,
-        @RequestParam(required = false) String imageUrl
+        @RequestParam(required = false) String imageUrl,
+        @RequestParam(required = false) String descriptionEn
     ) {
         var validImageUrl = validImageUrl(imageUrl);
         Optional<Event> byId = eventRepository.findById(id);
@@ -258,8 +291,7 @@ public class EventsController {
         byId.ifPresentOrElse(
             event -> {
                 Activity entity = new Activity();
-                entity.setDescription(activity.description());
-                entity.setTitle(activity.title());
+                setTexts(entity, activity, descriptionEn);
                 entity.setMaxParticipants(activity.maxParticipants());
                 entity.setMaxWaitingQueue(activity.maxWaitingQueue());
                 applyVolunteersNeeds(entity, workshopType, minVolunteers);
@@ -280,15 +312,34 @@ public class EventsController {
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/admin/events")).build();
     }
 
-    // the description from the French and English tabs of the form, else the one field `description`
-    private static String description(PresentationEvent event, String descriptionFr, String descriptionEn) {
-        if (descriptionFr == null && descriptionEn == null) {
-            return event.description();
-        }
-        if (descriptionFr == null || descriptionFr.isBlank()) {
+    // the French description (its tab, else the one field `description`), the English title and description of the
+    // form: saved by an admin, they are checked
+    private static void setTexts(
+        Event entity,
+        PresentationEvent event,
+        String titleEn,
+        String descriptionFr,
+        String descriptionEn
+    ) {
+        var french = descriptionFr != null ? descriptionFr : event.description();
+        if (french == null || french.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The French description is required");
         }
-        return Utils.eventDescription(descriptionFr, descriptionEn);
+        entity.setDescription(french.strip());
+        entity.setTitleEn(Utils.isBlank(titleEn) ? null : titleEn.strip());
+        entity.setDescriptionEn(Utils.isBlank(descriptionEn) ? null : descriptionEn.strip());
+        entity.setLanguagesSplit(true);
+        entity.setTranslationToCheck(false);
+    }
+
+    // the French and English title and description of the form: saved by an admin, they are checked
+    private static void setTexts(Activity entity, PresentationActivity activity, String descriptionEn) {
+        entity.setTitle(activity.title());
+        entity.setTitleEn(Utils.isBlank(activity.titleEn()) ? null : activity.titleEn().strip());
+        entity.setDescription(activity.description());
+        entity.setDescriptionEn(Utils.isBlank(descriptionEn) ? null : descriptionEn.strip());
+        entity.setLanguagesSplit(true);
+        entity.setTranslationToCheck(false);
     }
 
     // an https address, else a bad request with its reason

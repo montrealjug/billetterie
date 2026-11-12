@@ -109,21 +109,25 @@ class DefaultsTest {
             .filter(
                 a ->
                     // the tests share the database of the app: its own default workshops are added too
-                    a.getTitle().equals("Atelier robotique - 8 à 10 ans / Robotics Workshop - Ages 8 to 10") ||
+                    a.getTitle().equals("Atelier robotique - 8 à 10 ans") ||
                     a.getTitle().equals("Atelier Lego (après midi / PM)")
             )
             .toList();
         assertThat(activities).hasSize(2);
         var robotics = activities.getFirst();
-        assertThat(robotics.getTitle()).isEqualTo("Atelier robotique - 8 à 10 ans / Robotics Workshop - Ages 8 to 10");
-        assertThat(robotics.getDescription()).isEqualTo("Des **robots**\n\n[English]\n\nSome **robots**");
+        // one column per language
+        assertThat(robotics.getTitle()).isEqualTo("Atelier robotique - 8 à 10 ans");
+        assertThat(robotics.getTitleEn()).isEqualTo("Robotics Workshop - Ages 8 to 10");
+        assertThat(robotics.getDescription()).isEqualTo("Des **robots**");
+        assertThat(robotics.getDescriptionEn()).isEqualTo("Some **robots**");
         assertThat(robotics.getStartTime()).isEqualTo(date.atTime(10, 0));
-        // no English: the French text only
+        // no English: the French text on the English pages too
         assertThat(activities.get(1).getTitle()).isEqualTo("Atelier Lego (après midi / PM)");
-        assertThat(activities.get(1).getDescription()).isEqualTo("Des briques");
+        assertThat(activities.get(1).title(true)).isEqualTo("Atelier Lego (après midi / PM)");
+        assertThat(activities.get(1).description(true)).isEqualTo("Des briques");
 
         // the public pages: one part per language tab
-        var description = Utils.activityDescriptionToHtml(robotics.getDescription());
+        var description = Utils.activityDescriptionToHtml(robotics);
         assertThat(description).contains(
             "<div data-lang=\"fr\"><p>Des <strong>robots</strong></p>",
             "<div data-lang=\"en\"><p>Some <strong>robots</strong></p>"
@@ -183,8 +187,10 @@ class DefaultsTest {
         createdEventIds.add(event.getId());
         var activity = new Activity();
         activity.setEvent(event);
-        activity.setTitle("Atelier jeux vidéo (après midi / PM) / Video Game Workshop");
-        activity.setDescription("Créer un jeu.\n\nCreate a game.");
+        activity.setTitle("Atelier jeux vidéo (après midi / PM)");
+        activity.setTitleEn("Video Game Workshop");
+        activity.setDescription("Créer un jeu.");
+        activity.setDescriptionEn("Create a game.");
         activity.setStartTime(LocalDateTime.of(event.getDate(), java.time.LocalTime.of(14, 0)));
         activity.setMaxParticipants(10);
         activity.setMaxWaitingQueue(2);
@@ -206,7 +212,7 @@ class DefaultsTest {
             .orElseThrow();
         assertThat(copied.getTitleFr()).isEqualTo("Atelier jeux vidéo (après midi / PM)");
         assertThat(copied.getTitleEn()).isEqualTo("Video Game Workshop");
-        // one version, without "[English]" line: the first half of the paragraphs in French, the second in English
+        // the French and English columns of the workshop
         assertThat(copied.getDescriptionFr()).isEqualTo("Créer un jeu.");
         assertThat(copied.getDescriptionEn()).isEqualTo("Create a game.");
         assertThat(copied.getMaxParticipants()).isEqualTo(10);
@@ -225,14 +231,13 @@ class DefaultsTest {
     void the_event_description_is_edited_in_french_and_english_tabs() {
         var event = new Event();
         event.setTitle("Tabs test event");
-        event.setDescription(
-            "*[Francais] Version française*<br />\nBonjour **parents**\n\n*[English] English version*<br />\nHello **parents**"
-        );
+        event.setDescription("Bonjour **parents**");
+        event.setDescriptionEn("Hello **parents**");
         event.setDate(LocalDate.now().plusDays(43));
         event = eventRepository.save(event);
         createdEventIds.add(event.getId());
 
-        // the existing description, split at its markers
+        // the French and English columns, one tab each
         assertThat(adminPage("/admin/events/" + event.getId())).contains(
             "Bonjour **parents**</textarea>",
             "Hello **parents**</textarea>"
@@ -245,13 +250,16 @@ class DefaultsTest {
             .formParam("title", "Tabs test event")
             .formParam("descriptionFr", "Bonjour **les parents**")
             .formParam("descriptionEn", "Hello **parents**")
+            .formParam("titleEn", "Tabs test event (EN)")
             .formParam("date", event.getDate().toString())
             .post("/admin/events/" + event.getId())
             .then()
             .statusCode(302);
-        assertThat(eventRepository.findById(event.getId()).orElseThrow().getDescription()).isEqualTo(
-            "Bonjour **les parents**\n\n*[English] English version*\n\nHello **parents**"
-        );
+        var saved = eventRepository.findById(event.getId()).orElseThrow();
+        assertThat(saved.getDescription()).isEqualTo("Bonjour **les parents**");
+        assertThat(saved.getDescriptionEn()).isEqualTo("Hello **parents**");
+        assertThat(saved.getTitleEn()).isEqualTo("Tabs test event (EN)");
+        assertThat(saved.isTranslationToCheck()).isFalse();
     }
 
     @Test

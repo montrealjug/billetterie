@@ -32,7 +32,7 @@
         <p class="mt-6 text-gray-700">${I18n.t("volunteer.noEvent")}</p>
     @else
         <div class="mt-6 border-t border-gray-200 pt-4">
-            <h2 class="text-xl font-semibold">${event.getTitle()}</h2>
+            <h2 class="text-xl font-semibold">${event.title(I18n.isEnglish())}</h2>
             <p class="text-sm text-gray-500">
                 @if(event.getDate() != null)${event.getDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}@endif
                 @if(event.getLocation() != null && !event.getLocation().isBlank()) · ${event.getLocation()}@endif

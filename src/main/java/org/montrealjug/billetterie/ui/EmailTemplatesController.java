@@ -225,7 +225,8 @@ public class EmailTemplatesController {
             List.of(),
             Activity.RegistrationStatus.OPEN,
             LocalTime.of(10, 0),
-            ""
+            "",
+            null
         );
         var registration = new PresentationActivityParticipant(activity, child);
         var baseUrl = "https://billetterie.example";

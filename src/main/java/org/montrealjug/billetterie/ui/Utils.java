@@ -64,7 +64,7 @@ public class Utils {
         return new PresentationActivity(
             activity.getId(),
             activity.getTitle(),
-            html ? activityDescriptionToHtml(activity.getDescription()) : activity.getDescription(),
+            html ? activityDescriptionToHtml(activity) : activity.getDescription(),
             activity.getMaxParticipants(),
             activity.getMaxWaitingQueue(),
             activity.getParticipants().size(),
@@ -73,7 +73,8 @@ public class Utils {
             activity.getNonWaitingParticipants(),
             activity.getRegistrationStatus(),
             activity.getStartTime().toLocalTime(),
-            activity.getImagePath()
+            activity.getImagePath(),
+            activity.getTitleEn()
         );
     }
 
@@ -85,7 +86,7 @@ public class Utils {
         return new PresentationActivity(
             activity.getId(),
             activity.getTitle(),
-            html ? activityDescriptionToHtml(activity.getDescription()) : activity.getDescription(),
+            html ? activityDescriptionToHtml(activity) : activity.getDescription(),
             activity.getMaxParticipants(),
             activity.getMaxWaitingQueue(),
             activity.getParticipants().size(),
@@ -102,7 +103,8 @@ public class Utils {
                 .toList(),
             activity.getRegistrationStatus(),
             activity.getStartTime().toLocalTime(),
-            activity.getImagePath()
+            activity.getImagePath(),
+            activity.getTitleEn()
         );
     }
 
@@ -138,9 +140,8 @@ public class Utils {
     private static final java.util.regex.Pattern EVENT_FRENCH_LINE = java.util.regex.Pattern.compile(
         "(?i)^[ \\t]*\\**[ \\t]*\\[\\s*(fran[cç]ais|french)\\s*\\][^\\n]*(\\n|$)"
     );
-    static final String EVENT_ENGLISH_MARKER = "*[English] English version*";
 
-    /** The French and English parts of an event description (the edit form's tabs); null without English part. */
+    /** The French and English parts of an old event description (see `LanguageSplit`); null without English part. */
     public static String[] bilingualEventDescription(String description) {
         if (description == null) {
             return null;
@@ -153,12 +154,33 @@ public class Utils {
         return new String[] { french.strip(), description.substring(matcher.end()).strip() };
     }
 
-    // the description saved from the French and English tabs of the event form
-    static String eventDescription(String french, String english) {
-        var fr = french == null ? "" : french.strip();
-        return english == null || english.isBlank()
-            ? fr
-            : fr + "\n\n" + EVENT_ENGLISH_MARKER + "\n\n" + english.strip();
+    // a workshop description: its French and English columns, one part per language shown by the language of the page
+    static String activityDescriptionToHtml(Activity activity) {
+        if (isBlank(activity.getDescriptionEn())) {
+            return activityDescriptionToHtml(activity.getDescription());
+        }
+        return (
+            "<div data-lang=\"fr\">" +
+            markdownToHtml(activity.getDescription()) +
+            "</div><div data-lang=\"en\">" +
+            markdownToHtml(activity.getDescriptionEn()) +
+            "</div>"
+        );
+    }
+
+    /** The active event as shown by the public pages: its title and description in the language of the page. */
+    static PresentationEvent toPublicEvent(Event event, List<PresentationActivity> activities) {
+        var english = I18n.isEnglish();
+        return new PresentationEvent(
+            event.getId(),
+            event.title(english),
+            markdownToHtml(event.description(english)),
+            event.getDate(),
+            activities,
+            event.isActive(),
+            event.getImagePath(),
+            event.getLocation()
+        );
     }
 
     // a workshop description with an "[English]" line: one part per language, shown by the language tab of the page

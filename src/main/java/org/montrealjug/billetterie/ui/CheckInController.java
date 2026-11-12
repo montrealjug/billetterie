@@ -52,15 +52,9 @@ public class CheckInController {
             var bookerParticipants = booker.getParticipants();
             var event = optionalEvent.get();
             // Create presentation event
-            PresentationEvent presentationEvent = new PresentationEvent(
-                event.getId(),
-                event.getTitle(),
-                markdownToHtml(event.getDescription()),
-                event.getDate(),
-                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants),
-                event.isActive(),
-                event.getImagePath(),
-                event.getLocation()
+            PresentationEvent presentationEvent = Utils.toPublicEvent(
+                event,
+                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants)
             );
 
             // Add attributes to model

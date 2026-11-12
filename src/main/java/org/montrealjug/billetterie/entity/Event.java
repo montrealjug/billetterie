@@ -23,6 +23,22 @@ public class Event {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    // the English title and description (null or blank: the French ones); `title` and `description` are in French
+    private String titleEn;
+
+    @Column(columnDefinition = "TEXT")
+    private String descriptionEn;
+
+    // false: the texts are still « Français / English » in `title` and `description` (see `LanguageSplit`)
+    @org.hibernate.annotations.ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean languagesSplit = true;
+
+    // the French / English split was guessed: an admin checks the texts (the « To check » list of the events)
+    @org.hibernate.annotations.ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean translationToCheck;
+
     private String location;
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -58,6 +74,56 @@ public class Event {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getTitleEn() {
+        return titleEn;
+    }
+
+    public void setTitleEn(String titleEn) {
+        this.titleEn = titleEn;
+    }
+
+    public String getDescriptionEn() {
+        return descriptionEn;
+    }
+
+    public void setDescriptionEn(String descriptionEn) {
+        this.descriptionEn = descriptionEn;
+    }
+
+    public boolean isLanguagesSplit() {
+        return languagesSplit;
+    }
+
+    public void setLanguagesSplit(boolean languagesSplit) {
+        this.languagesSplit = languagesSplit;
+    }
+
+    public boolean isTranslationToCheck() {
+        return translationToCheck;
+    }
+
+    public void setTranslationToCheck(boolean translationToCheck) {
+        this.translationToCheck = translationToCheck;
+    }
+
+    /** The title in English when asked and written, else the French one. */
+    public String title(boolean english) {
+        return english && titleEn != null && !titleEn.isBlank() ? titleEn : title;
+    }
+
+    /** The description (markdown) in English when asked and written, else the French one. */
+    public String description(boolean english) {
+        return english && descriptionEn != null && !descriptionEn.isBlank() ? descriptionEn : description;
+    }
+
+    /** For the emails, still in both languages: « Français / English », or the French title alone. */
+    public String getBilingualTitle() {
+        if (title == null || titleEn == null || titleEn.isBlank() || titleEn.strip().equals(title.strip())) {
+            return title;
+        }
+        return title + " / " + titleEn;
     }
 
     public SortedSet<Activity> getActivities() {

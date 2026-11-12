@@ -19,7 +19,9 @@ public record PresentationActivity(
     List<ActivityParticipant> participants,
     Activity.RegistrationStatus registrationStatus,
     LocalTime time,
-    String imagePath
+    String imagePath,
+    // the English title (null: the French `title`, see `bilingual_text.jte`)
+    String titleEn
 ) {
     // the image chosen by an admin (an https address), else null: the image of the site for this workshop
     public String imageUrl() {

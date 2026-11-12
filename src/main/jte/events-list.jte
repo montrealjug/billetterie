@@ -24,6 +24,8 @@
 @param boolean volunteerView = false
 <%-- the volunteer space: true for the moderators (and the admins), who check the children in and out --%>
 @param boolean canCheckIn = false
+<%-- the texts split automatically in French and English (see `LanguageSplit`), each with its edit link --%>
+@param List<org.montrealjug.billetterie.ui.EventsController.TranslationToCheck> translationsToCheck = List.of()
 
 @template.layouts.admin_layout(title = volunteerView ? "Event of the day" : "Event List", volunteerSpace = volunteerView, headerActions = @`
     <a href="/admin/events/createEvent"
@@ -39,6 +41,18 @@
 
     <div class="flex flex-col items-center justify-center">
         <div class="bg-white p-3 md:p-6 md:rounded md:shadow-md w-full max-w-6xl">
+            @if(!volunteerView && !translationsToCheck.isEmpty())
+                <%-- folded: the list can be long; it empties as each text is saved from its form --%>
+                <details class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-translations-to-check>
+                    <summary class="cursor-pointer font-semibold">⚠ ${translationsToCheck.size()} French / English text(s) to check</summary>
+                    <p class="mt-2">These texts were split automatically from the old « Français / English » ones. Open each one, check both languages, then save.</p>
+                    <ul class="mt-2 list-disc pl-5">
+                        @for(var item : translationsToCheck)
+                            <li><a href="${item.link()}" class="underline hover:text-amber-700">${item.label()}</a></li>
+                        @endfor
+                    </ul>
+                </details>
+            @endif
             @if(volunteerView && events.isEmpty())
                 <p class="text-gray-600">Aucun événement en cours. / No event in progress.</p>
             @endif

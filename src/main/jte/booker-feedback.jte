@@ -19,7 +19,7 @@
 <div class="flex items-center justify-center">
     <div class="max-w-xl w-full rounded bg-white p-6 shadow-md space-y-4">
         <div>
-            <h1 class="text-2xl font-bold">${event.getTitle()}</h1>
+            <h1 class="text-2xl font-bold">${event.title(I18n.isEnglish())}</h1>
             @if(event.getDate() != null)
                 <p class="text-sm text-gray-500">${event.getDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}</p>
             @endif

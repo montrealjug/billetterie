@@ -5,6 +5,11 @@
 @param String errorMessage
 <%-- Create Event: the number of default workshops (Events › Defaults) the new event can get --%>
 @param int defaultWorkshops = 0
+<%-- the English title and description of the event (null: none yet) --%>
+@param String titleEn = null
+@param String descriptionEn = null
+<%-- its French / English split was guessed from the old « Français / English » texts: to check --%>
+@param boolean translationToCheck = false
 
 @template.layouts.admin_layout(
 title = (event != null ? "Update" : "Create") + " Event",
@@ -33,16 +38,26 @@ content = @`
                 @endif
                 <label for="active" class="ml-2 text-gray-700 font-medium">Active</label>
             </div>
-            <div class="mb-4">
-                <label for="title" class="block text-gray-700 font-medium mb-2">Event Title</label>
-                <input type="text" id="title" name="title" required value="${event!=null ? event.title() : ""}"
-                       class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+            @if(translationToCheck)
+                <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-translation-to-check>
+                    ⚠ <b>To check:</b> the French and English texts were split automatically from the old « Français / English » text. Check both, then save.
+                </div>
+            @endif
+            <%-- the title, one per language: the public pages show the one of their language --%>
+            <div class="mb-4 grid gap-3 md:grid-cols-2">
+                <div>
+                    <label for="title" class="block text-gray-700 font-medium mb-2">🇫🇷 Titre</label>
+                    <input type="text" id="title" name="title" required value="${event!=null ? event.title() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label for="titleEn" class="block text-gray-700 font-medium mb-2">🇬🇧 Title <span class="font-normal text-gray-500 text-sm">(optional)</span></label>
+                    <input type="text" id="titleEn" name="titleEn" value="${titleEn != null ? titleEn : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
             </div>
-            <%-- the description, one tab per language: the home page shows the one of its language tab; an existing
-                 description is split at its "[English]" line (else all of it is in Français) --%>
-            !{var parts = event != null ? org.montrealjug.billetterie.ui.Utils.bilingualEventDescription(event.description()) : null; }
-            !{var descriptionFr = parts != null ? parts[0] : event != null ? event.description() : ""; }
-            !{var descriptionEn = parts != null ? parts[1] : ""; }
+            <%-- the description, one tab per language: the public pages show the one of their language --%>
+            !{var descriptionFr = event != null ? event.description() : ""; }
             <div class="mb-4">
                 <span class="block text-gray-700 font-medium mb-2">Description <span class="font-normal text-gray-500 text-sm">(Markdown: **bold**, 1. a numbered rule, ### a title)</span></span>
                 <div class="rounded-md border border-gray-300">
@@ -53,9 +68,9 @@ content = @`
                     <textarea id="descriptionFr" name="descriptionFr" rows="12" required aria-label="Description en français" data-text-panel="fr"
                               class="block w-full px-4 py-2 border-0 rounded-b-md focus:ring focus:ring-blue-300 focus:outline-none">${descriptionFr}</textarea>
                     <textarea id="descriptionEn" name="descriptionEn" rows="12" aria-label="English description" data-text-panel="en"
-                              class="hidden block w-full px-4 py-2 border-0 rounded-b-md focus:ring focus:ring-blue-300 focus:outline-none">${descriptionEn}</textarea>
+                              class="hidden block w-full px-4 py-2 border-0 rounded-b-md focus:ring focus:ring-blue-300 focus:outline-none">${descriptionEn != null ? descriptionEn : ""}</textarea>
                 </div>
-                <p class="mt-1 text-xs text-gray-500">The English tab is optional: without it, the home page shows the French text only.</p>
+                <p class="mt-1 text-xs text-gray-500">The English tab is optional: without it, the English pages show the French text.</p>
             </div>
             <!-- Location Input -->
             <div class="mb-4">

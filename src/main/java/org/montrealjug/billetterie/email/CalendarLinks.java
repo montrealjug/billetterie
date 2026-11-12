@@ -82,7 +82,7 @@ public record CalendarLinks(String google, String outlook, String ics) {
             "\n\nAccueil 30 min avant l'atelier / Check-in 30 min before the workshop.\n" +
             "Vos inscriptions / Your registrations: " +
             bookingsLink;
-        var title = "Devoxx4Kids Québec – " + Objects.requireNonNullElse(event.getTitle(), "");
+        var title = "Devoxx4Kids Québec – " + Objects.requireNonNullElse(event.getBilingualTitle(), "");
         return new Entry(title, start, end, description, Objects.requireNonNullElse(event.getLocation(), ""));
     }
 

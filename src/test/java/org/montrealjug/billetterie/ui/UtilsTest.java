@@ -35,10 +35,6 @@ public class UtilsTest {
             )
         ).containsExactly("Bonjour", "Hello");
         org.assertj.core.api.Assertions.assertThat(Utils.bilingualEventDescription("Bonjour seulement")).isNull();
-        org.assertj.core.api.Assertions.assertThat(Utils.eventDescription("Bonjour", "")).isEqualTo("Bonjour");
-        org.assertj.core.api.Assertions.assertThat(
-            Utils.bilingualEventDescription(Utils.eventDescription("Bonjour", "Hello"))
-        ).containsExactly("Bonjour", "Hello");
         org.assertj.core.api.Assertions.assertThat(
             Utils.bilingualDescription("Des robots\n\n[English]\n\nRobots")
         ).containsExactly("Des robots", "Robots");
