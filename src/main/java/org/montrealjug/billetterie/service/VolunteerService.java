@@ -17,6 +17,7 @@ import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.MealOption;
 import org.montrealjug.billetterie.entity.Volunteer;
 import org.montrealjug.billetterie.entity.VolunteerParticipation;
+import org.montrealjug.billetterie.entity.VolunteerRole;
 import org.montrealjug.billetterie.entity.WorkshopType;
 import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.repository.EventRepository;
@@ -349,18 +350,33 @@ public class VolunteerService {
         return participationRepository.save(participation);
     }
 
-    // an admin makes a volunteer a moderator, or not; their roles are read when they sign in, so their sessions end:
+    // an admin changes the role of a volunteer; their roles are read when they sign in, so their sessions end:
     // a removed right stops at once, a new one comes with their next sign in
     @Transactional
-    public Volunteer setModerator(long volunteerId, boolean moderator) {
+    public Volunteer setRole(long volunteerId, VolunteerRole role) {
         var volunteer = volunteer(volunteerId);
-        if (volunteer.isModerator() == moderator) {
+        if (volunteer.getRole() == role) {
             return volunteer;
         }
-        volunteer.setModerator(moderator);
+        volunteer.setRole(role);
         var saved = volunteerRepository.save(volunteer);
         sessionRevocationService.revokeSessions(saved.getUsername());
         return saved;
+    }
+
+    // the « moderators » of before the roles check the children in: they become Check-in (once, at start)
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    @Transactional
+    public void moderatorsBecomeCheckIn() {
+        volunteerRepository.findAll().forEach(volunteer -> {
+            if (volunteer.isModerator()) {
+                if (volunteer.getRole() == VolunteerRole.VOLUNTEER) {
+                    volunteer.setRole(VolunteerRole.CHECKIN);
+                }
+                volunteer.setModerator(false);
+                volunteerRepository.save(volunteer);
+            }
+        });
     }
 
     // an admin changes the workshop where the volunteer helps by default (the events to come follow it)

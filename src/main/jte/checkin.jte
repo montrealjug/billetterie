@@ -94,6 +94,7 @@ content = @`
                                                         <label for="checkin-${activity.id()}-${participant.getId()}">
                                                             ${participant.getFirstName()} ${participant.getLastName()}, born in ${participant.getYearOfBirth()}
                                                         </label>
+                                                        @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                                         <button type="button"
                                                                 class="remove-participant-button ml-auto bg-red-500 text-white px-2 py-1 text-xs rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300"
                                                                 data-activity-id="${activity.id()}"
@@ -101,6 +102,7 @@ content = @`
                                                                 data-participant-name="${participant.getFirstName()} ${participant.getLastName()}">
                                                             Remove
                                                         </button>
+                                                        @endif
                                                     </li>
                                                 @endfor
                                             </div>
@@ -124,6 +126,7 @@ content = @`
                                                         <label for="checkin-${activity.id()}-${participant.getId()}">
                                                             ${participant.getFirstName()} ${participant.getLastName()}, born in ${participant.getYearOfBirth()} (waiting)
                                                         </label>
+                                                        @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                                         <button type="button"
                                                                 class="remove-participant-button ml-auto bg-red-500 text-white px-2 py-1 text-xs rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300"
                                                                 data-activity-id="${activity.id()}"
@@ -131,6 +134,7 @@ content = @`
                                                                 data-participant-name="${participant.getFirstName()} ${participant.getLastName()}">
                                                             Remove
                                                         </button>
+                                                        @endif
                                                     </li>
                                                 @endfor
                                             </div>

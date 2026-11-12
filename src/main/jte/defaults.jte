@@ -63,11 +63,13 @@
                             <div class="mt-2 flex gap-2">
                                 <a href="/admin/defaults/${workshop.getId()}"
                                    class="bg-blue-500 text-white text-xs px-2.5 py-1 rounded hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300">✎ Edit</a>
+                                @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                 <form method="post" action="/admin/defaults/${workshop.getId()}/delete"
                                       onsubmit="return confirm('Delete this default workshop? The events already created keep theirs.');">
                                     <button type="submit"
                                             class="bg-white border border-red-300 text-red-600 text-xs px-2.5 py-1 rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">🗑 Delete</button>
                                 </form>
+                                @endif
                             </div>
                         </div>
                     </li>

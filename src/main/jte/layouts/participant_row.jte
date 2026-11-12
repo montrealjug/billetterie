@@ -43,7 +43,10 @@
                         title="${noteSummary.openAlerts()} open alert(s), ${noteSummary.notes()} note(s)"
                         class="ml-1 hover:underline">@if(noteSummary.openAlerts() > 0)${"⚠️".repeat((int) Math.min(noteSummary.openAlerts(), 5))}@else💬 ${noteSummary.notes()}@endif</button>
             @endif
-            <span class="text-green-700 font-medium" data-checkin-badge hidden="${activityParticipant.getCheckInTime() == null}">· checked in</span>
+            <%-- the check-ins: the admins, and in the volunteer space the workshop leads and the check-in volunteers --%>
+            @if(!volunteerView || canCheckIn || org.montrealjug.billetterie.security.CurrentUser.isWorkshopLead())
+                <span class="text-green-700 font-medium" data-checkin-badge hidden="${activityParticipant.getCheckInTime() == null}">· checked in</span>
+            @endif
             @if(volunteerView)
                 <span class="block text-gray-500">${bookerName}</span>
             @else
@@ -55,12 +58,13 @@
     </span>
     <%-- on phones, the buttons always have their own line (same place on every row) --%>
     <span class="shrink-0 flex justify-end gap-1 ml-auto basis-full sm:basis-auto">
-        @if(volunteerView)
+        @if(volunteerView && org.montrealjug.billetterie.security.CurrentUser.isWorkshopLead())
+            <%-- comment and report: the workshop leads and above --%>
             <button type="button" data-note-participant="${participant.getId()}" data-child="${childName}" data-alert="false"
                     class="bg-gray-200 text-gray-800 px-2 py-0.5 text-xs rounded hover:bg-gray-300 focus:outline-none focus:ring">💬 Comment</button>
             <button type="button" data-note-participant="${participant.getId()}" data-child="${childName}" data-alert="true"
                     class="bg-orange-500 text-white px-2 py-0.5 text-xs rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">⚠️ Signaler</button>
-        @else
+        @elseif(!volunteerView && org.montrealjug.billetterie.security.CurrentUser.isAdmin())
             <button onclick="deleteParticipant(${participant.getId()})" data-activity-id="${activityId}"
                     class="bg-red-500 text-white px-2 py-0.5 text-xs rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
                 Delete

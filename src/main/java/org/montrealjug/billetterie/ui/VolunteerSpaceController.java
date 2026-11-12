@@ -2,7 +2,7 @@
 package org.montrealjug.billetterie.ui;
 
 import static org.montrealjug.billetterie.security.SecurityConfiguration.ADMIN_ROLE;
-import static org.montrealjug.billetterie.security.SecurityConfiguration.MODERATOR_ROLE;
+import static org.montrealjug.billetterie.security.SecurityConfiguration.CHECKIN_ROLE;
 import static org.montrealjug.billetterie.security.SecurityConfiguration.VOLUNTEER_SPACE;
 import static org.montrealjug.billetterie.ui.RegistrationController.retrieveBaseUrl;
 
@@ -70,7 +70,7 @@ public class VolunteerSpaceController {
         var activeEvent = volunteerService.activeEvent();
         model.addAttribute("events", activeEvent.map(Utils::toPresentationEvent).stream().toList());
         model.addAttribute("volunteerView", true);
-        // the moderators (and the admins) check the children in and out
+        // the check-in volunteers (and above) check the children in and out
         model.addAttribute("canCheckIn", canCheckIn(principal));
         // every volunteer reads the parents' feedback on the event
         model.addAttribute("parentsFeedbacks", bookerFeedbackService.feedbacksByEvent(activeEvent.stream().toList()));
@@ -94,7 +94,7 @@ public class VolunteerSpaceController {
     static boolean canCheckIn(Principal principal) {
         return (
             RoleBasedSuccessHandler.hasRole(principal, ADMIN_ROLE) ||
-            RoleBasedSuccessHandler.hasRole(principal, MODERATOR_ROLE)
+            RoleBasedSuccessHandler.hasRole(principal, CHECKIN_ROLE)
         );
     }
 

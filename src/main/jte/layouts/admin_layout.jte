@@ -48,25 +48,33 @@
                 class="max-h-12 md:max-h-20 bg-white rounded-lg p-1 md:p-2 shadow-lg text-shadow-xs"
             />
         </a>
-        <p class="text-lg md:text-3xl font-bold leading-tight">Billetterie Devoxx4Kids<br>Québec (${volunteerSpace ? "Bénévoles" : "Admin"})</p>
+        <p class="text-lg md:text-3xl font-bold leading-tight">Billetterie Devoxx4Kids<br>Québec (${volunteerSpace ? "Bénévoles" : org.montrealjug.billetterie.security.CurrentUser.isAdmin() ? "Admin" : "Organisation"})</p>
     </div>
     <h1 class="text-lg md:text-2xl font-bold text-center">${title}</h1>
     <nav>
         <ul class="flex flex-wrap justify-center lg:justify-end gap-2">
-            @if(headerActions != null && !volunteerSpace)
+            !{var isAdmin = org.montrealjug.billetterie.security.CurrentUser.isAdmin(); }
+            !{var canManageEvents = org.montrealjug.billetterie.security.CurrentUser.canManageEvents(); }
+            @if(headerActions != null && !volunteerSpace && canManageEvents)
                 <li>${headerActions}</li>
             @endif
             <%-- short labels: the 7 entries must fit on one line on desktop; a volunteer only has their space --%>
-            @for(var entry : volunteerSpace
+            <%-- the sections of the user's role: an organizer has the events and their space, an admin everything --%>
+            @for(var entry : isAdmin && !volunteerSpace
                     ? java.util.List.of(
-                        java.util.List.of("/admin/volunteer-space", "Event of the day"),
-                        java.util.List.of("/admin/volunteer-space/expenses", "Notes de frais"))
-                    : java.util.List.of(
                         java.util.List.of("/admin/events", "Events"),
                         java.util.List.of("/admin/bookers", "Bookers"),
                         java.util.List.of("/admin/volunteers", "Volunteers"),
                         java.util.List.of("/admin/email-templates", "Emails"),
-                        java.util.List.of("/admin/data", "Data")))
+                        java.util.List.of("/admin/data", "Data"))
+                    : canManageEvents
+                    ? java.util.List.of(
+                        java.util.List.of("/admin/events", "Events"),
+                        java.util.List.of("/admin/volunteer-space", "Event of the day"),
+                        java.util.List.of("/admin/volunteer-space/expenses", "Notes de frais"))
+                    : java.util.List.of(
+                        java.util.List.of("/admin/volunteer-space", "Event of the day"),
+                        java.util.List.of("/admin/volunteer-space/expenses", "Notes de frais")))
                 <li>
                     <a class="inline-block shadow-2xs font-semibold text-sm md:text-base px-2 py-1 md:px-3 md:py-2 rounded-md border-2 border-white hover:bg-white hover:text-d4k-orange"
                        href="${entry.get(0)}">${entry.get(1)}</a>

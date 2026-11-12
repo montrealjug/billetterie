@@ -79,7 +79,7 @@ public class CheckInController {
         return checkIn(checkInRequest, false);
     }
 
-    // the moderators (and the admins) from the volunteer space: only the children of the active event, the one
+    // the check-in volunteers (and above) from the volunteer space: only the children of the active event, the one
     // they see (the role is checked by `SecurityConfiguration`)
     @PutMapping(SecurityConfiguration.VOLUNTEER_SPACE_CHECKIN)
     public ResponseEntity<?> checkInFromVolunteerSpace(@RequestBody CheckInRequest checkInRequest) {

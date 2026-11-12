@@ -43,10 +43,12 @@
                                        class="flex-1 min-w-0 px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring focus:ring-blue-300">
                                 <button type="submit" class="bg-blue-500 text-white text-xs px-2.5 py-1 rounded hover:bg-blue-600">Save</button>
                             </form>
+                            @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                             <form method="POST" action="/admin/events/${event.getId()}/meals/${option.getId()}/delete"
                                   onsubmit="return confirm('Delete this option? The volunteers who chose it will have to choose again.');">
                                 <button type="submit" class="bg-red-500 text-white text-xs px-2.5 py-1 rounded hover:bg-red-600">Delete</button>
                             </form>
+                            @endif
                         </li>
                     @endfor
                 </ul>

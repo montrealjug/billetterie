@@ -18,7 +18,11 @@ public class RoleBasedSuccessHandler extends SavedRequestAwareAuthenticationSucc
         HttpServletResponse response,
         Authentication authentication
     ) {
-        if (hasRole(authentication, SecurityConfiguration.ADMIN_ROLE)) {
+        // the admins and the organizers: the events board
+        if (
+            hasRole(authentication, SecurityConfiguration.ADMIN_ROLE) ||
+            hasRole(authentication, SecurityConfiguration.ORGANIZER_ROLE)
+        ) {
             return ADMIN_HOME;
         }
         if (hasRole(authentication, SecurityConfiguration.VOLUNTEER_ROLE)) {

@@ -249,13 +249,16 @@ public class VolunteersController {
         return ResponseEntity.ok(Map.of("workshop", workshop == null ? "" : workshop.label()));
     }
 
-    public record ModeratorRequest(boolean moderator) {}
+    public record RoleRequest(org.montrealjug.billetterie.entity.VolunteerRole role) {}
 
-    // a moderator has a few more rights in the volunteer space (for now: the check-in of the children)
-    @PutMapping("/{id}/moderator")
-    public ResponseEntity<?> moderator(@PathVariable long id, @RequestBody ModeratorRequest moderatorRequest) {
-        var volunteer = volunteerService.setModerator(id, moderatorRequest.moderator());
-        return ResponseEntity.ok(Map.of("moderator", volunteer.isModerator()));
+    // what the volunteer can do (see `VolunteerRole`); their sessions end, to sign in again with their new rights
+    @PutMapping("/{id}/role")
+    public ResponseEntity<?> role(@PathVariable long id, @RequestBody RoleRequest roleRequest) {
+        if (roleRequest.role() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Which role?"));
+        }
+        var volunteer = volunteerService.setRole(id, roleRequest.role());
+        return ResponseEntity.ok(Map.of("role", volunteer.getRole().name()));
     }
 
     // emails the volunteer a link to create their account (their password; the username is their email address)

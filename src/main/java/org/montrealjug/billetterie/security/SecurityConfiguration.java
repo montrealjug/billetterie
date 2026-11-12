@@ -15,6 +15,7 @@ import org.springframework.boot.web.servlet.ServletContextInitializer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -46,9 +47,11 @@ public class SecurityConfiguration {
     // volunteers sign in to their space only (`/admin/volunteer-space/**`): the event of the day, comments, feedback
     public static final String VOLUNTEER_ROLE = "volunteer";
     public static final String VOLUNTEER_SPACE = "/admin/volunteer-space";
-    // a volunteer chosen by an admin (Volunteers page): a few more rights in their space, for now the check-in
-    public static final String MODERATOR_ROLE = "moderator";
-    // checks a child in or out (moderators and admins): see `CheckInController`
+    // the roles of a volunteer (Volunteers page), each with the rights of the ones below (see `VolunteerRole`)
+    public static final String WORKSHOP_LEAD_ROLE = "workshop_lead";
+    public static final String CHECKIN_ROLE = "checkin";
+    public static final String ORGANIZER_ROLE = "organizer";
+    // checks a child in or out (check-in volunteers and above): see `CheckInController`
     public static final String VOLUNTEER_SPACE_CHECKIN = VOLUNTEER_SPACE + "/checkin";
     static final String LOGIN_PAGE = "/admin/login";
     static final String LOGOUT_URL = "/admin/logout";
@@ -116,10 +119,31 @@ public class SecurityConfiguration {
                     .requestMatchers(LOGIN_PAGE, CSRF_TOKEN_URL)
                     .permitAll()
                     // under `/admin` because the session cookie is limited to this path
+                    // the volunteer space: what each role adds (see `VolunteerRole`)
                     .requestMatchers(VOLUNTEER_SPACE_CHECKIN)
-                    .hasAnyRole(ADMIN_ROLE, MODERATOR_ROLE)
+                    .hasAnyRole(ADMIN_ROLE, CHECKIN_ROLE)
+                    .requestMatchers(VOLUNTEER_SPACE + "/notes", VOLUNTEER_SPACE + "/workshops")
+                    .hasAnyRole(ADMIN_ROLE, WORKSHOP_LEAD_ROLE)
                     .requestMatchers(VOLUNTEER_SPACE, VOLUNTEER_SPACE + "/**")
                     .hasAnyRole(ADMIN_ROLE, VOLUNTEER_ROLE)
+                    // deleting: the admins only (the organizers manage the events without deleting anything)
+                    .requestMatchers(HttpMethod.DELETE, "/admin/**")
+                    .hasRole(ADMIN_ROLE)
+                    .requestMatchers("/admin/defaults/*/delete", "/admin/events/*/meals/*/delete")
+                    .hasRole(ADMIN_ROLE)
+                    // the events, their default workshops and the notes on the children: the organizers too
+                    .requestMatchers(
+                        "/admin/events",
+                        "/admin/events/**",
+                        "/admin/defaults",
+                        "/admin/defaults/**",
+                        "/admin/participants/**",
+                        "/admin/notes/**"
+                    )
+                    .hasAnyRole(ADMIN_ROLE, ORGANIZER_ROLE)
+                    // the page of a family's QR code, to check its children in: the check-in volunteers too
+                    .requestMatchers("/admin/bookings/**")
+                    .hasAnyRole(ADMIN_ROLE, ORGANIZER_ROLE, CHECKIN_ROLE)
                     .requestMatchers("/admin/**")
                     .hasRole(ADMIN_ROLE)
                     // we can authorize everything else,
@@ -273,9 +297,10 @@ public class SecurityConfiguration {
                         .username(volunteer.getUsername())
                         .password(volunteer.getPasswordHash())
                         .roles(
-                            volunteer.isModerator()
-                                ? new String[] { VOLUNTEER_ROLE, MODERATOR_ROLE }
-                                : new String[] { VOLUNTEER_ROLE }
+                            volunteer
+                                .getRole()
+                                .securityRoles()
+                                .toArray(String[]::new)
                         )
                         .build()
                 )

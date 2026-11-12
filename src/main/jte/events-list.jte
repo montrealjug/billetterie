@@ -164,15 +164,19 @@
                                     </a>
                                     <a href="/admin/events/${event.id()}/status" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300" title="Check-ins and seats of the event">📊 Status</a>
                                     <a href="/admin/events/${event.id()}" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300">✎ Edit</a>
+                                    @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                     <button onclick="deleteEvent(this, ${event.id()})"
                                             class="inline-flex items-center gap-1 bg-white border border-red-300 text-red-600 px-2.5 py-1 rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">
                                         🗑 Delete
                                     </button>
+                                    @endif
                                 </div>
                             </div>
                         </div>
                         @else
-                        <%-- the volunteers: the workshops of the event, who helps where and their feedback (read only) --%>
+                        <%-- the volunteers: the workshops of the event, who helps where and their feedback (read only):
+                             the workshop leads and above --%>
+                        @if(org.montrealjug.billetterie.security.CurrentUser.isWorkshopLead())
                         <div class="flex flex-wrap gap-1.5 text-sm">
                             <a href="/admin/volunteer-space/workshops"
                                class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
@@ -180,6 +184,7 @@
                                 👥 Workshops
                             </a>
                         </div>
+                        @endif
                         @endif
                     </div>
 
@@ -297,10 +302,12 @@
                                                    class="bg-blue-500 text-white px-3 py-1 text-xs rounded hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300">
                                                     Edit
                                                 </a>
+                                                @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                                 <button onclick="deleteActivity(this, ${event.id()}, ${activity.id()})"
                                                         class="bg-red-500 text-white px-3 py-1 text-xs rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
                                                     Delete
                                                 </button>
+                                                @endif
                                             </div>
                                             @endif
                                         </article>

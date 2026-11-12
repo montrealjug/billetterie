@@ -29,6 +29,7 @@ import org.montrealjug.billetterie.entity.Booker;
 import org.montrealjug.billetterie.entity.Event;
 import org.montrealjug.billetterie.entity.Participant;
 import org.montrealjug.billetterie.entity.Volunteer;
+import org.montrealjug.billetterie.entity.VolunteerRole;
 import org.montrealjug.billetterie.entity.WorkshopType;
 import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
@@ -128,7 +129,11 @@ class VolunteerSpaceTest {
         var event = activeEvent();
         var booker = createBooker("reported-parent@test.org");
         var child = register(booker, createActivity(event, 12));
-        var volunteer = createVolunteer("reporting-volunteer", "reporting-volunteer@test.org");
+        var volunteer = createVolunteer(
+            "reporting-volunteer",
+            "reporting-volunteer@test.org",
+            VolunteerRole.WORKSHOP_LEAD
+        );
         var session = signIn(volunteer.getUsername(), PASSWORD);
 
         var note = given()
@@ -227,7 +232,7 @@ class VolunteerSpaceTest {
     @Test
     void a_note_about_a_child_not_registered_to_the_event_is_refused() {
         activeEvent();
-        var volunteer = createVolunteer("careful-volunteer", "careful-volunteer@test.org");
+        var volunteer = createVolunteer("careful-volunteer", "careful-volunteer@test.org", VolunteerRole.WORKSHOP_LEAD);
 
         given()
             .spec(signIn(volunteer.getUsername(), PASSWORD))
@@ -242,7 +247,11 @@ class VolunteerSpaceTest {
     void an_empty_note_is_refused_with_a_message_not_a_server_error() {
         var event = activeEvent();
         var child = register(createBooker("empty-note-parent@test.org"), createActivity(event, 12));
-        var volunteer = createVolunteer("empty-note-volunteer", "empty-note-volunteer@test.org");
+        var volunteer = createVolunteer(
+            "empty-note-volunteer",
+            "empty-note-volunteer@test.org",
+            VolunteerRole.WORKSHOP_LEAD
+        );
 
         given()
             .spec(signIn(volunteer.getUsername(), PASSWORD))
@@ -532,19 +541,19 @@ class VolunteerSpaceTest {
     }
 
     @Test
-    void only_a_moderator_checks_the_children_of_the_event_of_the_day_in_and_out() {
+    void only_a_check_in_volunteer_checks_the_children_of_the_event_of_the_day_in_and_out() {
         var event = activeEvent();
         var activity = createActivity(event, 12);
         var child = register(createBooker("moderated-parent@test.org"), activity);
         var otherActivity = createActivity(createEvent(), 12);
         var otherChild = register(createBooker("other-event-parent@test.org"), otherActivity);
-        var volunteer = createVolunteer("future-moderator", "future-moderator@test.org");
+        var volunteer = createVolunteer("future-checkin", "future-checkin@test.org");
         var session = signIn(volunteer.getUsername(), PASSWORD);
 
-        // a volunteer: no check-in box, and the check-in is refused
+        // a volunteer: the parents' feedback, but no check-in box nor workshops, and the check-in is refused
         assertThat(given().spec(session).get("/admin/volunteer-space").then().statusCode(200).extract().asString())
-            .contains("⭐ Parents' feedback", "/admin/volunteer-space/workshops")
-            .doesNotContain("data-child-name=");
+            .contains("⭐ Parents' feedback")
+            .doesNotContain("data-child-name=", "/admin/volunteer-space/workshops", "data-note-participant=\"");
         given()
             .spec(session)
             .redirects()
@@ -556,12 +565,12 @@ class VolunteerSpaceTest {
             .statusCode(org.hamcrest.Matchers.not(200));
         assertThat(checkInTime(activity, child)).isNull();
 
-        // made a moderator by an admin: their session ends, the new right comes with the next sign in
+        // made Check-in by an admin: their session ends, the new right comes with the next sign in
         given()
             .spec(adminSession())
             .contentType(ContentType.JSON)
-            .body(Map.of("moderator", true))
-            .put("/admin/volunteers/" + volunteer.getId() + "/moderator")
+            .body(Map.of("role", "CHECKIN"))
+            .put("/admin/volunteers/" + volunteer.getId() + "/role")
             .then()
             .statusCode(200);
         given()
@@ -572,8 +581,8 @@ class VolunteerSpaceTest {
             .then()
             .statusCode(302)
             .header("Location", org.hamcrest.Matchers.endsWith("/admin/login"));
-        var moderatorSession = signIn(volunteer.getUsername(), PASSWORD);
-        assertThat(given().spec(moderatorSession).get("/admin/volunteer-space").then().extract().asString()).contains(
+        var checkinSession = signIn(volunteer.getUsername(), PASSWORD);
+        assertThat(given().spec(checkinSession).get("/admin/volunteer-space").then().extract().asString()).contains(
             "data-child-name=",
             // the strings of the page's script are escaped by JTE (`\/`, `\-`): the same address for the browser
             "\\/admin\\/volunteer\\-space\\/checkin",
@@ -581,7 +590,7 @@ class VolunteerSpaceTest {
         );
         for (var checked : List.of(true, false, true)) {
             given()
-                .spec(moderatorSession)
+                .spec(checkinSession)
                 .contentType(ContentType.JSON)
                 .body(Map.of("activityId", activity.getId(), "participantId", child.getId(), "checked", checked))
                 .put("/admin/volunteer-space/checkin")
@@ -591,28 +600,27 @@ class VolunteerSpaceTest {
         }
         // only the event of the day, the one of their space
         given()
-            .spec(moderatorSession)
+            .spec(checkinSession)
             .contentType(ContentType.JSON)
             .body(Map.of("activityId", otherActivity.getId(), "participantId", otherChild.getId(), "checked", true))
             .put("/admin/volunteer-space/checkin")
             .then()
             .statusCode(404);
         assertThat(checkInTime(otherActivity, otherChild)).isNull();
-        // still no admin page
+        // still no admin page (the page of a QR code is theirs: see the test of the QR code)
         given()
-            .spec(moderatorSession)
+            .spec(checkinSession)
             .redirects()
             .follow(false)
-            .contentType(ContentType.JSON)
-            .body(Map.of("activityId", activity.getId(), "participantId", child.getId(), "checked", false))
-            .put("/admin/bookings/checkin")
+            .get("/admin/bookers")
             .then()
-            .statusCode(org.hamcrest.Matchers.not(200));
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith("/admin/volunteer-space"));
 
-        // no more a moderator: the right stops at once
-        volunteerService.setModerator(volunteer.getId(), false);
+        // back to a plain volunteer: the right stops at once
+        volunteerService.setRole(volunteer.getId(), VolunteerRole.VOLUNTEER);
         given()
-            .spec(moderatorSession)
+            .spec(checkinSession)
             .redirects()
             .follow(false)
             .get("/admin/volunteer-space")
@@ -623,9 +631,18 @@ class VolunteerSpaceTest {
     }
 
     @Test
-    void every_volunteer_reads_the_workshops_of_the_event_of_the_day_without_changing_them() {
+    void the_workshop_leads_read_the_workshops_of_the_event_of_the_day_without_changing_them() {
         activeEvent();
-        var volunteer = createVolunteer("workshops-reader", "workshops-reader@test.org");
+        // a plain volunteer: not the workshops
+        var plain = createVolunteer("workshops-plain", "workshops-plain@test.org");
+        given()
+            .spec(signIn(plain.getUsername(), PASSWORD))
+            .redirects()
+            .follow(false)
+            .get("/admin/volunteer-space/workshops")
+            .then()
+            .statusCode(org.hamcrest.Matchers.not(200));
+        var volunteer = createVolunteer("workshops-reader", "workshops-reader@test.org", VolunteerRole.WORKSHOP_LEAD);
         var page = given()
             .spec(signIn(volunteer.getUsername(), PASSWORD))
             .get("/admin/volunteer-space/workshops")
@@ -636,6 +653,92 @@ class VolunteerSpaceTest {
         assertThat(page)
             .contains("Back to the event of the day", "Feedback")
             .doesNotContain("data-event-workshop", "Back to events");
+    }
+
+    @Test
+    void an_organizer_manages_the_events_without_deleting_nor_the_rest_of_the_admin() {
+        var event = activeEvent();
+        var volunteer = createVolunteer("organizer-volunteer", "organizer-volunteer@test.org", VolunteerRole.ORGANIZER);
+        // signed in: the events board, not the volunteer space
+        assertThat(TestSessions.postLogin(volunteer.getUsername(), PASSWORD).header("Location")).endsWith(
+            "/admin/events"
+        );
+        var session = signIn(volunteer.getUsername(), PASSWORD);
+
+        var board = given().spec(session).get("/admin/events").then().statusCode(200).extract().asString();
+        // no delete button, no admin section in the menu
+        assertThat(board).doesNotContain("deleteEvent(this", "href=\"/admin/bookers\"", "href=\"/admin/data\"");
+        given()
+            .spec(session)
+            .get("/admin/events/" + event.getId() + "/volunteers")
+            .then()
+            .statusCode(200);
+        given().spec(session).get("/admin/defaults").then().statusCode(200);
+        // deleting, and the other admin pages: refused (back to their space)
+        given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .delete("/admin/events/" + event.getId())
+            .then()
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith("/admin/volunteer-space"));
+        assertThat(eventRepository.findById(event.getId())).isPresent();
+        for (var adminPage : List.of("/admin/bookers", "/admin/volunteers", "/admin/email-templates", "/admin/data")) {
+            given()
+                .spec(session)
+                .redirects()
+                .follow(false)
+                .get(adminPage)
+                .then()
+                .statusCode(302)
+                .header("Location", org.hamcrest.Matchers.endsWith("/admin/volunteer-space"));
+        }
+        // an organizer is also check-in and workshop lead
+        given().spec(session).get("/admin/volunteer-space/workshops").then().statusCode(200);
+    }
+
+    @Test
+    void a_check_in_volunteer_opens_the_page_of_a_qr_code_but_not_the_events_board() {
+        var event = activeEvent();
+        var activity = createActivity(event, 12);
+        var booker = createBooker("qr-parent@test.org");
+        var child = register(booker, activity);
+        var volunteer = createVolunteer("qr-checkin", "qr-checkin@test.org", VolunteerRole.CHECKIN);
+        var session = signIn(volunteer.getUsername(), PASSWORD);
+
+        // the page the QR code of the family opens, and its check-in
+        given()
+            .spec(session)
+            .get("/admin/bookings/" + booker.getEmailSignature())
+            .then()
+            .statusCode(200);
+        given()
+            .spec(session)
+            .contentType(ContentType.JSON)
+            .body(Map.of("activityId", activity.getId(), "participantId", child.getId(), "checked", true))
+            .put("/admin/bookings/checkin")
+            .then()
+            .statusCode(200);
+        assertThat(checkInTime(activity, child)).isNotNull();
+        // not the events board, nor the comments of the workshop leads
+        given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .get("/admin/events")
+            .then()
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith("/admin/volunteer-space"));
+        given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .contentType(ContentType.JSON)
+            .body(Map.of("participantId", child.getId(), "text", "Hello", "alert", false))
+            .post("/admin/volunteer-space/notes")
+            .then()
+            .statusCode(org.hamcrest.Matchers.not(201));
     }
 
     private Instant checkInTime(Activity activity, Participant child) {
@@ -710,7 +813,7 @@ class VolunteerSpaceTest {
     void the_changes_without_the_csrf_token_of_the_session_are_refused() {
         var event = activeEvent();
         var child = register(createBooker("csrf-parent@test.org"), createActivity(event, 12));
-        var volunteer = createVolunteer("csrf-volunteer", "csrf-volunteer@test.org");
+        var volunteer = createVolunteer("csrf-volunteer", "csrf-volunteer@test.org", VolunteerRole.WORKSHOP_LEAD);
         var session = TestSessions.postLogin(volunteer.getUsername(), PASSWORD).cookie(TestSessions.SESSION_COOKIE);
 
         // the session cookie alone (a request forged by another site), then a token of another session
@@ -738,6 +841,11 @@ class VolunteerSpaceTest {
             .post("/admin/volunteers/import")
             .then()
             .statusCode(302);
+    }
+
+    private Volunteer createVolunteer(String username, String email, VolunteerRole role) {
+        var volunteer = createVolunteer(username, email);
+        return volunteerService.setRole(volunteer.getId(), role);
     }
 
     private Volunteer createVolunteer(String username, String email) {

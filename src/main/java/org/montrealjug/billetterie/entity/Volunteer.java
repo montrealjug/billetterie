@@ -45,8 +45,7 @@ public class Volunteer {
     @Column(nullable = false, updatable = false)
     private Instant creationTime = Instant.now();
 
-    // a moderator has a few more rights in the volunteer space (for now: check the children in and out);
-    // the default in the column: the volunteers already saved are not moderators
+    // before the roles: a « moderator » checked the children in; became the role CHECKIN (see `VolunteerService`)
     @ColumnDefault("false")
     @Column(nullable = false)
     private boolean moderator;
@@ -227,6 +226,20 @@ public class Volunteer {
 
     public String getFullName() {
         return (Objects.requireNonNullElse(firstName, "") + " " + Objects.requireNonNullElse(lastName, "")).strip();
+    }
+
+    // what the volunteer can do (see `VolunteerRole`); the default in the column: a plain volunteer
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'VOLUNTEER'")
+    @Column(nullable = false)
+    private VolunteerRole role = VolunteerRole.VOLUNTEER;
+
+    public VolunteerRole getRole() {
+        return role == null ? VolunteerRole.VOLUNTEER : role;
+    }
+
+    public void setRole(VolunteerRole role) {
+        this.role = role == null ? VolunteerRole.VOLUNTEER : role;
     }
 
     public boolean isModerator() {

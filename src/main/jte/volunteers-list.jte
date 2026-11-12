@@ -132,15 +132,16 @@
                                 <option value="${type.name()}" selected="${type == volunteer.getDefaultWorkshopType()}">👥 ${type.label()}</option>
                             @endfor
                         </select>
-                        <%-- a moderator: a few more rights in the volunteer space (for now: the check-in of the children) --%>
-                        <label class="mt-1 flex items-center gap-1 text-xs cursor-pointer select-none w-fit"
-                               title="${volunteer.canSignIn() ? "Moderator: can check the children in and out from the volunteer space" : "Moderator: can check the children in and out, once they have an account to sign in"}">
-                            <input type="checkbox" class="h-4 w-4 accent-purple-600 cursor-pointer"
-                                   data-volunteer-moderator="${volunteer.getId()}"
-                                   checked="${volunteer.isModerator()}"
-                                   aria-label="Moderator: ${volunteer.getFirstName()} ${volunteer.getLastName()}">
-                            <span class="${volunteer.isModerator() ? "text-purple-800 font-medium" : "text-gray-600"}" data-moderator-label>🛡 Moderator</span>
-                            @if(volunteer.isModerator() && !volunteer.canSignIn())
+                        <%-- the role: what the volunteer can do (see VolunteerRole) --%>
+                        <label class="mt-1 flex items-center gap-1 text-xs w-fit" title="What the volunteer can do: each role has the rights of the ones below">
+                            <span class="text-gray-500">🛡</span>
+                            <select data-volunteer-role="${volunteer.getId()}" aria-label="Role of ${volunteer.getFirstName()} ${volunteer.getLastName()}"
+                                    class="border rounded px-1 py-0.5 ${volunteer.getRole() == org.montrealjug.billetterie.entity.VolunteerRole.VOLUNTEER ? "border-gray-300 text-gray-600" : "border-purple-300 bg-purple-50 text-purple-800 font-medium"}">
+                                @for(var role : org.montrealjug.billetterie.entity.VolunteerRole.values())
+                                    <option value="${role.name()}" selected="${role == volunteer.getRole()}">${role.label()}</option>
+                                @endfor
+                            </select>
+                            @if(volunteer.getRole() != org.montrealjug.billetterie.entity.VolunteerRole.VOLUNTEER && !volunteer.canSignIn())
                                 <span class="text-yellow-700">(no account yet)</span>
                             @endif
                         </label>
@@ -671,28 +672,31 @@
         modal.classList.remove("flex");
     }
 
-    // --- moderator: a few more rights in the volunteer space; their sessions end, to sign in again with them --
-    document.querySelectorAll("[data-volunteer-moderator]").forEach(checkbox => {
-        checkbox.addEventListener("change", async () => {
-            const moderator = checkbox.checked;
-            checkbox.disabled = true;
+    // --- the role of the volunteer; their sessions end, to sign in again with their new rights ---------------
+    document.querySelectorAll("[data-volunteer-role]").forEach(select => {
+        let previous = select.value;
+        select.addEventListener("change", async () => {
+            select.disabled = true;
             try {
-                const response = await fetch("/admin/volunteers/" + checkbox.dataset.volunteerModerator + "/moderator", {
+                const response = await fetch("/admin/volunteers/" + select.dataset.volunteerRole + "/role", {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ moderator: moderator }),
+                    body: JSON.stringify({ role: select.value }),
                 });
                 if (!response.ok) throw new Error("HTTP " + response.status);
-                const label = checkbox.parentElement.querySelector("[data-moderator-label]");
-                label.classList.toggle("text-purple-800", moderator);
-                label.classList.toggle("font-medium", moderator);
-                label.classList.toggle("text-gray-600", !moderator);
+                previous = select.value;
+                const plain = select.value === "VOLUNTEER";
+                select.classList.toggle("border-purple-300", !plain);
+                select.classList.toggle("bg-purple-50", !plain);
+                select.classList.toggle("text-purple-800", !plain);
+                select.classList.toggle("font-medium", !plain);
+                select.classList.toggle("text-gray-600", plain);
             } catch (error) {
-                console.error("Error while saving the moderator:", error);
-                checkbox.checked = !moderator;
-                alert("The moderator could not be saved. Please try again.");
+                console.error("Error while saving the role:", error);
+                select.value = previous;
+                alert("The role could not be saved. Please try again.");
             } finally {
-                checkbox.disabled = false;
+                select.disabled = false;
             }
         });
     });
