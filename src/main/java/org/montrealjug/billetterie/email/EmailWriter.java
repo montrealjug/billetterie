@@ -42,7 +42,11 @@ class EmailWriter {
         var variables = email.variables();
         var subject = email.subjectOverride().orElse(EmailTexts.substitute(texts.subject(), variables));
         var heading = EmailTexts.substitute(texts.heading(), variables);
-        var body = EmailBody.render(email.bodyOverride().orElse(texts.body()), variables, email.blocks());
+        var blocks = new java.util.HashMap<>(email.blocks());
+        if (email.type().blocks().contains("qrCode")) {
+            blocks.put("qrCode", qrCodeBlock(email.qrCode().isPresent()));
+        }
+        var body = EmailBody.render(email.bodyOverride().orElse(texts.body()), variables, blocks);
         var params = Map.<String, Object>of(
             "subject",
             subject,
@@ -58,6 +62,18 @@ class EmailWriter {
             writeTemplate(HTML_TEMPLATE, params),
             email.attachment()
         );
+    }
+
+    // the QR code of the check-in, shown in the email (an inline image, see `SmtpEmailSender`); a placeholder in the
+    // preview of the Emails page (the sample has no QR code)
+    static EmailBody.Block qrCodeBlock(boolean present) {
+        var html = present
+            ? "<img src=\"cid:" +
+              EmailModel.Attachment.QR_CODE_CONTENT_ID +
+              "\" alt=\"QR code\" width=\"180\" height=\"180\" style=\"display: block; width: 180px; height: 180px; border: 1px solid #ddd; border-radius: 8px;\">"
+            : "<div style=\"width: 180px; height: 180px; border: 2px dashed #bbb; border-radius: 8px; color: #888; " +
+              "display: flex; align-items: center; justify-content: center; text-align: center;\">QR code</div>";
+        return new EmailBody.Block(html, "(QR code : qrCode.jpg)");
     }
 
     private String writeTemplate(String templateName, Map<String, Object> params) {

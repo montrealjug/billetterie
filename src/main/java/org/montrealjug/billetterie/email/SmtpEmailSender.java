@@ -37,6 +37,14 @@ class SmtpEmailSender implements EmailSender {
         helper.setText(email.plainText(), email.html());
         if (email.attachment().isPresent()) {
             var attachment = email.attachment().get();
+            // the QR code is also shown in the email (`{qrCode}` block)
+            if (attachment.isQrCode()) {
+                helper.addInline(
+                    EmailModel.Attachment.QR_CODE_CONTENT_ID,
+                    () -> new ByteArrayInputStream(attachment.content()),
+                    attachment.contentType()
+                );
+            }
             helper.addAttachment(
                 attachment.fileName(),
                 () -> new ByteArrayInputStream(attachment.content()),

@@ -186,9 +186,9 @@ public class EmailModel {
         public List<String> blocks() {
             return switch (this) {
                 case AFTER_BOOKING -> List.of("activities", "activitiesEn");
-                case AFTER_PARTICIPANTS_CHANGES -> List.of("participants", "participantsEn", "calendar");
-                case LAST_REMINDER -> List.of("participants", "participantsEn");
-                case PARTICIPANT_UPGRADED -> List.of("calendar");
+                case AFTER_PARTICIPANTS_CHANGES -> List.of("participants", "participantsEn", "calendar", "qrCode");
+                case LAST_REMINDER -> List.of("participants", "participantsEn", "qrCode");
+                case PARTICIPANT_UPGRADED -> List.of("calendar", "qrCode");
                 default -> List.of();
             };
         }
@@ -813,8 +813,15 @@ public class EmailModel {
 
     // a file attached to an email
     public record Attachment(String fileName, String contentType, byte[] content) {
+        // the content id of the QR code shown in the email (`{qrCode}` block), also attached as a file
+        public static final String QR_CODE_CONTENT_ID = "qrcode";
+
         static Attachment qrCode(byte[] content) {
             return new Attachment("qrCode.jpg", "image/jpeg", content);
+        }
+
+        public boolean isQrCode() {
+            return fileName.equals("qrCode.jpg");
         }
 
         @Override
