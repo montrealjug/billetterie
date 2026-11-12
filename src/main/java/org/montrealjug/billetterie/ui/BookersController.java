@@ -93,17 +93,28 @@ public class BookersController {
         Model model,
         @RequestParam(defaultValue = "false") boolean activeEventOnly,
         @RequestParam(defaultValue = "false") boolean noShowOnly,
-        @RequestParam(defaultValue = "false") boolean blacklistedOnly
+        @RequestParam(defaultValue = "false") boolean blacklistedOnly,
+        @RequestParam(defaultValue = "false") boolean withoutChildOnly
     ) {
+        Optional<Event> activeEvent = eventRepository.findByActiveIsTrue();
+        // the bookers who left their email for the active event but have no child registered to it
+        var withoutChildEmails = activeEvent
+            .map(this::recentBookersWithoutParticipants)
+            .orElse(List.of())
+            .stream()
+            .map(Booker::getEmail)
+            .collect(Collectors.toSet());
+        // the newest first
         var bookers = StreamSupport.stream(bookerRepository.findAll().spliterator(), false)
             .filter(booker -> !blacklistedOnly || booker.isBlacklisted())
+            .filter(booker -> !withoutChildOnly || withoutChildEmails.contains(booker.getEmail()))
+            .sorted(NEWEST_FIRST)
             .toList();
         var blacklistedEmails = bookers
             .stream()
             .filter(Booker::isBlacklisted)
             .map(Booker::getEmail)
             .collect(Collectors.toSet());
-        Optional<Event> activeEvent = eventRepository.findByActiveIsTrue();
         List<Event> events = activeEventOnly
             ? activeEvent.stream().toList()
             : StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
@@ -149,6 +160,8 @@ public class BookersController {
         model.addAttribute("noShowOnly", noShowOnly);
         model.addAttribute("blacklistedOnly", blacklistedOnly);
         model.addAttribute("blacklistedEmails", blacklistedEmails);
+        model.addAttribute("withoutChildOnly", withoutChildOnly);
+        model.addAttribute("withoutChildEmails", withoutChildEmails);
         // one ⚠️ per alert reported by a volunteer and not handled yet
         model.addAttribute("openAlerts", participantNoteService.openAlertsByBooker());
         // the emails of the sending popups, with the active event's values (the parent's ones are set when sending)
@@ -401,15 +414,34 @@ public class BookersController {
         }
     }
 
+    // the newest bookers first (the oldest ones were created before the creation time existed: last)
+    static final Comparator<Booker> NEWEST_FIRST = Comparator.comparing(
+        Booker::getCreationTime,
+        Comparator.nullsLast(Comparator.reverseOrder())
+    );
+
     // the bookers to promote the active event to: never the blacklisted ones, nor the addresses never confirmed (anyone
-    // can type someone else's address); the ones who never came, if asked
+    // can type someone else's address); the ones who never came, if asked. The ones without child registered to the
+    // active event come first (they are the ones waiting for a seat), then the newest
     @Transactional(readOnly = true)
     List<Booker> promotionRecipients(boolean includeNoShows) {
         var events = StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
+        var withoutChild = eventRepository
+            .findByActiveIsTrue()
+            .map(this::recentBookersWithoutParticipants)
+            .orElse(List.of())
+            .stream()
+            .map(Booker::getEmail)
+            .collect(Collectors.toSet());
         return StreamSupport.stream(bookerRepository.findAll().spliterator(), false)
             .filter(booker -> !booker.isBlacklisted())
             .filter(booker -> booker.getValidationTime() != null)
             .filter(booker -> includeNoShows || !isNoShow(withParticipants(booker, events)))
+            .sorted(
+                Comparator.comparing((Booker booker) -> !withoutChild.contains(booker.getEmail())).thenComparing(
+                    NEWEST_FIRST
+                )
+            )
             .toList();
     }
 

@@ -196,6 +196,32 @@ class BookersControllerTest {
             .statusCode(400);
     }
 
+    @Test
+    void the_bookers_without_child_are_marked_filtered_and_contacted_first() {
+        var activeEvent = getOrCreateActiveEvent();
+        var activity = createActivity(activeEvent);
+        // the oldest one has a child; the newer one, none
+        var withChild = confirm(createBooker("marker-with-child@test.org", Instant.now().minusSeconds(60)));
+        register(withChild, activity, null);
+        confirm(createBooker("marker-without-child@test.org", Instant.now()));
+
+        // the newest first, with the 🚸 marker
+        var page = bookersPage("activeEventOnly=false");
+        assertThat(page.indexOf("marker-without-child@test.org")).isLessThan(
+            page.indexOf("marker-with-child@test.org")
+        );
+        assertThat(page).contains("🚸 No child");
+        // the filter: only them
+        assertThat(bookersPage("withoutChildOnly=true"))
+            .contains("marker-without-child@test.org")
+            .doesNotContain("marker-with-child@test.org");
+        // « contact all »: the ones without child first
+        assertThat(testBookers(bookersController.promotionRecipients(true))).containsSubsequence(
+            "marker-without-child@test.org",
+            "marker-with-child@test.org"
+        );
+    }
+
     private Booker confirm(Booker booker) {
         booker.setValidationTime(Instant.now());
         return bookerRepository.save(booker);

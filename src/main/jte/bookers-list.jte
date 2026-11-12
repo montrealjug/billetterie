@@ -10,6 +10,9 @@
 @param boolean activeEventOnly = false
 @param boolean noShowOnly = false
 @param boolean blacklistedOnly = false
+<%-- the bookers who left their email for the active event but have no child registered to it --%>
+@param boolean withoutChildOnly = false
+@param java.util.Set<String> withoutChildEmails = java.util.Set.of()
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
 <%-- number of open alerts (reported by the volunteers) of each booker: one ⚠️ each --%>
 @param java.util.Map<String, Long> openAlerts = java.util.Map.of()
@@ -31,7 +34,7 @@
         <div class="shrink-0 mb-3">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <p class="font-semibold">${bookerList.size()} bookers@if(activeEventOnly || noShowOnly || blacklistedOnly) (filtered)@endif</p>
+            <p class="font-semibold">${bookerList.size()} bookers@if(activeEventOnly || noShowOnly || blacklistedOnly || withoutChildOnly) (filtered)@endif <span class="font-normal text-gray-500">· newest first</span></p>
             <form method="GET" action="/admin/bookers" class="flex flex-wrap gap-x-4 gap-y-1">
                 <label class="flex items-center gap-1">
                     <input type="checkbox" name="activeEventOnly" value="true" checked="${activeEventOnly}" onchange="this.form.submit()">
@@ -40,6 +43,10 @@
                 <label class="flex items-center gap-1" title="Bookers with at least one child with a seat to an event that already took place, but none of their children were checked in">
                     <input type="checkbox" name="noShowOnly" value="true" checked="${noShowOnly}" onchange="this.form.submit()">
                     Registered, but never came (no check-in)
+                </label>
+                <label class="flex items-center gap-1" title="Bookers who left their email since the previous event, but have no child registered to the active event">
+                    <input type="checkbox" name="withoutChildOnly" value="true" checked="${withoutChildOnly}" onchange="this.form.submit()">
+                    <span class="px-1.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-medium">🚸 No child registered</span> only (${withoutChildEmails.size()})
                 </label>
                 <label class="flex items-center gap-1" title="Bookers who can't register children anymore">
                     <input type="checkbox" name="blacklistedOnly" value="true" checked="${blacklistedOnly}" onchange="this.form.submit()">
@@ -65,8 +72,8 @@
                     Send reminder to all bookers for active event
                 </button>
                 <button type="button" onclick="openBookersEmail('noParticipants')"
-                   class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
-                    Contact recent bookers without registrations
+                   class="bg-amber-500 text-white font-medium px-3 py-1.5 rounded hover:bg-amber-600 focus:outline-none focus:ring focus:ring-amber-300">
+                    ✉ Contact the 🚸 bookers without child (${withoutChildEmails.size()})
                 </button>
             </div>
           </div>
@@ -100,6 +107,11 @@
                     !{var alerts = openAlerts.getOrDefault(booker.email(), 0L); }
                     <p class="text-sm font-medium truncate">
                         @if(blacklisted)<span title="Blacklisted: can't register children">⚫</span> @endif${booker.firstName() + " " + booker.lastName()}
+                        @if(withoutChildEmails.contains(booker.email()))
+                            <%-- left their email for the active event, but no child registered to it --%>
+                            <span class="ml-1 px-1.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold"
+                                  title="Left their email for the active event, but no child registered to it">🚸 No child</span>
+                        @endif
                         @if(alerts > 0)
                             <button type="button" data-booker-notes="${booker.email()}" data-booker-name="${booker.firstName()} ${booker.lastName()}"
                                     title="${alerts} open alert(s) reported by the volunteers" class="ml-1 hover:underline">${"⚠️".repeat((int) Math.min(alerts, 5))}</button>
@@ -284,7 +296,7 @@
         promotion: {
             title: "Contact all bookers for the active event",
             recipients: includeNoShows => (includeNoShows ? PROMOTION_COUNT : PROMOTION_COUNT - PROMOTION_NO_SHOW_COUNT)
-                + " booker(s): everyone with a confirmed email, but the blacklisted ones",
+                + " booker(s): everyone with a confirmed email, but the blacklisted ones; the 🚸 bookers without child first",
             url: "/admin/bookers/contactAllBookers",
             withNoShows: true,
         },
@@ -295,8 +307,8 @@
             withNoShows: false,
         },
         noParticipants: {
-            title: "Contact recent bookers without registrations",
-            recipients: () => "The bookers who registered their email since the previous event, but no child to the active event (not the blacklisted ones)",
+            title: "Contact the bookers without child",
+            recipients: () => "The 🚸 bookers: they left their email since the previous event, but have no child registered to the active event (not the blacklisted ones)",
             url: "/admin/bookers/sendNoParticipantReminderEmail",
             withNoShows: false,
         },
