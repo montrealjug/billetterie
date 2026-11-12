@@ -110,24 +110,121 @@ public class EmailTemplatesController {
         this.eventRepository = eventRepository;
     }
 
-    public record TemplateRow(EmailType type, String label, String description, String subject, boolean customized) {}
+    public record TemplateRow(
+        EmailType type,
+        String label,
+        String description,
+        String subject,
+        boolean customized,
+        // sent by the site on its own (else by an admin, from a button)
+        boolean automatic
+    ) {}
+
+    /** The emails of one moment (the registration of the parents, the event, the volunteers...), in their order. */
+    public record TemplateGroup(String icon, String title, String subtitle, List<TemplateRow> rows) {}
+
+    // sent by the site on its own: the others are sent by an admin, from a button of the Events or Bookers pages
+    private static final java.util.Set<EmailType> AUTOMATIC = java.util.EnumSet.of(
+        EmailType.AFTER_REGISTRATION,
+        EmailType.RETURNING_BOOKER,
+        EmailType.AFTER_BOOKING,
+        EmailType.AFTER_PARTICIPANTS_CHANGES,
+        EmailType.PARTICIPANT_UPGRADED,
+        EmailType.VOLUNTEER_INVITATION,
+        EmailType.EXPENSE_RECEIPT
+    );
+
+    // the groups of the page, each in the order a parent or a volunteer gets its emails
+    private static final List<GroupDefinition> GROUPS = List.of(
+        new GroupDefinition(
+            "📝",
+            "Parents: registration",
+            "Sent by the site when a parent signs up and registers their children.",
+            List.of(
+                EmailType.AFTER_REGISTRATION,
+                EmailType.RETURNING_BOOKER,
+                EmailType.AFTER_BOOKING,
+                EmailType.AFTER_PARTICIPANTS_CHANGES,
+                EmailType.PARTICIPANT_UPGRADED
+            )
+        ),
+        new GroupDefinition(
+            "📣",
+            "Parents: before the event",
+            "Sent by an admin, from the Bookers and Events pages.",
+            List.of(
+                EmailType.BOOKER_PROMOTION,
+                EmailType.NO_PARTICIPANT_REMINDER,
+                EmailType.LAST_REMINDER,
+                EmailType.BOOKER_ATTENDANCE,
+                EmailType.BOOKER_PARTICIPANTS,
+                EmailType.BOOKER_WAITING_LIST
+            )
+        ),
+        new GroupDefinition(
+            "💬",
+            "Parents: after the event",
+            "Sent by an admin, from the Events page.",
+            List.of(EmailType.BOOKER_FEEDBACK)
+        ),
+        new GroupDefinition(
+            "🙋",
+            "Volunteers",
+            "The account invitation, then the messages of an admin from the Volunteers and Events pages.",
+            List.of(
+                EmailType.VOLUNTEER_INVITATION,
+                EmailType.VOLUNTEER_ALL,
+                EmailType.VOLUNTEER_CHECKED_IN,
+                EmailType.VOLUNTEER_FEEDBACK
+            )
+        ),
+        new GroupDefinition(
+            "🧾",
+            "Expenses",
+            "The receipts of the volunteers, sent to the team, and the refusal of a receipt.",
+            List.of(EmailType.EXPENSE_RECEIPT, EmailType.VOLUNTEER_RECEIPT_REJECTED)
+        )
+    );
+
+    private record GroupDefinition(String icon, String title, String subtitle, List<EmailType> types) {}
 
     @GetMapping("")
     public String list(Model model) {
-        var rows = Arrays.stream(EmailType.values())
-            .filter(type -> type != EmailType.BOOKER_DIRECT)
-            .map(type ->
-                new TemplateRow(
-                    type,
-                    label(type),
-                    DESCRIPTIONS.getOrDefault(type, ""),
-                    emailTemplateService.effective(type).subject(),
-                    emailTemplateService.isCustomized(type)
+        var groups = new java.util.ArrayList<TemplateGroup>();
+        for (var group : GROUPS) {
+            groups.add(
+                new TemplateGroup(
+                    group.icon(),
+                    group.title(),
+                    group.subtitle(),
+                    group.types().stream().map(this::row).toList()
                 )
-            )
+            );
+        }
+        // a new kind of email not in a group yet: still listed
+        var grouped = GROUPS.stream()
+            .flatMap(group -> group.types().stream())
+            .collect(java.util.stream.Collectors.toSet());
+        var others = Arrays.stream(EmailType.values())
+            .filter(type -> type != EmailType.BOOKER_DIRECT && !grouped.contains(type))
+            .map(this::row)
             .toList();
-        model.addAttribute("rows", rows);
+        if (!others.isEmpty()) {
+            groups.add(new TemplateGroup("✉", "Other", "", others));
+        }
+        model.addAttribute("groups", groups);
         return "email-templates-list";
+    }
+
+    private TemplateRow row(EmailType type) {
+        return new TemplateRow(
+            type,
+            label(type),
+            DESCRIPTIONS.getOrDefault(type, ""),
+            emailTemplateService.effective(type).subject(),
+            emailTemplateService.isCustomized(type),
+            AUTOMATIC.contains(type)
+        );
     }
 
     @GetMapping("/{type}")
