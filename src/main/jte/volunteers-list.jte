@@ -141,7 +141,7 @@
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                         @if(activeEvent != null)
                             @if(Boolean.TRUE.equals(row.attending()))
-                                <span class="px-2 rounded bg-green-100 text-green-800">attending</span>
+                                <span class="px-2 rounded bg-green-100 text-green-800" title="The periods the volunteer comes for">attending@if(row.participation() != null && !Boolean.FALSE.equals(row.participation().getMorning())) ☀️@endif@if(row.participation() != null && !Boolean.FALSE.equals(row.participation().getAfternoon())) 🌇@endif</span>
                             @elseif(Boolean.FALSE.equals(row.attending()))
                                 <span class="px-2 rounded bg-red-100 text-red-800">not attending</span>
                             @else

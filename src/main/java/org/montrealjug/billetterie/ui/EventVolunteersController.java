@@ -5,6 +5,7 @@ import static org.montrealjug.billetterie.ui.RegistrationController.retrieveBase
 import static org.montrealjug.billetterie.ui.Utils.isBlank;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -188,12 +189,15 @@ public class EventVolunteersController {
 
     static WorkshopStaffing staffing(Activity activity, List<VolunteerParticipation> coming) {
         var type = activity.getEffectiveWorkshopType().orElse(null);
+        // the volunteers coming for the period of the workshop (morning, else afternoon)
+        var morning = activity.getStartTime() == null || activity.getStartTime().toLocalTime().isBefore(LocalTime.NOON);
         var volunteers =
             type == null
                 ? List.<Volunteer>of()
                 : coming
                       .stream()
                       .filter(p -> p.getEffectiveWorkshopType() == type)
+                      .filter(p -> p.isComingFor(morning))
                       .map(VolunteerParticipation::getVolunteer)
                       .sorted(Comparator.comparing(Volunteer::getFullName, String.CASE_INSENSITIVE_ORDER))
                       .toList();

@@ -26,6 +26,10 @@ public class VolunteerParticipation {
     // null: the volunteer did not answer yet
     private Boolean attending;
 
+    // the periods the volunteer comes for (their answer); null: not said (an older answer, or a check-in): both
+    private Boolean morning;
+    private Boolean afternoon;
+
     @ManyToOne
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private MealOption mealOption;
@@ -133,6 +137,27 @@ public class VolunteerParticipation {
     }
 
     // will come (or came): attending, or checked in by an admin
+    public Boolean getMorning() {
+        return morning;
+    }
+
+    public Boolean getAfternoon() {
+        return afternoon;
+    }
+
+    // the answer of the volunteer: coming in the morning and/or the afternoon, or not coming (both false)
+    public void setPeriods(boolean morning, boolean afternoon) {
+        this.morning = morning;
+        this.afternoon = afternoon;
+        this.attending = morning || afternoon;
+    }
+
+    // will come (or came) for this period: a period not said counts (an older answer, or a check-in)
+    public boolean isComingFor(boolean morningPeriod) {
+        var period = morningPeriod ? morning : afternoon;
+        return isComing() && !Boolean.FALSE.equals(period);
+    }
+
     public boolean isComing() {
         return Boolean.TRUE.equals(attending) || checkInTime != null;
     }

@@ -23,7 +23,12 @@ public class VolunteerPageController {
     }
 
     @GetMapping("")
-    public String page(@PathVariable String signature, @RequestParam(required = false) Boolean saved, Model model) {
+    public String page(
+        @PathVariable String signature,
+        @RequestParam(required = false) Boolean saved,
+        @RequestParam(required = false) Boolean noPeriod,
+        Model model
+    ) {
         var volunteer = volunteer(signature);
         var event = volunteerService.activeEvent().orElse(null);
         model.addAttribute("volunteer", volunteer);
@@ -34,13 +39,27 @@ public class VolunteerPageController {
         );
         model.addAttribute("mealOptions", event == null ? java.util.List.of() : volunteerService.mealOptions(event));
         model.addAttribute("saved", Boolean.TRUE.equals(saved));
+        model.addAttribute("noPeriod", Boolean.TRUE.equals(noPeriod));
         return "volunteer-page";
     }
 
+    // `attending=false`: not coming; else the checked periods (the morning and/or the afternoon), at least one
     @PostMapping("/participation")
-    public String participation(@PathVariable String signature, @RequestParam boolean attending) {
+    public String participation(
+        @PathVariable String signature,
+        @RequestParam boolean attending,
+        @RequestParam(defaultValue = "false") boolean morning,
+        @RequestParam(defaultValue = "false") boolean afternoon
+    ) {
         var volunteer = volunteer(signature);
-        volunteerService.activeEvent().ifPresent(event -> volunteerService.answer(volunteer, event, attending));
+        if (attending && !morning && !afternoon) {
+            return "redirect:/volunteers/" + signature + "?noPeriod=true";
+        }
+        volunteerService
+            .activeEvent()
+            .ifPresent(event ->
+                volunteerService.answer(volunteer, event, attending && morning, attending && afternoon)
+            );
         return "redirect:/volunteers/" + signature + "?saved=true";
     }
 

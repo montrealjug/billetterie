@@ -10,6 +10,8 @@
 @param VolunteerParticipation participation = null
 @param List<MealOption> mealOptions
 @param boolean saved = false
+<%-- « I'm coming » sent without a period --%>
+@param boolean noPeriod = false
 
 !{var attending = participation == null ? null : participation.getAttending(); }
 !{var meal = participation == null ? null : participation.getMealOption(); }
@@ -39,11 +41,29 @@
         <%-- 1. attending or not --%>
         <section class="mt-6">
             <h3 class="text-lg font-semibold mb-2">Votre participation / Your participation</h3>
-            <div class="flex flex-wrap gap-2">
-                <form method="POST" action="${base}/participation">
+            <%-- the morning and/or the afternoon: at least one to come --%>
+            !{var morning = participation == null ? null : participation.getMorning(); }
+            !{var afternoon = participation == null ? null : participation.getAfternoon(); }
+            @if(noPeriod)
+                <p class="mb-2 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800">
+                    Cochez le matin et/ou l'après-midi. / Check the morning and/or the afternoon.
+                </p>
+            @endif
+            <div class="flex flex-wrap items-end gap-2">
+                <form method="POST" action="${base}/participation" class="flex flex-wrap items-center gap-2 rounded-md border-2 border-green-600 p-2" id="periods-form">
                     <input type="hidden" name="attending" value="true">
-                    <button type="submit"
-                            class="px-4 py-2 rounded-md border-2 font-medium ${Boolean.TRUE.equals(attending) ? "bg-green-600 border-green-600 text-white" : "border-green-600 text-green-700 hover:bg-green-50"}">
+                    <label class="flex items-center gap-2 px-2 py-1 rounded bg-amber-50 border border-amber-300 cursor-pointer select-none">
+                        <input type="checkbox" name="morning" value="true" data-period class="size-5 accent-green-600"
+                               checked="${Boolean.TRUE.equals(attending) && !Boolean.FALSE.equals(morning)}">
+                        ☀️ Matin / Morning
+                    </label>
+                    <label class="flex items-center gap-2 px-2 py-1 rounded bg-indigo-50 border border-indigo-300 cursor-pointer select-none">
+                        <input type="checkbox" name="afternoon" value="true" data-period class="size-5 accent-green-600"
+                               checked="${Boolean.TRUE.equals(attending) && !Boolean.FALSE.equals(afternoon)}">
+                        🌇 Après-midi / Afternoon
+                    </label>
+                    <button type="submit" id="periods-submit"
+                            class="px-4 py-2 rounded-md border-2 font-medium bg-green-600 border-green-600 text-white disabled:bg-gray-300 disabled:border-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed">
                         ✓ Je participe / I'm coming
                     </button>
                 </form>
@@ -57,7 +77,24 @@
             </div>
             @if(attending == null)
                 <p class="text-sm text-gray-500 mt-2">Vous n'avez pas encore répondu. / You haven't answered yet.</p>
+            @elseif(Boolean.TRUE.equals(attending))
+                <p class="text-sm text-green-800 mt-2">
+                    Vous venez / You're coming :
+                    @if(!Boolean.FALSE.equals(morning))<b>☀️ matin / morning</b>@endif
+                    @if(!Boolean.FALSE.equals(morning) && !Boolean.FALSE.equals(afternoon)) + @endif
+                    @if(!Boolean.FALSE.equals(afternoon))<b>🌇 après-midi / afternoon</b>@endif
+                </p>
             @endif
+            <script>
+                // « I'm coming » once the morning and/or the afternoon is checked
+                (() => {
+                    const boxes = document.querySelectorAll("[data-period]");
+                    const submit = document.getElementById("periods-submit");
+                    const update = () => { submit.disabled = !Array.from(boxes).some(box => box.checked); };
+                    boxes.forEach(box => box.addEventListener("change", update));
+                    update();
+                })();
+            </script>
         </section>
 
         <%-- 2. meal choice, for the volunteers who come --%>

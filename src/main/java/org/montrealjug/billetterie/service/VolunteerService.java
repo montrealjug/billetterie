@@ -268,8 +268,14 @@ public class VolunteerService {
     // a volunteer's answer for the active event
     @Transactional
     public VolunteerParticipation answer(Volunteer volunteer, Event event, boolean attending) {
+        return answer(volunteer, event, attending, attending);
+    }
+
+    // a volunteer's answer for the active event: the morning and/or the afternoon (neither: not coming)
+    @Transactional
+    public VolunteerParticipation answer(Volunteer volunteer, Event event, boolean morning, boolean afternoon) {
         var participation = participation(volunteer, event);
-        participation.setAttending(attending);
+        participation.setPeriods(morning, afternoon);
         participation.setUpdateTime(Instant.now());
         return participationRepository.save(participation);
     }

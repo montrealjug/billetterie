@@ -246,13 +246,30 @@ class VolunteersControllerTest {
         createdMealOptionIds.add(salad.getId());
         var link = "/volunteers/" + volunteer.getEmailSignature();
 
+        // « I'm coming » without a period: asked again
         given()
             .redirects()
             .follow(false)
             .formParam("attending", "true")
             .post(link + "/participation")
             .then()
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith("?noPeriod=true"));
+        assertThat(volunteerService.findParticipation(volunteer, event)).isEmpty();
+        // the afternoon only
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("attending", "true")
+            .formParam("afternoon", "true")
+            .post(link + "/participation")
+            .then()
             .statusCode(302);
+        var answer = volunteerService.findParticipation(volunteer, event).orElseThrow();
+        assertThat(answer.getMorning()).isFalse();
+        assertThat(answer.getAfternoon()).isTrue();
+        assertThat(answer.isComingFor(true)).isFalse();
+        assertThat(answer.isComingFor(false)).isTrue();
         given()
             .redirects()
             .follow(false)
