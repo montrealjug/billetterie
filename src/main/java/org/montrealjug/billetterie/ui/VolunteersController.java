@@ -64,6 +64,11 @@ public class VolunteersController {
         public Boolean attending() {
             return participation == null ? null : participation.getAttending();
         }
+
+        // coming to the active event, or checked in to it
+        public boolean isInActiveEvent() {
+            return participation != null && participation.isComing();
+        }
     }
 
     @GetMapping("")
@@ -88,6 +93,9 @@ public class VolunteersController {
                     counts.getOrDefault(volunteer.getId(), 0L)
                 )
             )
+            // the volunteers of the active event first (coming or checked in), then the others; each part in the
+            // alphabetical order of the list (last name, first name)
+            .sorted(java.util.Comparator.comparing((VolunteerRow row) -> !row.isInActiveEvent()))
             .toList();
         model.addAttribute("rows", rows);
         model.addAttribute("receiptsToHandle", receiptsToHandle);

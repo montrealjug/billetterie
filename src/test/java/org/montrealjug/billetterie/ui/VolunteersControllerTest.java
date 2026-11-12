@@ -124,6 +124,25 @@ class VolunteersControllerTest {
     }
 
     @Test
+    void the_volunteers_of_the_active_event_come_first_then_the_others() {
+        var event = activeEvent();
+        // alphabetically « Aaron » would be first: not in the event, he comes after « Zoé »
+        var notComing = volunteerService.save(
+            null,
+            VolunteerForm.of("Aaron", "Aaa-Order", "order-not-coming@test.org")
+        );
+        createdVolunteerEmails.add("order-not-coming@test.org");
+        var coming = volunteerService.save(null, VolunteerForm.of("Zoé", "Zzz-Order", "order-coming@test.org"));
+        createdVolunteerEmails.add("order-coming@test.org");
+        volunteerService.answer(coming, event, true);
+
+        var page = adminPage("/admin/volunteers");
+        assertThat(page.indexOf("order-coming@test.org")).isLessThan(page.indexOf("order-not-coming@test.org"));
+        assertThat(page).contains("Other volunteers");
+        assertThat(notComing.getId()).isNotNull();
+    }
+
+    @Test
     void admin_should_check_in_a_volunteer_and_choose_their_meal() {
         var event = activeEvent();
         var volunteer = createVolunteer("checkin-volunteer@test.org");
