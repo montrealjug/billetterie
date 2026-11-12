@@ -68,6 +68,8 @@ content = @`
                             <article data-activity-id="${activity.id()}"
                                      data-max-participants="${activity.maxParticipants()}"
                                      data-max-waiting="${activity.maxWaitingQueue()}"
+                                     data-min-age="${activity.workshopType() != null ? String.valueOf(activity.workshopType().minAge()) : ""}"
+                                     data-max-age="${activity.workshopType() != null ? String.valueOf(activity.workshopType().maxAge()) : ""}"
                                      class="bg-white rounded-lg shadow-sm p-3 flex flex-col gap-2">
                                 <div class="flex gap-3">
                                     <div class="size-14 shrink-0 md:size-16">
@@ -230,6 +232,10 @@ content = @`
 <script>
     const bookerEmailSignature = "${booker.getEmailSignature()}";
     const eventId = "${event.id()}";
+    const eventYear = ${event.date().getYear()};
+    // the messages of the server (see RegistrationController.refusal), checked here as soon as the child is added
+    const AGE_RANGE = "${I18n.t("form.ageRange", "__NAME__", "__WORKSHOP__", "__MIN__", "__MAX__")}";
+    const ONE_WORKSHOP = "${I18n.t("form.oneWorkshop", "__NAME__", "__WORKSHOP__")}";
     // the children added on this page, saved together with « Save registrations »
     const pendingParticipants = [];
     let currentActivityId = null;
@@ -293,6 +299,31 @@ content = @`
         );
         if (alreadyPending) {
             showError(participantError, "${I18n.t("booking.alreadyAdded")}");
+            return;
+        }
+        // the ages of the workshop: the age reached in the year of the event, one year of margin (year of birth only)
+        const card = article(currentActivityId);
+        const workshopTitle = id => article(id).querySelector("h4").innerText.trim();
+        if (card.dataset.minAge) {
+            const age = eventYear - yearOfBirth;
+            const minAge = Number(card.dataset.minAge);
+            const maxAge = Number(card.dataset.maxAge);
+            if (age < minAge || age > maxAge + 1) {
+                showError(participantError, AGE_RANGE.replace("__NAME__", firstName).replace("__WORKSHOP__", workshopTitle(currentActivityId))
+                    .replace("__MIN__", minAge).replace("__MAX__", maxAge));
+                return;
+            }
+        }
+        // one workshop per child: added on this page, or already registered
+        const sameChild = (child) => child.firstName.toLowerCase() === firstName.toLowerCase() &&
+            child.lastName.toLowerCase() === lastName.toLowerCase() && Number(child.yearOfBirth) === yearOfBirth;
+        const pendingElsewhere = pendingParticipants.find(p => sameChild(p) && p.activityId !== currentActivityId);
+        const registeredElsewhere = Array.from(document.querySelectorAll("[data-remove-child]")).find(button =>
+            sameChild(button.dataset) && Number(button.closest("article").dataset.activityId) !== currentActivityId);
+        const otherActivityId = pendingElsewhere ? pendingElsewhere.activityId
+            : registeredElsewhere ? Number(registeredElsewhere.closest("article").dataset.activityId) : null;
+        if (otherActivityId !== null) {
+            showError(participantError, ONE_WORKSHOP.replace("__NAME__", firstName).replace("__WORKSHOP__", workshopTitle(otherActivityId)));
             return;
         }
         const participant = { activityId: currentActivityId, firstName, lastName, yearOfBirth, bookerEmailSignature };

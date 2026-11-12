@@ -74,7 +74,8 @@ public class Utils {
             activity.getRegistrationStatus(),
             activity.getStartTime().toLocalTime(),
             activity.getImagePath(),
-            activity.getTitleEn()
+            activity.getTitleEn(),
+            activity.getEffectiveWorkshopType().orElse(null)
         );
     }
 
@@ -104,7 +105,8 @@ public class Utils {
             activity.getRegistrationStatus(),
             activity.getStartTime().toLocalTime(),
             activity.getImagePath(),
-            activity.getTitleEn()
+            activity.getTitleEn(),
+            activity.getEffectiveWorkshopType().orElse(null)
         );
     }
 

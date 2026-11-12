@@ -179,6 +179,10 @@ public class RegistrationController {
             if (booker.isBlacklisted()) {
                 return registrationRefused();
             }
+            var refusal = refusal(eventId, booker, List.of(participantSub));
+            if (refusal != null) {
+                return ResponseEntity.badRequest().body(Map.of("message", refusal));
+            }
 
             Participant participant = booker
                 .getParticipants()
@@ -282,6 +286,11 @@ public class RegistrationController {
         Event event = eventRepository
             .findById(eventId)
             .orElseThrow(() -> new EntityNotFoundException("Event not found"));
+        // nothing saved when one child can not be registered
+        var refusal = refusal(eventId, booker, participantSubs);
+        if (refusal != null) {
+            return ResponseEntity.badRequest().body(Map.of("message", refusal));
+        }
         try {
             // Process each participant
             for (ParticipantSubmission participantSub : participantSubs) {
@@ -597,6 +606,57 @@ public class RegistrationController {
         String requestURI = request.getRequestURI();
 
         return requestURL.substring(0, requestURL.length() - requestURI.length()) + request.getContextPath();
+    }
+
+    /**
+     * Why these children can not be registered (in the language of the page), else null: a child is in the ages of
+     * its workshop (when the workshop has a type) and in one workshop only per event, waiting lists included.
+     */
+    String refusal(long eventId, Booker booker, List<ParticipantSubmission> submissions) {
+        var registered = activityParticipantRepository.findAllActivityParticipantByEventIdAndBookerEmail(
+            eventId,
+            booker.getEmail()
+        );
+        var english = I18n.isEnglish();
+        // the workshop of each child of the submissions, by child
+        var workshops = new java.util.LinkedHashMap<String, Activity>();
+        for (var submission : submissions) {
+            var activity = activityRepository.findById(submission.activityId()).orElse(null);
+            if (activity == null || activity.getEvent() == null || activity.getEvent().getId() != eventId) {
+                continue;
+            }
+            var eventYear = activity.getEvent().getDate().getYear();
+            var type = activity.getEffectiveWorkshopType();
+            if (type.isPresent() && !type.get().accepts(submission.yearOfBirth(), eventYear)) {
+                return I18n.t(
+                    "form.ageRange",
+                    submission.firstName(),
+                    activity.title(english),
+                    type.get().minAge(),
+                    type.get().maxAge()
+                );
+            }
+            // the same child in another workshop: already registered, or in the same submission
+            var other = registered
+                .stream()
+                .filter(r -> isSameParticipant(r.getParticipant(), submission))
+                .map(ActivityParticipant::getActivity)
+                .filter(a -> a.getId() != activity.getId())
+                .findFirst()
+                .orElse(null);
+            var key =
+                (submission.firstName() + "|" + submission.lastName()).toLowerCase(java.util.Locale.ROOT) +
+                "|" +
+                submission.yearOfBirth();
+            var previous = workshops.putIfAbsent(key, activity);
+            if (other == null && previous != null && previous.getId() != activity.getId()) {
+                other = previous;
+            }
+            if (other != null) {
+                return I18n.t("form.oneWorkshop", submission.firstName(), other.title(english));
+            }
+        }
+        return null;
     }
 
     static boolean isSameParticipant(Participant p, ParticipantSubmission participantSub) {

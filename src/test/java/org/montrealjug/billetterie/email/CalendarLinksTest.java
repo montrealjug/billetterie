@@ -118,6 +118,7 @@ class CalendarLinksTest {
             null,
             time,
             null,
+            null,
             null
         );
         return new PresentationActivityParticipant(activity, child);

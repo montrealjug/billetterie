@@ -323,6 +323,7 @@ public class EmailTemplatesController {
             Activity.RegistrationStatus.OPEN,
             LocalTime.of(10, 0),
             "",
+            null,
             null
         );
         var registration = new PresentationActivityParticipant(activity, child);

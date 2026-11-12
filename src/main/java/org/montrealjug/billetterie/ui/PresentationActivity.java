@@ -21,7 +21,9 @@ public record PresentationActivity(
     LocalTime time,
     String imagePath,
     // the English title (null: the French `title`, see `bilingual_text.jte`)
-    String titleEn
+    String titleEn,
+    // the kind of workshop, for its ages (null: unknown, every child)
+    org.montrealjug.billetterie.entity.WorkshopType workshopType
 ) {
     // the image chosen by an admin (an https address), else null: the image of the site for this workshop
     public String imageUrl() {
