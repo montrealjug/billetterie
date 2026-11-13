@@ -39,6 +39,7 @@ public class LanguageSplit {
     public record Texts(String french, String english, boolean sure) {}
 
     @EventListener(ApplicationReadyEvent.class)
+    @org.springframework.core.annotation.Order(1)
     @Transactional
     public void splitTheOldTexts() {
         var events = eventRepository.findByLanguagesSplitFalse();

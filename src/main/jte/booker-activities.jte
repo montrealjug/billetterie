@@ -28,26 +28,8 @@ content = @`
     !{var afternoon = sortedActivities.stream().filter(a -> !a.time().isBefore(java.time.LocalTime.NOON)).toList(); }
     <div class="w-full max-w-full h-full md:rounded md:h-auto md:max-h-full md:p-4 lg:p-8 lg:max-w-6xl flex flex-col justify-end-safe md:bg-white md:shadow-md">
         <div class="p-2 grow-1 w-full max-w-full md:p-0 overflow-y-auto flex flex-col gap-4">
-            <%-- whose page this is, and how it works --%>
-            <div class="rounded-lg border-2 border-d4k-orange bg-orange-50 p-3 md:p-4 text-gray-800">
-                <p class="font-semibold">👋 ${booker.getFirstName()} ${booker.getLastName()}</p>
-                <p class="mt-1 text-sm">
-                    $unsafe{I18n.t("booking.howTo")}
-                </p>
-            </div>
-
             <%-- event header, as on the home page --%>
-            <div class="flex flex-col md:flex-row items-start gap-4 bg-white rounded-lg p-4 shadow-sm md:shadow-none md:p-0">
-                <div class="grow-1">
-                    <h2 class="text-2xl font-bold text-gray-900">${event.title()}</h2>
-                    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-gray-700">
-                        <span>📅 <strong>${Utils.DATE_FORMAT.format(event.date())}</strong></span>
-                        @if(event.location() != null && !event.location().isBlank())
-                            <span>📍 ${event.location()}</span>
-                        @endif
-                    </p>
-                </div>
-            </div>
+            @template.layouts.event_header(event = event)
 
 
             <%-- workshops, morning then afternoon --%>
@@ -92,6 +74,7 @@ content = @`
                                             @endif
                                         </div>
                                         <h4 class="mt-1 font-semibold text-gray-800">@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</h4>
+                                        @template.layouts.workshop_ages(activity = activity)
                                         <details name="activity" class="mt-1">
                                             <summary class="text-sm text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
                                             <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>

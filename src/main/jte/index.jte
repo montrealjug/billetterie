@@ -23,17 +23,7 @@ content = @`
     <div class="w-full max-w-full h-full md:rounded md:h-auto md:max-h-full md:p-4 lg:p-8 lg:max-w-6xl flex flex-col justify-end-safe md:bg-white md:shadow-md">
         <div class="p-2 grow-1 w-full max-w-full md:p-0 overflow-y-auto flex flex-col gap-4">
             <%-- event header --%>
-            <div class="flex flex-col md:flex-row items-start gap-4 bg-white rounded-lg p-4 shadow-sm md:shadow-none md:p-0">
-                <div class="grow-1">
-                    <h2 class="text-2xl font-bold text-gray-900">${event.title()}</h2>
-                    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-gray-700">
-                        <span>📅 <strong>${Utils.DATE_FORMAT.format(event.date())}</strong></span>
-                        @if(event.location() != null && !event.location().isBlank())
-                            <span>📍 ${event.location()}</span>
-                        @endif
-                    </p>
-                </div>
-            </div>
+            @template.layouts.event_header(event = event)
 
             @template.layouts.event_description(description = event.description())
 

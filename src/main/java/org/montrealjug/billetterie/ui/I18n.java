@@ -90,6 +90,12 @@ public class I18n implements WebMvcConfigurer {
         return output -> output.writeContent(text);
     }
 
+    /** « samedi 7 novembre 2026 » / « Saturday, November 7, 2026 »: the date of an event, in the language of the page. */
+    public static String longDate(java.time.LocalDate date) {
+        var pattern = isEnglish() ? "EEEE, MMMM d, yyyy" : "EEEE d MMMM yyyy";
+        return java.time.format.DateTimeFormatter.ofPattern(pattern, isEnglish() ? ENGLISH : FRENCH).format(date);
+    }
+
     /** The part of a « French / English » content (see `Utils.bilingual`) in the language of the page. */
     public static String pick(String french, String english) {
         return isEnglish() && english != null && !english.isBlank() ? english : french;

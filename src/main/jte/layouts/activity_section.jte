@@ -46,6 +46,7 @@
                             @endif
                         </div>
                         <h4 class="mt-1 font-semibold text-gray-800">@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</h4>
+                        @template.layouts.workshop_ages(activity = activity)
                         <details name="activity" class="mt-1">
                             <summary class="text-sm text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
                             <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>
