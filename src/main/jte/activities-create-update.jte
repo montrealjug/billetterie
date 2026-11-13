@@ -5,6 +5,8 @@
 @param String errorMessage
 @param WorkshopType workshopType = null
 @param Integer minVolunteers = null
+@param Integer minAge = null
+@param Integer maxAge = null
 @param String imageUrl = null
 <%-- the English description (the English title is `activity.titleEn()`); null: none yet --%>
 @param String descriptionEn = null
@@ -81,7 +83,7 @@ content = @`
                             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
                         <option value="" selected="${workshopType == null}">Recognized from the title</option>
                         @for(WorkshopType type : WorkshopType.values())
-                            <option value="${type.name()}" selected="${type == workshopType}">${type.label()} — ${type.defaultMinVolunteers()} volunteers</option>
+                            <option value="${type.name()}" selected="${type == workshopType}">${type.label()} — ${type.defaultMinVolunteers()} volunteers, ${type.minAge()}-${type.maxAge()} years</option>
                         @endfor
                     </select>
                 </div>
@@ -89,6 +91,21 @@ content = @`
                     <label for="minVolunteers" class="block text-gray-700 font-medium mb-2">Minimum volunteers</label>
                     <input type="number" id="minVolunteers" name="minVolunteers" min="0" placeholder="Default of the type"
                            value="${minVolunteers != null ? minVolunteers.toString() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
+            </div>
+            <%-- the ages of the children: empty, the ones of the workshop type (shown); checked when a parent registers a child --%>
+            <div class="mb-4 grid gap-4 sm:grid-cols-2" data-ages>
+                <div>
+                    <label for="minAge" class="block text-gray-700 font-medium mb-2">Minimum age</label>
+                    <input type="number" id="minAge" name="minAge" min="0" max="18" placeholder="Default of the type"
+                           value="${minAge != null ? minAge.toString() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label for="maxAge" class="block text-gray-700 font-medium mb-2">Maximum age</label>
+                    <input type="number" id="maxAge" name="maxAge" min="0" max="18" placeholder="Default of the type"
+                           value="${maxAge != null ? maxAge.toString() : ""}"
                            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
                 </div>
             </div>

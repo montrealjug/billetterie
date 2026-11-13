@@ -625,16 +625,8 @@ public class RegistrationController {
             if (activity == null || activity.getEvent() == null || activity.getEvent().getId() != eventId) {
                 continue;
             }
-            var eventYear = activity.getEvent().getDate().getYear();
-            var type = activity.getEffectiveWorkshopType();
-            if (type.isPresent() && !type.get().accepts(submission.yearOfBirth(), eventYear)) {
-                return I18n.t(
-                    "form.ageRange",
-                    submission.firstName(),
-                    activity.title(english),
-                    type.get().minAge(),
-                    type.get().maxAge()
-                );
+            if (!activity.acceptsBornIn(submission.yearOfBirth())) {
+                return ageRefusal(activity, submission, english);
             }
             // the same child in another workshop: already registered, or in the same submission
             var other = registered
@@ -657,6 +649,27 @@ public class RegistrationController {
             }
         }
         return null;
+    }
+
+    // « Léa will be 13 in 2026: “Robotics” is for children aged 8 to 10 » (strings: no « 2,026 »)
+    private static String ageRefusal(Activity activity, ParticipantSubmission submission, boolean english) {
+        var min = activity.getEffectiveMinAge();
+        var max = activity.getEffectiveMaxAge();
+        var key = min != null && max != null ? "form.ageRange" : min != null ? "form.ageMin" : "form.ageMax";
+        var ages =
+            min != null && max != null
+                ? new String[] { String.valueOf(min), String.valueOf(max) }
+                : new String[] { String.valueOf(min != null ? min : max) };
+        var args = new java.util.ArrayList<Object>(
+            List.of(
+                submission.firstName(),
+                String.valueOf(activity.ageInYearOfEvent(submission.yearOfBirth())),
+                String.valueOf(activity.getEvent().getDate().getYear()),
+                activity.title(english)
+            )
+        );
+        args.addAll(List.of(ages));
+        return I18n.t(key, args.toArray());
     }
 
     static boolean isSameParticipant(Participant p, ParticipantSubmission participantSub) {

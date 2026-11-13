@@ -66,6 +66,8 @@ public class DefaultsController {
         @RequestParam(required = false) WorkshopType workshopType,
         @RequestParam(required = false) Integer minVolunteers,
         @RequestParam(required = false) String imageUrl,
+        @RequestParam(required = false) Integer minAge,
+        @RequestParam(required = false) Integer maxAge,
         Model model
     ) {
         var form = new DefaultWorkshopService.Form(
@@ -78,7 +80,9 @@ public class DefaultsController {
             maxWaitingQueue,
             workshopType,
             minVolunteers,
-            imageUrl
+            imageUrl,
+            minAge,
+            maxAge
         );
         return save(null, form, model);
     }
@@ -96,6 +100,8 @@ public class DefaultsController {
         @RequestParam(required = false) WorkshopType workshopType,
         @RequestParam(required = false) Integer minVolunteers,
         @RequestParam(required = false) String imageUrl,
+        @RequestParam(required = false) Integer minAge,
+        @RequestParam(required = false) Integer maxAge,
         Model model
     ) {
         var form = new DefaultWorkshopService.Form(
@@ -108,7 +114,9 @@ public class DefaultsController {
             maxWaitingQueue,
             workshopType,
             minVolunteers,
-            imageUrl
+            imageUrl,
+            minAge,
+            maxAge
         );
         return save(id, form, model);
     }

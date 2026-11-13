@@ -31,7 +31,9 @@ public class DefaultWorkshopService {
         Integer maxWaitingQueue,
         WorkshopType workshopType,
         Integer minVolunteers,
-        String imageUrl
+        String imageUrl,
+        Integer minAge,
+        Integer maxAge
     ) {}
 
     private final DefaultWorkshopRepository defaultWorkshopRepository;
@@ -86,6 +88,7 @@ public class DefaultWorkshopService {
         if (form.minVolunteers() != null && form.minVolunteers() < 0) {
             throw new IllegalArgumentException("The minimum number of volunteers can't be negative");
         }
+        checkAges(form.minAge(), form.maxAge());
         workshop.setTitleFr(title);
         workshop.setTitleEn(titleEn);
         workshop.setDescriptionFr(description);
@@ -95,6 +98,8 @@ public class DefaultWorkshopService {
         workshop.setMaxWaitingQueue(form.maxWaitingQueue());
         workshop.setWorkshopType(form.workshopType());
         workshop.setMinVolunteers(form.minVolunteers());
+        workshop.setMinAge(form.minAge());
+        workshop.setMaxAge(form.maxAge());
         workshop.setImageUrl(imageUrl(form.imageUrl()));
         return defaultWorkshopRepository.save(workshop);
     }
@@ -126,6 +131,8 @@ public class DefaultWorkshopService {
             workshop.setMaxWaitingQueue(activity.getMaxWaitingQueue());
             workshop.setWorkshopType(activity.getWorkshopType());
             workshop.setMinVolunteers(activity.getMinVolunteers());
+            workshop.setMinAge(activity.getMinAge());
+            workshop.setMaxAge(activity.getMaxAge());
             workshop.setImageUrl(activity.getImageUrl());
             defaultWorkshopRepository.save(workshop);
         }
@@ -149,6 +156,8 @@ public class DefaultWorkshopService {
             activity.setMaxWaitingQueue(workshop.getMaxWaitingQueue());
             activity.setWorkshopType(workshop.getWorkshopType());
             activity.setMinVolunteers(workshop.getMinVolunteers());
+            activity.setMinAge(workshop.getMinAge());
+            activity.setMaxAge(workshop.getMaxAge());
             activity.setImageUrl(workshop.getImageUrl());
             activityRepository.save(activity);
         }
@@ -167,6 +176,16 @@ public class DefaultWorkshopService {
             String.join("\n\n", java.util.Arrays.copyOfRange(paragraphs, 0, half)).strip(),
             String.join("\n\n", java.util.Arrays.copyOfRange(paragraphs, half, paragraphs.length)).strip(),
         };
+    }
+
+    /** The ages of a workshop (null: the ones of its type): from 0 to 18, the youngest first; else the reason. */
+    public static void checkAges(Integer minAge, Integer maxAge) {
+        if ((minAge != null && (minAge < 0 || minAge > 18)) || (maxAge != null && (maxAge < 0 || maxAge > 18))) {
+            throw new IllegalArgumentException("The ages of a workshop are from 0 to 18");
+        }
+        if (minAge != null && maxAge != null && minAge > maxAge) {
+            throw new IllegalArgumentException("The minimum age can't be over the maximum age");
+        }
     }
 
     // an image address: https only, blank for none; IllegalArgumentException with a message for the admin

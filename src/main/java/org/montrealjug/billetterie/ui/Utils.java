@@ -75,7 +75,8 @@ public class Utils {
             activity.getStartTime().toLocalTime(),
             activity.getImagePath(),
             activity.getTitleEn(),
-            activity.getEffectiveWorkshopType().orElse(null)
+            activity.getEffectiveMinAge(),
+            activity.getEffectiveMaxAge()
         );
     }
 
@@ -106,7 +107,8 @@ public class Utils {
             activity.getStartTime().toLocalTime(),
             activity.getImagePath(),
             activity.getTitleEn(),
-            activity.getEffectiveWorkshopType().orElse(null)
+            activity.getEffectiveMinAge(),
+            activity.getEffectiveMaxAge()
         );
     }
 

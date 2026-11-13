@@ -231,6 +231,8 @@ public class EventsController {
         model.addAttribute("activity", presentationActivity);
         model.addAttribute("workshopType", optionalActivity.get().getWorkshopType());
         model.addAttribute("minVolunteers", optionalActivity.get().getMinVolunteers());
+        model.addAttribute("minAge", optionalActivity.get().getMinAge());
+        model.addAttribute("maxAge", optionalActivity.get().getMaxAge());
         model.addAttribute("imageUrl", optionalActivity.get().getImageUrl());
         model.addAttribute("descriptionEn", optionalActivity.get().getDescriptionEn());
         model.addAttribute("translationToCheck", optionalActivity.get().isTranslationToCheck());
@@ -246,7 +248,9 @@ public class EventsController {
         @RequestParam(required = false) WorkshopType workshopType,
         @RequestParam(required = false) Integer minVolunteers,
         @RequestParam(required = false) String imageUrl,
-        @RequestParam(required = false) String descriptionEn
+        @RequestParam(required = false) String descriptionEn,
+        @RequestParam(required = false) Integer minAge,
+        @RequestParam(required = false) Integer maxAge
     ) {
         Optional<Activity> optionalActivity = activityRepository.findById(activityId);
 
@@ -257,6 +261,7 @@ public class EventsController {
             activity.setMaxParticipants(presentationActivity.maxParticipants());
             activity.setMaxWaitingQueue(presentationActivity.maxWaitingQueue());
             applyVolunteersNeeds(activity, workshopType, minVolunteers);
+            applyAges(activity, minAge, maxAge);
             activity.setImageUrl(validImageUrl(imageUrl));
 
             eventRepository.findById(eventId).ifPresent(event -> {
@@ -283,7 +288,9 @@ public class EventsController {
         @RequestParam(required = false) WorkshopType workshopType,
         @RequestParam(required = false) Integer minVolunteers,
         @RequestParam(required = false) String imageUrl,
-        @RequestParam(required = false) String descriptionEn
+        @RequestParam(required = false) String descriptionEn,
+        @RequestParam(required = false) Integer minAge,
+        @RequestParam(required = false) Integer maxAge
     ) {
         var validImageUrl = validImageUrl(imageUrl);
         Optional<Event> byId = eventRepository.findById(id);
@@ -295,6 +302,7 @@ public class EventsController {
                 entity.setMaxParticipants(activity.maxParticipants());
                 entity.setMaxWaitingQueue(activity.maxWaitingQueue());
                 applyVolunteersNeeds(entity, workshopType, minVolunteers);
+                applyAges(entity, minAge, maxAge);
                 entity.setImageUrl(validImageUrl);
                 entity.setEvent(event);
 
@@ -361,6 +369,17 @@ public class EventsController {
         }
         activity.setWorkshopType(workshopType);
         activity.setMinVolunteers(minVolunteers);
+    }
+
+    // the ages of the workshop (null: the ones of its type), else a bad request with the reason
+    private static void applyAges(Activity activity, Integer minAge, Integer maxAge) {
+        try {
+            DefaultWorkshopService.checkAges(minAge, maxAge);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+        activity.setMinAge(minAge);
+        activity.setMaxAge(maxAge);
     }
 
     @DeleteMapping("{eventId}/activities/{activityId}")

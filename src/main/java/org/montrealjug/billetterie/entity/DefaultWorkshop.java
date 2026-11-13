@@ -43,6 +43,10 @@ public class DefaultWorkshop {
     // null: the default of the type
     private Integer minVolunteers;
 
+    // the ages of the children (null: the ones of the workshop type, else every child)
+    private Integer minAge;
+    private Integer maxAge;
+
     // an https image; null: the image of the workshop on the site, else the default one
     @Column(length = MAX_IMAGE_URL)
     private String imageUrl;
@@ -127,6 +131,22 @@ public class DefaultWorkshop {
 
     public void setWorkshopType(WorkshopType workshopType) {
         this.workshopType = workshopType;
+    }
+
+    public Integer getMinAge() {
+        return minAge;
+    }
+
+    public void setMinAge(Integer minAge) {
+        this.minAge = minAge;
+    }
+
+    public Integer getMaxAge() {
+        return maxAge;
+    }
+
+    public void setMaxAge(Integer maxAge) {
+        this.maxAge = maxAge;
     }
 
     public Integer getMinVolunteers() {

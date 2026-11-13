@@ -44,6 +44,10 @@ public class Activity implements Comparable<Activity> {
     // null: the default of the workshop type
     private Integer minVolunteers;
 
+    // the ages of the children (null: the ones of the workshop type, else every child)
+    private Integer minAge;
+    private Integer maxAge;
+
     // an https image chosen by an admin (Defaults, Edit); null: the image of the site for this workshop
     @Column(length = 500)
     private String imageUrl;
@@ -102,6 +106,48 @@ public class Activity implements Comparable<Activity> {
 
     // the chosen minimum, or the default of the workshop type (0 when unknown)
     @Transient
+    public Integer getMinAge() {
+        return minAge;
+    }
+
+    public void setMinAge(Integer minAge) {
+        this.minAge = minAge;
+    }
+
+    public Integer getMaxAge() {
+        return maxAge;
+    }
+
+    public void setMaxAge(Integer maxAge) {
+        this.maxAge = maxAge;
+    }
+
+    /** The youngest age of the workshop: its own, else the one of its type; null: no limit. */
+    public Integer getEffectiveMinAge() {
+        return minAge != null ? minAge : getEffectiveWorkshopType().map(WorkshopType::minAge).orElse(null);
+    }
+
+    /** The oldest age of the workshop: its own, else the one of its type; null: no limit. */
+    public Integer getEffectiveMaxAge() {
+        return maxAge != null ? maxAge : getEffectiveWorkshopType().map(WorkshopType::maxAge).orElse(null);
+    }
+
+    /**
+     * A child born in `yearOfBirth` can join: only the year of birth is known, so on the day of the event the child is
+     * (year of the event - year of birth) or one year less; one of the two must be in the ages of the workshop.
+     */
+    public boolean acceptsBornIn(int yearOfBirth) {
+        var age = ageInYearOfEvent(yearOfBirth);
+        var min = getEffectiveMinAge();
+        var max = getEffectiveMaxAge();
+        return (min == null || age >= min) && (max == null || age - 1 <= max);
+    }
+
+    /** The age a child born in `yearOfBirth` reaches in the year of the event. */
+    public int ageInYearOfEvent(int yearOfBirth) {
+        return event.getDate().getYear() - yearOfBirth;
+    }
+
     public int getEffectiveMinVolunteers() {
         if (minVolunteers != null) {
             return minVolunteers;

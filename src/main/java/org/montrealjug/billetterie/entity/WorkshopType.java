@@ -25,7 +25,7 @@ public enum WorkshopType {
     private final int defaultMinVolunteers;
     // lower case, without accents: to recognize the type of an activity from its title
     private final List<String> titleKeywords;
-    // the ages of the children of the workshop
+    // the default ages of the children of a workshop of this type (each workshop can change them)
     private final int minAge;
     private final int maxAge;
 
@@ -43,16 +43,6 @@ public enum WorkshopType {
 
     public int maxAge() {
         return maxAge;
-    }
-
-    /**
-     * A child born in `yearOfBirth` can join the workshop in `eventYear`: only the year of birth is known, so the age
-     * reached in the year of the event is from `minAge` to `maxAge` + 1 (a child of 10 on the event day may turn 11
-     * later that year).
-     */
-    public boolean accepts(int yearOfBirth, int eventYear) {
-        var age = eventYear - yearOfBirth;
-        return age >= minAge && age <= maxAge + 1;
     }
 
     public String label() {

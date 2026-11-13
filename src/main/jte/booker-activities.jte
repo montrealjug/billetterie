@@ -68,8 +68,8 @@ content = @`
                             <article data-activity-id="${activity.id()}"
                                      data-max-participants="${activity.maxParticipants()}"
                                      data-max-waiting="${activity.maxWaitingQueue()}"
-                                     data-min-age="${activity.workshopType() != null ? String.valueOf(activity.workshopType().minAge()) : ""}"
-                                     data-max-age="${activity.workshopType() != null ? String.valueOf(activity.workshopType().maxAge()) : ""}"
+                                     data-min-age="${activity.minAge() != null ? activity.minAge().toString() : ""}"
+                                     data-max-age="${activity.maxAge() != null ? activity.maxAge().toString() : ""}"
                                      class="bg-white rounded-lg shadow-sm p-3 flex flex-col gap-2">
                                 <div class="flex gap-3">
                                     <div class="size-14 shrink-0 md:size-16">
@@ -234,7 +234,9 @@ content = @`
     const eventId = "${event.id()}";
     const eventYear = ${event.date().getYear()};
     // the messages of the server (see RegistrationController.refusal), checked here as soon as the child is added
-    const AGE_RANGE = "${I18n.t("form.ageRange", "__NAME__", "__WORKSHOP__", "__MIN__", "__MAX__")}";
+    const AGE_RANGE = "${I18n.t("form.ageRange", "__NAME__", "__AGE__", "__YEAR__", "__WORKSHOP__", "__MIN__", "__MAX__")}";
+    const AGE_MIN = "${I18n.t("form.ageMin", "__NAME__", "__AGE__", "__YEAR__", "__WORKSHOP__", "__MIN__")}";
+    const AGE_MAX = "${I18n.t("form.ageMax", "__NAME__", "__AGE__", "__YEAR__", "__WORKSHOP__", "__MAX__")}";
     const ONE_WORKSHOP = "${I18n.t("form.oneWorkshop", "__NAME__", "__WORKSHOP__")}";
     // the children added on this page, saved together with « Save registrations »
     const pendingParticipants = [];
@@ -301,18 +303,19 @@ content = @`
             showError(participantError, "${I18n.t("booking.alreadyAdded")}");
             return;
         }
-        // the ages of the workshop: the age reached in the year of the event, one year of margin (year of birth only)
+        // the ages of the workshop: on the event day, the child is (year of the event - year of birth) or one year
+        // less (only the year of birth is known); one of the two in the ages (see Activity.acceptsBornIn)
         const card = article(currentActivityId);
         const workshopTitle = id => article(id).querySelector("h4").innerText.trim();
-        if (card.dataset.minAge) {
-            const age = eventYear - yearOfBirth;
-            const minAge = Number(card.dataset.minAge);
-            const maxAge = Number(card.dataset.maxAge);
-            if (age < minAge || age > maxAge + 1) {
-                showError(participantError, AGE_RANGE.replace("__NAME__", firstName).replace("__WORKSHOP__", workshopTitle(currentActivityId))
-                    .replace("__MIN__", minAge).replace("__MAX__", maxAge));
-                return;
-            }
+        const minAge = card.dataset.minAge ? Number(card.dataset.minAge) : null;
+        const maxAge = card.dataset.maxAge ? Number(card.dataset.maxAge) : null;
+        const age = eventYear - yearOfBirth;
+        if ((minAge !== null && age < minAge) || (maxAge !== null && age - 1 > maxAge)) {
+            const template = minAge !== null && maxAge !== null ? AGE_RANGE : minAge !== null ? AGE_MIN : AGE_MAX;
+            showError(participantError, template.replace("__NAME__", firstName).replace("__AGE__", age)
+                .replace("__YEAR__", eventYear).replace("__WORKSHOP__", workshopTitle(currentActivityId))
+                .replace("__MIN__", minAge).replace("__MAX__", maxAge));
+            return;
         }
         // one workshop per child: added on this page, or already registered
         const sameChild = (child) => child.firstName.toLowerCase() === firstName.toLowerCase() &&

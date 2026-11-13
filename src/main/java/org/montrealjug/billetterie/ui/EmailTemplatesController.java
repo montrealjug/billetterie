@@ -324,6 +324,7 @@ public class EmailTemplatesController {
             LocalTime.of(10, 0),
             "",
             null,
+            null,
             null
         );
         var registration = new PresentationActivityParticipant(activity, child);

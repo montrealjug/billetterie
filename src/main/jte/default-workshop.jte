@@ -18,6 +18,8 @@
 !{var maxWaitingQueue = form != null ? form.maxWaitingQueue() : workshop != null ? Integer.valueOf(workshop.getMaxWaitingQueue()) : Integer.valueOf(4); }
 !{var workshopType = form != null ? form.workshopType() : workshop != null ? workshop.getWorkshopType() : null; }
 !{var minVolunteers = form != null ? form.minVolunteers() : workshop != null ? workshop.getMinVolunteers() : null; }
+!{var minAge = form != null ? form.minAge() : workshop != null ? workshop.getMinAge() : null; }
+!{var maxAge = form != null ? form.maxAge() : workshop != null ? workshop.getMaxAge() : null; }
 !{var imageUrl = form != null ? form.imageUrl() : workshop != null ? workshop.getImageUrl() : null; }
 
 @template.layouts.admin_layout(title = (id != null ? "Edit" : "Add") + " a default workshop", content = @`
@@ -89,7 +91,7 @@
                             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
                         <option value="" selected="${workshopType == null}">Recognized from the title</option>
                         @for(WorkshopType type : WorkshopType.values())
-                            <option value="${type.name()}" selected="${type == workshopType}">${type.label()} — ${type.defaultMinVolunteers()} volunteers</option>
+                            <option value="${type.name()}" selected="${type == workshopType}">${type.label()} — ${type.defaultMinVolunteers()} volunteers, ${type.minAge()}-${type.maxAge()} years</option>
                         @endfor
                     </select>
                 </div>
@@ -98,6 +100,22 @@
                     <input type="number" id="minVolunteers" name="minVolunteers" min="0" placeholder="Default of the type"
                            value="${minVolunteers != null ? minVolunteers.toString() : ""}"
                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
+            </div>
+
+            <%-- the ages of the children: empty, the ones of the workshop type (shown); checked when a parent registers a child --%>
+            <div class="grid gap-4 sm:grid-cols-2" data-ages>
+                <div>
+                    <label for="minAge" class="block text-gray-700 font-medium mb-1">Minimum age</label>
+                    <input type="number" id="minAge" name="minAge" min="0" max="18" placeholder="Default of the type"
+                           value="${minAge != null ? minAge.toString() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label for="maxAge" class="block text-gray-700 font-medium mb-1">Maximum age</label>
+                    <input type="number" id="maxAge" name="maxAge" min="0" max="18" placeholder="Default of the type"
+                           value="${maxAge != null ? maxAge.toString() : ""}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-300 focus:outline-none">
                 </div>
             </div>
 
