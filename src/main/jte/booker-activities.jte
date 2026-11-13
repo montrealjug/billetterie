@@ -26,25 +26,24 @@ content = @`
     !{var sortedActivities = event.activities().stream().sorted(java.util.Comparator.comparing(PresentationActivity::time)).toList(); }
     !{var morning = sortedActivities.stream().filter(a -> a.time().isBefore(java.time.LocalTime.NOON)).toList(); }
     !{var afternoon = sortedActivities.stream().filter(a -> !a.time().isBefore(java.time.LocalTime.NOON)).toList(); }
-    <div class="w-full max-w-full h-full md:rounded md:h-auto md:max-h-full md:p-3 lg:max-w-7xl flex flex-col justify-end-safe md:bg-white md:shadow-md">
-        <div class="p-2 grow-1 w-full max-w-full md:p-0 overflow-y-auto flex flex-col gap-3">
+    <div class="w-full max-w-full h-full md:rounded md:h-auto md:max-h-full md:p-4 lg:p-8 lg:max-w-6xl flex flex-col justify-end-safe md:bg-white md:shadow-md">
+        <div class="p-2 grow-1 w-full max-w-full md:p-0 overflow-y-auto flex flex-col gap-4">
             <%-- event header, as on the home page --%>
-            @template.layouts.event_header(event = event, compact = true)
+            @template.layouts.event_header(event = event)
 
 
-            <%-- workshops, morning then afternoon: side by side on a wide screen, to see them all without scrolling --%>
-            <div class="grid gap-3 lg:grid-cols-2 items-start">
+            <%-- workshops, morning then afternoon --%>
             @for(var period : List.of("morning", "afternoon"))
                 !{var activities = period.equals("morning") ? morning : afternoon; }
                 @if(!activities.isEmpty())
-                <section class="rounded-lg border-2 ${period.equals("morning") ? "bg-amber-50 border-amber-300" : "bg-indigo-50 border-indigo-300"} p-2">
-                    <h3 class="flex flex-wrap items-baseline gap-x-3 text-lg font-bold text-gray-900 mb-2">
+                <section class="rounded-lg border-2 ${period.equals("morning") ? "bg-amber-50 border-amber-300" : "bg-indigo-50 border-indigo-300"} p-3 md:p-4">
+                    <h3 class="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-gray-900 mb-3">
                         <span>${period.equals("morning") ? I18n.t("period.morning") : I18n.t("period.afternoon")}</span>
                         <span class="text-sm font-semibold px-2 py-0.5 rounded ${period.equals("morning") ? "bg-amber-100 text-amber-900" : "bg-indigo-100 text-indigo-900"}">
                             ${Utils.TIME_FORMAT.format(activities.getFirst().time())}@if(!activities.getFirst().time().equals(activities.getLast().time())) – ${Utils.TIME_FORMAT.format(activities.getLast().time())}@endif
                         </span>
                     </h3>
-                    <div class="grid gap-2 sm:grid-cols-2">
+                    <div class="grid gap-3 md:grid-cols-2">
                         @for(PresentationActivity activity : activities)
                             !{var waitingCount = activity.totalWaitingQueue(); }
                             !{var seatedCount = activity.totalParticipants() - waitingCount; }
@@ -53,57 +52,55 @@ content = @`
                                      data-max-waiting="${activity.maxWaitingQueue()}"
                                      data-min-age="${activity.minAge() != null ? activity.minAge().toString() : ""}"
                                      data-max-age="${activity.maxAge() != null ? activity.maxAge().toString() : ""}"
-                                     class="bg-white rounded-lg shadow-sm p-2 flex flex-col gap-1">
-                                <div class="flex gap-2">
-                                    <div class="size-10 shrink-0">
+                                     class="bg-white rounded-lg shadow-sm p-3 flex flex-col gap-2">
+                                <div class="flex gap-3">
+                                    <div class="size-14 shrink-0 md:size-16">
                                         @template.layouts.image_with_fallback(
                                             entityType = "activity",
                                             imageUrl = activity.imageUrl(),
-                                            cssClass = "object-cover object-center size-full rounded",
+                                            cssClass = "object-cover object-center size-full rounded-lg",
                                             id = activity.id()
                                         )
                                     </div>
-                                    <div class="grow-1 min-w-0">
-                                        <h4 class="text-sm font-semibold leading-snug text-gray-800"><span data-workshop-title>@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</span> @template.layouts.workshop_ages(activity = activity)</h4>
-                                        <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
-                                            <time class="font-bold text-gray-900">${Utils.TIME_FORMAT.format(activity.time())}</time>
+                                    <div class="grow-1 min-w-0 flex flex-col">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <time class="shrink-0 text-lg font-bold text-gray-900">${Utils.TIME_FORMAT.format(activity.time())}</time>
                                             @if(activity.registrationStatus() == Activity.RegistrationStatus.OPEN)
-                                                <span class="font-semibold px-1.5 rounded bg-green-100 text-green-800">${I18n.t("booking.seats")}</span>
+                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-green-100 text-green-800 text-right">${I18n.t("booking.seats")}</span>
                                             @elseif(activity.registrationStatus() == Activity.RegistrationStatus.WAITING_LIST)
-                                                <span class="font-semibold px-1.5 rounded bg-orange-100 text-orange-800">${I18n.t("workshop.waitingList")}</span>
+                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-right">${I18n.t("workshop.waitingList")}</span>
                                             @else
-                                                <span class="font-semibold px-1.5 rounded bg-red-100 text-red-800">${I18n.t("workshop.full")}</span>
+                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800 text-right">${I18n.t("workshop.full")}</span>
                                             @endif
                                         </div>
+                                        <h4 class="mt-1 font-semibold text-gray-800"><span data-workshop-title>@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</span> @template.layouts.workshop_ages(activity = activity)</h4>
+                                        <details name="activity" class="mt-1">
+                                            <summary class="text-sm text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
+                                            <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>
+                                        </details>
                                     </div>
                                 </div>
 
-                                <div class="flex items-center justify-between gap-2">
-                                    <%-- a div, not a p: a p can not hold the details --%>
-                                    <div class="text-xs text-gray-700">
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
+                                    <p class="text-sm text-gray-700">
                                         <span data-seats>${seatedCount}/${activity.maxParticipants()}</span> ${I18n.t("booking.seatsLower")}
                                         · <span class="text-orange-700"><span data-waiting>${waitingCount}/${activity.maxWaitingQueue()}</span> ${I18n.t("booking.waitingLower")}</span>
-                                        · <details name="activity" class="inline">
-                                            <summary class="inline text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
-                                        </details>
-                                    </div>
+                                    </p>
                                     @if(activity.registrationStatus().equals(Activity.RegistrationStatus.CLOSED))
                                         <span class="text-xs font-semibold text-gray-500">${I18n.t("workshop.full")}</span>
                                     @else
                                         <button type="button" data-add-child
                                                 title="${I18n.t("booking.addChild")}" aria-label="${I18n.t("booking.addChildTo")}"
-                                                class="size-7 shrink-0 inline-flex items-center justify-center rounded-full bg-white border-2 border-gray-300 text-gray-700 text-lg font-bold leading-none hover:border-d4k-orange hover:text-d4k-orange focus:outline-none focus:ring focus:ring-orange-300 disabled:opacity-40 disabled:cursor-not-allowed">
+                                                class="size-9 shrink-0 inline-flex items-center justify-center rounded-full bg-white border-2 border-gray-300 text-gray-700 text-xl font-bold leading-none hover:border-d4k-orange hover:text-d4k-orange focus:outline-none focus:ring focus:ring-orange-300 disabled:opacity-40 disabled:cursor-not-allowed">
                                             +
                                         </button>
                                     @endif
                                 </div>
-                                <%-- the description, opened by « Details » (under the line, the full width of the card) --%>
-                                <div data-details class="hidden event-description text-xs text-gray-700 border-t border-gray-100 pt-1">$unsafe{activity.description()}</div>
 
                                 <%-- the children of the workshop; yours can be removed --%>
                                 <div id="participants-container-${activity.id()}"
-                                     class="${activity.participants().isEmpty() && activity.waitingParticipants().isEmpty() ? "hidden" : ""} rounded bg-gray-50 px-2 py-1 text-xs">
-                                    <ul id="participants-list-${activity.id()}" class="flex flex-col gap-0.5">
+                                     class="${activity.participants().isEmpty() && activity.waitingParticipants().isEmpty() ? "hidden" : ""} rounded bg-gray-50 px-3 py-2 text-sm">
+                                    <ul id="participants-list-${activity.id()}" class="flex flex-col gap-1">
                                         <li data-seated-section class="${seatedCount == 0 ? "hidden" : ""} font-medium text-gray-700">${I18n.t("booking.registered")}</li>
                                         @for(ActivityParticipant activityParticipant : activity.participants())
                                             !{var participant = activityParticipant.getParticipant(); }
@@ -114,13 +111,13 @@ content = @`
                                                             data-first-name="${participant.getFirstName()}"
                                                             data-last-name="${participant.getLastName()}"
                                                             data-year-of-birth="${participant.getYearOfBirth()}"
-                                                            class="shrink-0 bg-white border border-red-300 text-red-600 px-1.5 text-xs rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">
+                                                            class="shrink-0 bg-white border border-red-300 text-red-600 px-2 py-0.5 text-xs rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">
                                                         ${I18n.t("booking.remove")}
                                                     </button>
                                                 @endif
                                             </li>
                                         @endfor
-                                        <li data-waiting-section class="${waitingCount == 0 ? "hidden" : ""} font-medium text-orange-700">${I18n.t("booking.waitingListColon")}</li>
+                                        <li data-waiting-section class="${waitingCount == 0 ? "hidden" : ""} pt-1 font-medium text-orange-700">${I18n.t("booking.waitingListColon")}</li>
                                         @for(ActivityParticipant activityParticipant : activity.waitingParticipants())
                                             !{var participant = activityParticipant.getParticipant(); }
                                             <li data-waiting-child class="flex justify-between items-center gap-2 text-orange-700">
@@ -130,7 +127,7 @@ content = @`
                                                             data-first-name="${participant.getFirstName()}"
                                                             data-last-name="${participant.getLastName()}"
                                                             data-year-of-birth="${participant.getYearOfBirth()}"
-                                                            class="shrink-0 bg-white border border-red-300 text-red-600 px-1.5 text-xs rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">
+                                                            class="shrink-0 bg-white border border-red-300 text-red-600 px-2 py-0.5 text-xs rounded hover:bg-red-50 focus:outline-none focus:ring focus:ring-red-300">
                                                         ${I18n.t("booking.remove")}
                                                     </button>
                                                 @endif
@@ -144,19 +141,18 @@ content = @`
                 </section>
                 @endif
             @endfor
-            </div>
 
-            <%-- room for the save bar fixed at the bottom (on a wide screen, the bar is over the footer, under this box) --%>
-            <div class="h-16 shrink-0 md:hidden"></div>
+            <%-- room for the save bar fixed at the bottom --%>
+            <div class="h-20"></div>
         </div>
 
         <%-- the save bar, fixed at the bottom of the screen --%>
-        <div id="submit-changes-container" class="fixed bottom-0 left-0 right-0 w-full bg-white px-3 py-2 border-t border-gray-200 flex flex-col items-center gap-1 shadow-md z-40">
+        <div id="submit-changes-container" class="fixed bottom-0 left-0 right-0 w-full bg-white p-3 border-t border-gray-200 flex flex-col items-center gap-1 shadow-md z-40">
             <p id="pending-changes-hint" class="hidden text-sm font-semibold text-orange-700">
                 ${I18n.t("booking.notSaved")}
             </p>
             <button id="submit-changes-button" type="button"
-                    class="bg-gray-400 text-white text-lg font-bold px-6 py-2 rounded-lg shadow cursor-not-allowed"
+                    class="bg-gray-400 text-white text-lg font-bold px-6 py-3 rounded-lg shadow cursor-not-allowed"
                     disabled>
                 ${I18n.t("booking.save")}
             </button>
@@ -230,11 +226,6 @@ content = @`
     let pendingRemoval = null;
 
     const article = activityId => document.querySelector("article[data-activity-id='" + activityId + "']");
-    document.querySelectorAll("article details[name='activity']").forEach(details =>
-        details.addEventListener("toggle", () => {
-            details.closest("article").querySelector("[data-details]").classList.toggle("hidden", !details.open);
-        })
-    );
     const counter = (element) => element.textContent.split("/").map(Number);
 
     function openModal(modal) {
