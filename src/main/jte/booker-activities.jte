@@ -73,8 +73,7 @@ content = @`
                                                 <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800 text-right">${I18n.t("workshop.full")}</span>
                                             @endif
                                         </div>
-                                        <h4 class="mt-1 font-semibold text-gray-800">@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</h4>
-                                        @template.layouts.workshop_ages(activity = activity)
+                                        <h4 class="mt-1 font-semibold text-gray-800"><span data-workshop-title>@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</span> @template.layouts.workshop_ages(activity = activity)</h4>
                                         <details name="activity" class="mt-1">
                                             <summary class="text-sm text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
                                             <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>
@@ -289,7 +288,7 @@ content = @`
         // the ages of the workshop: on the event day, the child is (year of the event - year of birth) or one year
         // less (only the year of birth is known); one of the two in the ages (see Activity.acceptsBornIn)
         const card = article(currentActivityId);
-        const workshopTitle = id => article(id).querySelector("h4").innerText.trim();
+        const workshopTitle = id => article(id).querySelector("[data-workshop-title]").innerText.trim();
         const minAge = card.dataset.minAge ? Number(card.dataset.minAge) : null;
         const maxAge = card.dataset.maxAge ? Number(card.dataset.maxAge) : null;
         const age = eventYear - yearOfBirth;
