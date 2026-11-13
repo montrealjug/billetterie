@@ -5,7 +5,7 @@
 
 <%-- the ages of the workshop (its configuration, else the ones of its type); nothing without ages --%>
 @if(activity.minAge() != null || activity.maxAge() != null)
-    <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-900" data-workshop-ages>
+    <span class="inline-block w-fit self-start text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-900" data-workshop-ages>
         @if(activity.minAge() != null && activity.maxAge() != null)
             ${I18n.t("workshop.ages", activity.minAge().toString(), activity.maxAge().toString())}
         @elseif(activity.minAge() != null)
