@@ -53,8 +53,8 @@ content = @`
                                      data-min-age="${activity.minAge() != null ? activity.minAge().toString() : ""}"
                                      data-max-age="${activity.maxAge() != null ? activity.maxAge().toString() : ""}"
                                      class="bg-white rounded-lg shadow-sm p-3 flex flex-col gap-2">
-                                <div class="flex gap-3">
-                                    <div class="size-14 shrink-0 md:size-16">
+                                <div class="flex items-center gap-3">
+                                    <div class="size-12 shrink-0 self-start">
                                         @template.layouts.image_with_fallback(
                                             entityType = "activity",
                                             imageUrl = activity.imageUrl(),
@@ -62,33 +62,28 @@ content = @`
                                             id = activity.id()
                                         )
                                     </div>
-                                    <div class="grow-1 min-w-0 flex flex-col">
-                                        <div class="flex items-start justify-between gap-2">
-                                            <time class="shrink-0 text-lg font-bold text-gray-900">${Utils.TIME_FORMAT.format(activity.time())}</time>
+                                    <div class="grow-1 min-w-0">
+                                        <h4 class="font-semibold text-gray-800"><span data-workshop-title>@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</span> @template.layouts.workshop_ages(activity = activity)</h4>
+                                        <div class="mt-0.5 flex flex-wrap items-center gap-x-2">
+                                            <time class="font-bold text-gray-900">${Utils.TIME_FORMAT.format(activity.time())}</time>
                                             @if(activity.registrationStatus() == Activity.RegistrationStatus.OPEN)
-                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-green-100 text-green-800 text-right">${I18n.t("booking.seats")}</span>
+                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-green-100 text-green-800">${I18n.t("booking.seats")}</span>
                                             @elseif(activity.registrationStatus() == Activity.RegistrationStatus.WAITING_LIST)
-                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-right">${I18n.t("workshop.waitingList")}</span>
+                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-orange-100 text-orange-800">${I18n.t("workshop.waitingList")}</span>
                                             @else
-                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800 text-right">${I18n.t("workshop.full")}</span>
+                                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-800">${I18n.t("workshop.full")}</span>
                                             @endif
                                         </div>
-                                        <h4 class="mt-1 font-semibold text-gray-800"><span data-workshop-title>@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</span> @template.layouts.workshop_ages(activity = activity)</h4>
-                                        <details name="activity" class="mt-1">
-                                            <summary class="text-sm text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
-                                            <div class="event-description mt-2 text-sm text-gray-700">$unsafe{activity.description()}</div>
-                                        </details>
+                                        <%-- a div, not a p: a p can not hold the details --%>
+                                        <div class="mt-0.5 text-sm text-gray-700">
+                                            <span data-seats>${seatedCount}/${activity.maxParticipants()}</span> ${I18n.t("booking.seatsLower")}
+                                            · <span class="text-orange-700"><span data-waiting>${waitingCount}/${activity.maxWaitingQueue()}</span> ${I18n.t("booking.waitingLower")}</span>
+                                            · <details name="activity" class="inline">
+                                                <summary class="inline text-gray-600 underline cursor-pointer">${I18n.t("workshop.details")}</summary>
+                                            </details>
+                                        </div>
                                     </div>
-                                </div>
-
-                                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
-                                    <p class="text-sm text-gray-700">
-                                        <span data-seats>${seatedCount}/${activity.maxParticipants()}</span> ${I18n.t("booking.seatsLower")}
-                                        · <span class="text-orange-700"><span data-waiting>${waitingCount}/${activity.maxWaitingQueue()}</span> ${I18n.t("booking.waitingLower")}</span>
-                                    </p>
-                                    @if(activity.registrationStatus().equals(Activity.RegistrationStatus.CLOSED))
-                                        <span class="text-xs font-semibold text-gray-500">${I18n.t("workshop.full")}</span>
-                                    @else
+                                    @if(!activity.registrationStatus().equals(Activity.RegistrationStatus.CLOSED))
                                         <button type="button" data-add-child
                                                 title="${I18n.t("booking.addChild")}" aria-label="${I18n.t("booking.addChildTo")}"
                                                 class="size-9 shrink-0 inline-flex items-center justify-center rounded-full bg-white border-2 border-gray-300 text-gray-700 text-xl font-bold leading-none hover:border-d4k-orange hover:text-d4k-orange focus:outline-none focus:ring focus:ring-orange-300 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -96,11 +91,13 @@ content = @`
                                         </button>
                                     @endif
                                 </div>
+                                <%-- the description, opened by « Details »: under the line, the full width of the card --%>
+                                <div data-details class="hidden event-description text-sm text-gray-700">$unsafe{activity.description()}</div>
 
                                 <%-- the children of the workshop; yours can be removed --%>
                                 <div id="participants-container-${activity.id()}"
-                                     class="${activity.participants().isEmpty() && activity.waitingParticipants().isEmpty() ? "hidden" : ""} rounded bg-gray-50 px-3 py-2 text-sm">
-                                    <ul id="participants-list-${activity.id()}" class="flex flex-col gap-1">
+                                     class="${activity.participants().isEmpty() && activity.waitingParticipants().isEmpty() ? "hidden" : ""} rounded bg-gray-50 px-3 py-1.5 text-sm">
+                                    <ul id="participants-list-${activity.id()}" class="flex flex-col gap-0.5">
                                         <li data-seated-section class="${seatedCount == 0 ? "hidden" : ""} font-medium text-gray-700">${I18n.t("booking.registered")}</li>
                                         @for(ActivityParticipant activityParticipant : activity.participants())
                                             !{var participant = activityParticipant.getParticipant(); }
@@ -226,6 +223,12 @@ content = @`
     let pendingRemoval = null;
 
     const article = activityId => document.querySelector("article[data-activity-id='" + activityId + "']");
+    // « Details » opens the description under the card (one at a time: the details share their name)
+    document.querySelectorAll("article details[name='activity']").forEach(details =>
+        details.addEventListener("toggle", () => {
+            details.closest("article").querySelector("[data-details]").classList.toggle("hidden", !details.open);
+        })
+    );
     const counter = (element) => element.textContent.split("/").map(Number);
 
     function openModal(modal) {
