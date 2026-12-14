@@ -39,6 +39,14 @@ public class Event {
     @Column(nullable = false)
     private boolean translationToCheck;
 
+    // the title and description as they were before the French / English split of `LanguageSplit`: never shown,
+    // kept so that a split guessed wrong loses nothing (an admin can copy the text back)
+    @Column(columnDefinition = "TEXT")
+    private String originalTitle;
+
+    @Column(columnDefinition = "TEXT")
+    private String originalDescription;
+
     private String location;
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -98,6 +106,22 @@ public class Event {
 
     public void setLanguagesSplit(boolean languagesSplit) {
         this.languagesSplit = languagesSplit;
+    }
+
+    public String getOriginalTitle() {
+        return originalTitle;
+    }
+
+    public String getOriginalDescription() {
+        return originalDescription;
+    }
+
+    // once: the texts before the first split
+    public void keepTheOriginalTexts() {
+        if (originalTitle == null && originalDescription == null) {
+            originalTitle = getTitle();
+            originalDescription = getDescription();
+        }
     }
 
     public boolean isTranslationToCheck() {

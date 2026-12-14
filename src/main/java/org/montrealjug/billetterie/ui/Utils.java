@@ -139,10 +139,10 @@ public class Utils {
     // the event description: "[English]" (or "*[English] English version*") starts the English part; an optional
     // "[Français]" line starts the French one
     private static final java.util.regex.Pattern EVENT_ENGLISH_LINE = java.util.regex.Pattern.compile(
-        "(?im)^[ \\t]*\\**[ \\t]*\\[\\s*(english|anglais)\\s*\\][^\\n]*$"
+        "(?im)^[ \\t]*\\**[ \\t]*\\[\\s*(english|anglais)\\s*\\]([^\\n]*)$"
     );
     private static final java.util.regex.Pattern EVENT_FRENCH_LINE = java.util.regex.Pattern.compile(
-        "(?i)^[ \\t]*\\**[ \\t]*\\[\\s*(fran[cç]ais|french)\\s*\\][^\\n]*(\\n|$)"
+        "(?i)^[ \\t]*\\**[ \\t]*\\[\\s*(fran[cç]ais|french)\\s*\\]([^\\n]*)(\\n|$)"
     );
 
     /** The French and English parts of an old event description (see `LanguageSplit`); null without English part. */
@@ -154,8 +154,24 @@ public class Utils {
         if (!matcher.find()) {
             return null;
         }
-        var french = EVENT_FRENCH_LINE.matcher(description.substring(0, matcher.start()).strip()).replaceFirst("");
-        return new String[] { french.strip(), description.substring(matcher.end()).strip() };
+        // the text after a marker, on its line, is kept: only a « *[English] English version* » title goes
+        var english = unlessVersionTitle(matcher.group(2)) + description.substring(matcher.end());
+        var frenchPart = description.substring(0, matcher.start()).strip();
+        var frenchLine = EVENT_FRENCH_LINE.matcher(frenchPart);
+        var french = frenchLine.lookingAt()
+            ? unlessVersionTitle(frenchLine.group(2)) + "\n" + frenchPart.substring(frenchLine.end())
+            : frenchPart;
+        return new String[] { french.strip(), english.strip() };
+    }
+
+    private static final java.util.regex.Pattern VERSION_TITLE = java.util.regex.Pattern.compile(
+        "(?i)((english|french|anglais|fran[cç]ais)\\s*)?(version)?(\\s*(anglaise|fran[cç]aise|english|french))?"
+    );
+
+    // the rest of a marker line: nothing when it only says which version it is (« English version* »)
+    private static String unlessVersionTitle(String rest) {
+        var words = rest.replaceAll("(?i)<br\\s*/?>|&nbsp;", " ").replaceAll("[*_:.\\s-]+", " ").strip();
+        return VERSION_TITLE.matcher(words).matches() ? "" : rest.replaceFirst("^[ \\t]*\\**[ \\t]*", "");
     }
 
     // a workshop description: its French and English columns, one part per language shown by the language of the page

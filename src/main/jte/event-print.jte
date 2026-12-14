@@ -48,6 +48,8 @@
             th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
     </style>
+    <link rel="icon" type="image/png" href="/static/favicons/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/static/favicons/favicon.svg" />
 </head>
 <body>
 <div class="toolbar">

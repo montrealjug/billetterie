@@ -64,4 +64,47 @@ class LanguageSplitTest {
         assertThat(description.english()).isNull();
         assertThat(description.sure()).isFalse();
     }
+
+    @Test
+    void the_text_on_the_line_of_a_language_marker_is_kept() {
+        var event = new Event();
+        event.setTitle("Atelier spécial / Special workshop");
+        event.setDescription(
+            "[Français] Bienvenue à tous les enfants\nLes ateliers durent une demi-journée.\n\n" +
+                "[English] Welcome to all the kids\nThe workshops last half a day."
+        );
+
+        LanguageSplit.split(event);
+
+        assertThat(event.getDescription()).isEqualTo(
+            "Bienvenue à tous les enfants\nLes ateliers durent une demi-journée."
+        );
+        assertThat(event.getDescriptionEn()).isEqualTo("Welcome to all the kids\nThe workshops last half a day.");
+    }
+
+    @Test
+    void a_french_description_ending_with_a_date_is_not_split() {
+        var description = LanguageSplit.description(
+            "Venez programmer avec nous, petits et grands.\n\nDate : 14 juin, de 9h à 16h"
+        );
+
+        assertThat(description.english()).isNull();
+        assertThat(description.french()).endsWith("de 9h à 16h");
+        assertThat(description.sure()).isFalse();
+    }
+
+    @Test
+    void the_texts_before_the_split_are_kept_once() {
+        var activity = new Activity();
+        activity.setLanguagesSplit(false);
+        activity.setTitle("Atelier Scratch / Python");
+        activity.setDescription("Un robot.\n\nA robot with the kids.");
+
+        LanguageSplit.split(activity);
+        activity.setTitle("Atelier Scratch et Python");
+        LanguageSplit.split(activity);
+
+        assertThat(activity.getOriginalTitle()).isEqualTo("Atelier Scratch / Python");
+        assertThat(activity.getOriginalDescription()).isEqualTo("Un robot.\n\nA robot with the kids.");
+    }
 }

@@ -60,6 +60,7 @@ public class LanguageSplit {
     }
 
     static void split(Event event) {
+        event.keepTheOriginalTexts();
         var title = title(event.getTitle());
         var description = description(event.getDescription());
         event.setTitle(title.french());
@@ -71,6 +72,7 @@ public class LanguageSplit {
     }
 
     static void split(Activity activity) {
+        activity.keepTheOriginalTexts();
         var title = title(activity.getTitle());
         var description = description(activity.getDescription());
         activity.setTitle(title.french());
@@ -100,7 +102,7 @@ public class LanguageSplit {
             return new Texts(parts[0], parts[1], true);
         }
         var halves = DefaultWorkshopService.halves(description);
-        if (halves != null && readsFrench(halves[0]) && !readsFrench(halves[1])) {
+        if (halves != null && readsFrench(halves[0]) && readsEnglish(halves[1])) {
             return new Texts(halves[0], halves[1], true);
         }
         return new Texts(description, null, false);
@@ -111,9 +113,19 @@ public class LanguageSplit {
 
     // more common French words than English ones
     static boolean readsFrench(String text) {
+        return frenchMinusEnglishWords(text) > 0;
+    }
+
+    // more common English words than French ones (a date or a link alone reads neither: it stays in French)
+    static boolean readsEnglish(String text) {
+        return frenchMinusEnglishWords(text) < 0;
+    }
+
+    private static long frenchMinusEnglishWords(String text) {
         var words = Arrays.asList(text.toLowerCase(Locale.ROOT).split("[^\\p{L}]+"));
-        var french = words.stream().filter(FRENCH_WORDS::contains).count();
-        var english = words.stream().filter(ENGLISH_WORDS::contains).count();
-        return french > english;
+        return (
+            words.stream().filter(FRENCH_WORDS::contains).count() -
+            words.stream().filter(ENGLISH_WORDS::contains).count()
+        );
     }
 }

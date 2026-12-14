@@ -533,6 +533,9 @@
         }
 
         function updateEventEmailRecipients() {
+            if (!eventEmail) {
+                return; // the window is closed
+            }
             document.getElementById("event-email-recipients").textContent = eventEmail.recipientsFor
                 ? eventEmail.recipientsFor(document.getElementById("event-email-no-shows").checked)
                 : eventEmail.recipientsText;

@@ -16,6 +16,11 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   (the « / » of the titles, the « [English] » line or the French then English paragraphs of the descriptions).
   What can only be guessed stays in French and is listed **« to check »** at the top of the Events page, with a link
   to each form; saving the form removes it. **Back up the database before deploying.**
+  Nothing is lost: the texts as they were are kept in the new columns `original_title` / `original_description`
+  (never shown), and the text written on a « [Français] » / « [English] » line stays. A description is split in
+  halves only when its second half reads English (a closing date line stays in French, to check). Rehearsed on a
+  database made by `main`: the parents, children and registrations are unchanged, every word of the old texts is
+  still shown, and the existing personal links work.
 - The **emails** stay in French and English for now (the titles « Français / English »).
 - The **Emails** page is grouped by moment (Parents: registration, before the event, after the event; Volunteers;
   Expenses), each email marked **auto** (sent by the site) or **admin** (sent from a button).
@@ -253,6 +258,8 @@ sessions*):
 - The emails customized with a previous build of this branch (intro / outro texts) go back to their defaults.
 - New columns `booker.unsubscribe_time` (null: subscribed) and `booker.first_contact_event_id` (the event announced
   with ①; null: never), created by Hibernate at startup.
+- New columns `event.original_title`, `event.original_description`, `activity.original_title`,
+  `activity.original_description`: the texts before the French / English split, created by Hibernate at startup.
 - Set long random values for `ADMIN_PASSWORD` and `ACTUATOR_PASSWORD` in production.
 - The logout is now a `POST` (the *Logout* button of the header); an old `GET /admin/logout` bookmark no
   longer signs out.
