@@ -154,15 +154,17 @@
                                     @if(parentWorkflow)
                                         <button type="button" class="${emailButton}"
                                                 data-contact-event="${event.id()}" data-audience="NEVER_SEATED" data-recipients="${parentSendings.neverSeated()}"
-                                                title="① When the registrations open, before ②: the parents whose children never got a seat (always on a waiting list, or never registered)">
+                                                data-contacted-first="${parentSendings.contactedFirst()}"
+                                                title="① When the registrations open, before ②: the parents whose children never got a seat (always on a waiting list, or never registered). Once per parent: ${parentSendings.contactedFirst()} already contacted">
                                             <span class="${stepNumber}">①</span> ✉ Never got a seat <span class="${count}">${parentSendings.neverSeated()}</span>
+                                            @if(parentSendings.contactedFirst() > 0)<span class="text-xs text-green-700 bg-green-50 rounded px-1.5">✓ ${parentSendings.contactedFirst()}</span>@endif
                                         </button>
                                         <span class="text-gray-400" aria-hidden="true">→</span>
                                         <button type="button" class="${emailButton}"
                                                 data-contact-event="${event.id()}" data-audience="PROMOTION" data-recipients="${parentSendings.promotion()}"
-                                                data-no-shows="${parentSendings.promotionNoShows()}"
-                                                title="② Right after ①: every parent with a confirmed email (not the blacklisted nor the unsubscribed ones)">
-                                            <span class="${stepNumber}">②</span> ✉ All bookers <span class="${count}">${parentSendings.promotion()}</span>
+                                                data-no-shows="${parentSendings.promotionNoShows()}" data-contacted-first="${parentSendings.contactedFirst()}"
+                                                title="② Right after ①: every parent with a confirmed email, but the ones already contacted with ① (not the blacklisted nor the unsubscribed ones)">
+                                            <span class="${stepNumber}">②</span> ✉ All bookers but ① <span class="${count}">${parentSendings.promotion()}</span>
                                         </button>
                                         <span class="text-gray-400" aria-hidden="true">→</span>
                                         <button type="button" class="${emailButton}"
@@ -596,13 +598,17 @@
                 const WORKFLOW = {
                     NEVER_SEATED: {
                         title: "① Contact first the bookers who never got a seat",
-                        recipientsText: recipients + " parent(s) whose children never got a seat (always on a waiting list, or never registered), the ones who waited first. Send it before ②.",
+                        recipientsText: recipients + " parent(s) whose children never got a seat (always on a waiting list, or never registered), the ones who waited first. Send it before ②: ② will skip them."
+                            + (Number(button.dataset.contactedFirst) > 0 ? " " + button.dataset.contactedFirst + " parent(s) already contacted for this event are skipped." : ""),
                         url: "/admin/bookers/contactNeverSeatedBookers",
                     },
                     PROMOTION: {
-                        title: "② Contact all bookers for the active event",
+                        title: "② Contact all bookers, but the ones of ①",
                         recipientsFor: includeNoShows => (includeNoShows ? recipients : recipients - Number(button.dataset.noShows))
-                            + " parent(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first.",
+                            + " parent(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first. "
+                            + (Number(button.dataset.contactedFirst) > 0
+                                ? button.dataset.contactedFirst + " parent(s) already contacted with ① are skipped (the same email)."
+                                : "① not sent yet: the parents who never got a seat are included."),
                         url: "/admin/bookers/contactAllBookers",
                     },
                     WITHOUT_CHILD: {

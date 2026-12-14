@@ -257,6 +257,61 @@ class BookersControllerTest {
     }
 
     @Test
+    void the_bookers_contacted_first_do_not_get_the_same_email_again_with_all_bookers() {
+        var activeEvent = getOrCreateActiveEvent();
+        confirm(createBooker("first-never-seated@test.org", Instant.now()));
+        var seated = confirm(createBooker("first-seated@test.org", Instant.now()));
+        register(seated, createActivity(createPastEvent(LocalDate.now().minusDays(30)), 5), null);
+
+        // ① not sent yet: ② includes everyone
+        assertThat(testBookers(promotionSent("contactAllBookers"))).contains(
+            "first-never-seated@test.org",
+            "first-seated@test.org"
+        );
+
+        // ①: once per booker for the event, remembered
+        assertThat(testBookers(promotionSent("contactNeverSeatedBookers"))).containsExactly(
+            "first-never-seated@test.org"
+        );
+        assertThat(
+            bookerRepository.findById("first-never-seated@test.org").orElseThrow().isContactedFirstFor(activeEvent)
+        ).isTrue();
+        assertThat(testBookers(promotionSent("contactNeverSeatedBookers"))).isEmpty();
+
+        // ②: everyone but the ones of ①
+        assertThat(testBookers(promotionSent("contactAllBookers")))
+            .contains("first-seated@test.org")
+            .doesNotContain("first-never-seated@test.org");
+        assertThat(bookersPage("activeEventOnly=false")).contains("② Contact all bookers for the active event, but ①");
+    }
+
+    // the promotion emails a sending of the Bookers page sends: their bookers
+    @SuppressWarnings("unchecked")
+    private List<Booker> promotionSent(String sending) {
+        org.mockito.Mockito.clearInvocations(emailService);
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", "Hi", "body", "Come!"))
+            .post("/admin/bookers/" + sending)
+            .then()
+            .statusCode(HttpStatus.CREATED.value());
+        var captor = ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(emailService, timeout(EMAIL_TIMEOUT_MS)).sendEmails(
+            captor.capture(),
+            any(),
+            org.mockito.ArgumentMatchers.anyBoolean()
+        );
+        var emails = (java.util.Collection<Email>) captor.getValue();
+        // the emails are sent in the background: all of them before the next sending (or the next test)
+        verify(emailService, timeout(EMAIL_TIMEOUT_MS).times(emails.size())).sendEmail(any(Email.class));
+        return emails
+            .stream()
+            .map(email -> bookerRepository.findById(email.to().getAddress()).orElseThrow())
+            .toList();
+    }
+
+    @Test
     void the_active_event_shows_every_sending_in_the_order_of_the_workflow() {
         getOrCreateActiveEvent();
         var board = given().spec(adminSession()).get("/admin/events").then().statusCode(200).extract().asString();

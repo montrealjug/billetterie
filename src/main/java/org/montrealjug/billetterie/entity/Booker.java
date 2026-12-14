@@ -32,6 +32,10 @@ public class Booker {
     // (the emails about their children's registrations are still sent); null: subscribed
     private Instant unsubscribeTime;
 
+    // the event whose announcement they got first, with « ① never got a seat »: « ② all bookers » skips them for that
+    // event (the same email); null: never contacted first
+    private Long firstContactEventId;
+
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "booker")
     private Set<Participant> participants = new HashSet<>();
 
@@ -89,6 +93,19 @@ public class Booker {
 
     public void setUnsubscribeTime(Instant unsubscribeTime) {
         this.unsubscribeTime = unsubscribeTime;
+    }
+
+    public Long getFirstContactEventId() {
+        return firstContactEventId;
+    }
+
+    public void setFirstContactEventId(Long firstContactEventId) {
+        this.firstContactEventId = firstContactEventId;
+    }
+
+    /** Got the announcement of this event with « ① never got a seat ». */
+    public boolean isContactedFirstFor(Event event) {
+        return firstContactEventId != null && firstContactEventId == event.getId();
     }
 
     public boolean isUnsubscribed() {

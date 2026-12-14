@@ -63,14 +63,14 @@
                 </a>
                 <%-- in the order of the workflow, from left to right (④ Confirm and ⑥ Feedback: on the event, Events page) --%>
                 <button type="button" onclick="openBookersEmail('neverSeated')" data-never-seated-count="${sendings.neverSeated()}"
-                   title="① When the registrations open, before ②: the bookers whose children never got a seat (always on a waiting list, or never registered)"
+                   title="① When the registrations open, before ②: the bookers whose children never got a seat (always on a waiting list, or never registered). Once per booker: ${sendings.contactedFirst()} already contacted"
                    class="bg-orange-500 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
                     ① Contact first the bookers who never got a seat (${sendings.neverSeated()})
                 </button>
                 <button type="button" onclick="openBookersEmail('promotion')"
-                   title="② Right after ①: every booker with a confirmed email"
+                   title="② Right after ①: every booker with a confirmed email, but the ones already contacted with ①"
                    class="bg-orange-500 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
-                    ② Contact all bookers for the active event (${sendings.promotion()})
+                    ② Contact all bookers for the active event, but ① (${sendings.promotion()})
                 </button>
                 <button type="button" onclick="openBookersEmail('noParticipants')"
                    title="③ About a week later: the bookers who left their email but registered no child"
@@ -180,7 +180,7 @@
 
 @template.layouts.volunteer_note_script()
 <%-- the emails sent from this page (see openBookersEmail) --%>
-<div hidden id="bookers-email-data" data-promotion-count="${sendings.promotion()}" data-promotion-no-show-count="${sendings.promotionNoShows()}"
+<div hidden id="bookers-email-data" data-promotion-count="${sendings.promotion()}" data-promotion-no-show-count="${sendings.promotionNoShows()}" data-contacted-first-count="${sendings.contactedFirst()}"
      data-without-child-count="${sendings.withoutChild()}" data-last-reminder-count="${sendings.lastReminder()}"></div>
 <textarea hidden id="bookers-email-default-promotion-subject">${sendings.promotionTexts().subject()}</textarea>
 <textarea hidden id="bookers-email-default-promotion-body">${sendings.promotionTexts().body()}</textarea>
@@ -305,9 +305,12 @@
     // the emails sent from this page: shown (and editable) before sending, as the ones of the Events page
     const BOOKER_EMAILS = {
         promotion: {
-            title: "② Contact all bookers for the active event",
+            title: "② Contact all bookers for the active event, but the ones of ①",
             recipients: includeNoShows => (includeNoShows ? PROMOTION_COUNT : PROMOTION_COUNT - PROMOTION_NO_SHOW_COUNT)
-                + " booker(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first",
+                + " booker(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first. "
+                + (CONTACTED_FIRST_COUNT > 0
+                    ? CONTACTED_FIRST_COUNT + " booker(s) already contacted with ① are skipped (the same email)"
+                    : "① not sent yet: the bookers who never got a seat are included"),
             url: "/admin/bookers/contactAllBookers",
             withNoShows: true,
         },
@@ -315,7 +318,8 @@
             title: "① Contact first the bookers who never got a seat",
             recipients: () => document.querySelector("[data-never-seated-count]").dataset.neverSeatedCount
                 + " booker(s) whose children never got a seat (always on a waiting list, or never registered); the ones who waited on a list first."
-                + " Not the blacklisted, the 🔕 unsubscribed nor the unconfirmed emails. Send it before ②",
+                + " Not the blacklisted, the 🔕 unsubscribed nor the unconfirmed emails. Send it before ②: ② will skip them"
+                + (CONTACTED_FIRST_COUNT > 0 ? ". " + CONTACTED_FIRST_COUNT + " booker(s) already contacted for this event are skipped" : ""),
             url: "/admin/bookers/contactNeverSeatedBookers",
             withNoShows: false,
             // the same email as « Contact all bookers »
@@ -337,6 +341,7 @@
     };
     const PROMOTION_COUNT = Number(document.getElementById("bookers-email-data").dataset.promotionCount);
     const PROMOTION_NO_SHOW_COUNT = Number(document.getElementById("bookers-email-data").dataset.promotionNoShowCount);
+    const CONTACTED_FIRST_COUNT = Number(document.getElementById("bookers-email-data").dataset.contactedFirstCount);
     const bookersEmailModal = document.getElementById("bookers-email-modal");
     let currentBookersEmail = null;
 

@@ -368,7 +368,11 @@ public class BookersController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "There is no active event"));
         }
         return sendPromotion(
-            promotionRecipients(!Boolean.FALSE.equals(emailRequest.includeNoShows())),
+            promotionRecipients(!Boolean.FALSE.equals(emailRequest.includeNoShows()))
+                .stream()
+                // already announced with ① (the same email)
+                .filter(booker -> !booker.isContactedFirstFor(activeEvent.get()))
+                .toList(),
             activeEvent.get(),
             emailRequest,
             request
@@ -388,7 +392,14 @@ public class BookersController {
         if (activeEvent.isEmpty()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "There is no active event"));
         }
-        return sendPromotion(neverSeatedRecipients(), activeEvent.get(), emailRequest, request);
+        // once: the ones already contacted first for this event are skipped, and remembered for « ② all bookers »
+        var recipients = neverSeatedRecipients()
+            .stream()
+            .filter(booker -> !booker.isContactedFirstFor(activeEvent.get()))
+            .toList();
+        recipients.forEach(booker -> booker.setFirstContactEventId(activeEvent.get().getId()));
+        bookerRepository.saveAll(recipients);
+        return sendPromotion(recipients, activeEvent.get(), emailRequest, request);
     }
 
     private ResponseEntity<Map<String, Object>> sendPromotion(
@@ -432,10 +443,12 @@ public class BookersController {
      * The sendings to the parents for the active event, in the order of the workflow, with their number of recipients
      * and their default texts (the event's values filled in): ① the bookers who never got a seat, ② everyone, ③ the
      * bookers without child, ⑤ the last reminder. ④ (confirm the presence) and ⑥ (feedback) are sent from each event.
-     * Shown on the Bookers page and on the active event of the Events page.
+     * Shown on the Bookers page and on the active event of the Events page. `contactedFirst`: the parents who already
+     * got ① for the active event, left out of ① and ② (the same email).
      */
     public record ParentSendings(
         int neverSeated,
+        long contactedFirst,
         int promotion,
         long promotionNoShows,
         int withoutChild,
@@ -451,9 +464,25 @@ public class BookersController {
         var eventVariables = EmailModel.Email.eventVariables(activeEvent.orElse(null));
         var promotionTexts = emailTemplateService.effective(EmailType.BOOKER_PROMOTION).withVariables(eventVariables);
         var events = StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
-        var promotionRecipients = promotionRecipients(true);
+        var allRecipients = promotionRecipients(true);
+        var contactedFirst = activeEvent
+            .map(event ->
+                allRecipients
+                    .stream()
+                    .filter(booker -> booker.isContactedFirstFor(event))
+                    .count()
+            )
+            .orElse(0L);
+        var promotionRecipients = allRecipients
+            .stream()
+            .filter(booker -> activeEvent.isEmpty() || !booker.isContactedFirstFor(activeEvent.get()))
+            .toList();
         return new ParentSendings(
-            neverSeatedRecipients().size(),
+            (int) neverSeatedRecipients()
+                .stream()
+                .filter(booker -> activeEvent.isEmpty() || !booker.isContactedFirstFor(activeEvent.get()))
+                .count(),
+            contactedFirst,
             promotionRecipients.size(),
             promotionRecipients
                 .stream()

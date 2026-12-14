@@ -55,7 +55,7 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 ### Events board (admins)
 
 - **The emails in the order of the workflow**: on the active event, the sendings to the parents are numbered from
-  left to right in the order they are sent (all by hand): **① Never got a seat → ② All bookers → ③ 🚸 Without child
+  left to right in the order they are sent (all by hand): **① Never got a seat → ② All bookers but ① → ③ 🚸 Without child
   → ④ Confirm (3 days before) → ⑤ Last reminder with the QR code (the day before) → ⑥ Feedback (after)**, each with
   its number of recipients, then « Anytime: » Participants and Waiting list. The volunteers: **① All volunteers →
   👥 Workshops → 🍽 Meals → ② Checked in → ③ Feedback**. The Bookers and Volunteers pages keep the same numbers and
@@ -116,7 +116,9 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - *Send reminder* and *Contact recent bookers* show the email in a popup before sending, like in Events.
 - **① Contact first the bookers who never got a seat**: the same promotion email, to send before « Contact all
   bookers », to the parents whose children never had a seat (always on a waiting list, or never registered; a child
-  checked in counts as a seat); the ones who waited on a list first.
+  checked in counts as a seat); the ones who waited on a list first. **Once per parent and event**: the parents
+  who got ① are remembered, so **② becomes « all bookers but ① »** (they don't get the same email twice), and
+  sending ① again only reaches the new ones (✓ N: already contacted). As long as ① is not sent, ② includes them.
 
 ### Presence confirmation
 
@@ -249,7 +251,8 @@ sessions*):
   `email_template`: created by Hibernate at startup. A local database of a previous build may keep an unused
   `receipt_file` table and `intro` / `outro` columns: harmless.
 - The emails customized with a previous build of this branch (intro / outro texts) go back to their defaults.
-- New column `booker.unsubscribe_time` (null: subscribed), created by Hibernate at startup.
+- New columns `booker.unsubscribe_time` (null: subscribed) and `booker.first_contact_event_id` (the event announced
+  with ①; null: never), created by Hibernate at startup.
 - Set long random values for `ADMIN_PASSWORD` and `ACTUATOR_PASSWORD` in production.
 - The logout is now a `POST` (the *Logout* button of the header); an old `GET /admin/logout` bookmark no
   longer signs out.
