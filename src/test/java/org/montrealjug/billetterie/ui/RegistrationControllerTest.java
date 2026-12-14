@@ -554,6 +554,8 @@ class RegistrationControllerTest {
             .statusCode(HttpStatus.BAD_REQUEST.value())
             .body("message", equalTo("Merci de remplir tous les champs."));
         // the booking page has the same limits
+        // (it shows the form only while an event is active: the test DB may have none)
+        getOrCreateActiveEvent();
         var page = given().pathParam("signature", SIGNATURE).get("/bookings/{signature}").then().extract().asString();
         assertThat(page).contains("min=\"" + (thisYear - 18) + "\" max=\"" + thisYear + "\"");
     }

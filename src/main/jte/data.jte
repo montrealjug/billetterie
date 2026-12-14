@@ -180,7 +180,9 @@
             @endif
         </div>
 
-        <%-- the volunteers' expenses: left to review, to reimburse, reimbursed (and by whom) --%>
+        @endif
+
+        <%-- the volunteers' expenses (shown even without an event): left to review, to reimburse, reimbursed (and by whom) --%>
         <section class="mt-8 border-t border-gray-200 pt-6">
             <h3 class="text-sm font-semibold text-gray-700 mb-3">Volunteers' expenses</h3>
             @if(expenses.isEmpty())
@@ -258,6 +260,7 @@
             @endif
         </section>
 
+        @if(!stats.isEmpty())
         <%-- table view of all the numbers --%>
         <details class="mt-8">
             <summary class="cursor-pointer text-sm font-semibold text-gray-700">Table view</summary>
