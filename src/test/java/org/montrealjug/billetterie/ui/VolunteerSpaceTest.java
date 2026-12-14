@@ -741,6 +741,8 @@ class VolunteerSpaceTest {
         var board = given().spec(session).get("/admin/events").then().statusCode(200).extract().asString();
         // no delete button, no admin section in the menu
         assertThat(board).doesNotContain("deleteEvent(this", "href=\"/admin/bookers\"", "href=\"/admin/data\"");
+        // the sendings of the Bookers and Volunteers pages are the admins': not on the active event of an organizer
+        assertThat(board).doesNotContain("data-audience=\"NEVER_SEATED\"", "data-audience=\"VOLUNTEERS_ALL\"");
         given()
             .spec(session)
             .get("/admin/events/" + event.getId() + "/volunteers")

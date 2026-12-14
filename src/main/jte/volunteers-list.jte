@@ -54,13 +54,16 @@
                             class="bg-green-600 text-white font-medium px-3 py-1.5 rounded hover:bg-green-700 focus:outline-none focus:ring focus:ring-green-300">
                         Add from CSV
                     </button>
+                    <%-- in the order of the workflow, as on the active event of the Events page (③ Feedback: on the event) --%>
                     <button type="button" onclick="openVolunteerEmail('ALL')"
+                            title="① When the event is set: every volunteer, with their personal page (morning / afternoon, workshop, meal)"
                             class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
-                        Contact all volunteers
+                        ① Contact all volunteers
                     </button>
                     <button type="button" onclick="openVolunteerEmail('CHECKED_IN')"
+                            title="② On the day: the volunteers checked in"
                             class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
-                        Contact checked-in volunteers
+                        ② Contact checked-in volunteers
                     </button>
                 </div>
             </div>

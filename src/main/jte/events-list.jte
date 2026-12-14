@@ -26,6 +26,9 @@
 @param boolean canCheckIn = false
 <%-- the texts split automatically in French and English (see `LanguageSplit`), each with its edit link --%>
 @param List<org.montrealjug.billetterie.ui.EventsController.TranslationToCheck> translationsToCheck = List.of()
+<%-- the active event's sendings of the workflow (admins only; null: not shown), see `BookersController.ParentSendings` --%>
+@param org.montrealjug.billetterie.ui.BookersController.ParentSendings parentSendings = null
+@param org.montrealjug.billetterie.ui.EventsController.VolunteerSendings volunteerSendings = null
 
 @template.layouts.admin_layout(title = volunteerView ? "Event of the day" : "Event List", volunteerSpace = volunteerView, headerActions = @`
     <a href="/admin/events/createEvent"
@@ -120,38 +123,100 @@
                         !{var attendanceDefaults = attendanceTexts.withVariables(eventVariables); }
                         <textarea hidden id="email-default-${event.id()}-ATTENDANCE-subject">${attendanceDefaults.subject()}</textarea>
                         <textarea hidden id="email-default-${event.id()}-ATTENDANCE-body">${attendanceDefaults.body()}</textarea>
+                        <%-- the whole workflow on the active event: the sendings of the Bookers and Volunteers pages too --%>
+                        !{var parentWorkflow = parentSendings != null && Boolean.TRUE.equals(event.active()); }
+                        !{var volunteerWorkflow = volunteerSendings != null && Boolean.TRUE.equals(event.active()); }
+                        @if(parentWorkflow)
+                            <textarea hidden id="email-default-${event.id()}-NEVER_SEATED-subject">${parentSendings.neverSeatedTexts().subject()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-NEVER_SEATED-body">${parentSendings.neverSeatedTexts().body()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-PROMOTION-subject">${parentSendings.promotionTexts().subject()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-PROMOTION-body">${parentSendings.promotionTexts().body()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-WITHOUT_CHILD-subject">${parentSendings.withoutChildTexts().subject()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-WITHOUT_CHILD-body">${parentSendings.withoutChildTexts().body()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-LAST_REMINDER-subject">${parentSendings.lastReminderTexts().subject()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-LAST_REMINDER-body">${parentSendings.lastReminderTexts().body()}</textarea>
+                        @endif
+                        @if(volunteerWorkflow)
+                            <textarea hidden id="email-default-${event.id()}-VOLUNTEERS_ALL-subject">${volunteerSendings.allTexts().subject()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-VOLUNTEERS_ALL-body">${volunteerSendings.allTexts().body()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-VOLUNTEERS_CHECKED_IN-subject">${volunteerSendings.checkedInTexts().subject()}</textarea>
+                            <textarea hidden id="email-default-${event.id()}-VOLUNTEERS_CHECKED_IN-body">${volunteerSendings.checkedInTexts().body()}</textarea>
+                        @endif
+                        !{var emailButton = "inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"; }
+                        !{var stepNumber = "font-bold text-d4k-orange"; }
+                        !{var count = "text-xs text-gray-500 bg-gray-100 rounded px-1.5"; }
                         <div class="flex flex-col gap-2 text-sm">
-                            <%-- the parents: emails to the families of the event --%>
+                            <%-- the parents: the emails of the workflow, numbered from left to right in the order they are sent
+                                 (all sent by hand); then the free messages, at any time --%>
                             <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                                 <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 sm:w-24 shrink-0">Parents</span>
-                                <div class="flex flex-wrap gap-1.5">
-                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
-                                            data-contact-event="${event.id()}" data-audience="PARTICIPANTS" data-recipients="${participantParents}"
-                                            title="Email the parents of the children with a seat">
-                                        ✉ Participants <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${participantParents}</span>
-                                    </button>
-                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
-                                            data-contact-event="${event.id()}" data-audience="WAITING_LIST" data-recipients="${waitingParents}"
-                                            title="Email the parents of the children on a waiting list">
-                                        ✉ Waiting list <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${waitingParents}</span>
-                                    </button>
-                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
-                                            data-contact-event="${event.id()}" data-audience="CHECKED_IN" data-recipients="${checkedInParents}"
-                                            title="Ask the parents of the children who came (checked in) for their feedback">
-                                        ✉ Feedback <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${checkedInParents}</span>
-                                    </button>
-                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                <div class="flex flex-wrap items-center gap-1.5" data-parent-workflow>
+                                    @if(parentWorkflow)
+                                        <button type="button" class="${emailButton}"
+                                                data-contact-event="${event.id()}" data-audience="NEVER_SEATED" data-recipients="${parentSendings.neverSeated()}"
+                                                title="① When the registrations open, before ②: the parents whose children never got a seat (always on a waiting list, or never registered)">
+                                            <span class="${stepNumber}">①</span> ✉ Never got a seat <span class="${count}">${parentSendings.neverSeated()}</span>
+                                        </button>
+                                        <span class="text-gray-400" aria-hidden="true">→</span>
+                                        <button type="button" class="${emailButton}"
+                                                data-contact-event="${event.id()}" data-audience="PROMOTION" data-recipients="${parentSendings.promotion()}"
+                                                data-no-shows="${parentSendings.promotionNoShows()}"
+                                                title="② Right after ①: every parent with a confirmed email (not the blacklisted nor the unsubscribed ones)">
+                                            <span class="${stepNumber}">②</span> ✉ All bookers <span class="${count}">${parentSendings.promotion()}</span>
+                                        </button>
+                                        <span class="text-gray-400" aria-hidden="true">→</span>
+                                        <button type="button" class="${emailButton}"
+                                                data-contact-event="${event.id()}" data-audience="WITHOUT_CHILD" data-recipients="${parentSendings.withoutChild()}"
+                                                title="③ About a week later: the parents who left their email since the previous event but registered no child">
+                                            <span class="${stepNumber}">③</span> ✉ 🚸 Without child <span class="${count}">${parentSendings.withoutChild()}</span>
+                                        </button>
+                                        <span class="text-gray-400" aria-hidden="true">→</span>
+                                    @endif
+                                    <button type="button" class="${emailButton}"
                                             data-contact-event="${event.id()}" data-audience="ATTENDANCE" data-recipients="${attendanceParents}"
-                                            title="A few days before: ask the parents of the seated children to confirm that they come (${confirmedChildren} child(ren) confirmed)">
-                                        ✉ Confirm <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${attendanceParents}</span>
+                                            title="④ 3 days before: ask the parents of the seated children to confirm that they come (${confirmedChildren} child(ren) confirmed)">
+                                        <span class="${stepNumber}">④</span> ✉ Confirm <span class="${count}">${attendanceParents}</span>
                                         @if(confirmedChildren > 0)<span class="text-xs text-green-700 bg-green-50 rounded px-1.5">✓ ${confirmedChildren}</span>@endif
+                                    </button>
+                                    <span class="text-gray-400" aria-hidden="true">→</span>
+                                    @if(parentWorkflow)
+                                        <button type="button" class="${emailButton}"
+                                                data-contact-event="${event.id()}" data-audience="LAST_REMINDER" data-recipients="${parentSendings.lastReminder()}"
+                                                title="⑤ The day before: every parent with registered children, their list of children and their QR code">
+                                            <span class="${stepNumber}">⑤</span> ✉ Last reminder <span class="${count}">${parentSendings.lastReminder()}</span>
+                                        </button>
+                                        <span class="text-gray-400" aria-hidden="true">→</span>
+                                    @endif
+                                    <button type="button" class="${emailButton}"
+                                            data-contact-event="${event.id()}" data-audience="CHECKED_IN" data-recipients="${checkedInParents}"
+                                            title="⑥ After the event: ask the parents of the children who came (checked in) for their feedback">
+                                        <span class="${stepNumber}">⑥</span> ✉ Feedback <span class="${count}">${checkedInParents}</span>
+                                    </button>
+                                    <span class="ml-2 pl-2 border-l border-gray-300 text-xs text-gray-500">Anytime:</span>
+                                    <button type="button" class="${emailButton}"
+                                            data-contact-event="${event.id()}" data-audience="PARTICIPANTS" data-recipients="${participantParents}"
+                                            title="At any time: a message to the parents of the children with a seat">
+                                        ✉ Participants <span class="${count}">${participantParents}</span>
+                                    </button>
+                                    <button type="button" class="${emailButton}"
+                                            data-contact-event="${event.id()}" data-audience="WAITING_LIST" data-recipients="${waitingParents}"
+                                            title="At any time: a message to the parents of the children on a waiting list">
+                                        ✉ Waiting list <span class="${count}">${waitingParents}</span>
                                     </button>
                                 </div>
                             </div>
                             <%-- the volunteers: their workshops, their meals, their feedback --%>
                             <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                                 <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 sm:w-24 shrink-0">Volunteers</span>
-                                <div class="flex flex-wrap gap-1.5">
+                                <div class="flex flex-wrap items-center gap-1.5" data-volunteer-workflow>
+                                    @if(volunteerWorkflow)
+                                        <button type="button" class="${emailButton}"
+                                                data-contact-event="${event.id()}" data-audience="VOLUNTEERS_ALL" data-recipients="${volunteerSendings.all()}"
+                                                title="① When the event is set: every volunteer, with their personal page (morning / afternoon, workshop, meal)">
+                                            <span class="${stepNumber}">①</span> ✉ All volunteers <span class="${count}">${volunteerSendings.all()}</span>
+                                        </button>
+                                        <span class="text-gray-400" aria-hidden="true">→</span>
+                                    @endif
                                     <a href="/admin/events/${event.id()}/volunteers" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
                                        title="Volunteers per workshop and their minimum">
                                         👥 Workshops
@@ -160,10 +225,19 @@
                                        title="The meal options and the volunteers' choices">
                                         🍽 Meals
                                     </a>
-                                    <button type="button" class="inline-flex items-center gap-1 bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring focus:ring-blue-300"
+                                    <span class="text-gray-400" aria-hidden="true">→</span>
+                                    @if(volunteerWorkflow)
+                                        <button type="button" class="${emailButton}"
+                                                data-contact-event="${event.id()}" data-audience="VOLUNTEERS_CHECKED_IN" data-recipients="${volunteerSendings.checkedIn()}"
+                                                title="② On the day: the volunteers checked in">
+                                            <span class="${stepNumber}">②</span> ✉ Checked in <span class="${count}">${volunteerSendings.checkedIn()}</span>
+                                        </button>
+                                        <span class="text-gray-400" aria-hidden="true">→</span>
+                                    @endif
+                                    <button type="button" class="${emailButton}"
                                             data-contact-event="${event.id()}" data-audience="FEEDBACK" data-recipients="${feedbackCount}"
-                                            title="Ask the volunteers of the event for their feedback">
-                                        ✉ Feedback <span class="text-xs text-gray-500 bg-gray-100 rounded px-1.5">${feedbackCount}</span>
+                                            title="③ After the event: ask the volunteers of the event for their feedback">
+                                        <span class="${stepNumber}">③</span> ✉ Feedback <span class="${count}">${feedbackCount}</span>
                                     </button>
                                 </div>
                             </div>
@@ -413,6 +487,10 @@
             <textarea id="event-email-body" rows="12"
                       class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring focus:ring-blue-300"></textarea>
             <p class="text-xs text-gray-500 mt-1" id="event-email-hint"></p>
+            <label class="flex items-center gap-2 text-sm mt-2 cursor-pointer select-none" id="event-email-no-shows-row" hidden>
+                <input type="checkbox" id="event-email-no-shows" class="h-4 w-4 cursor-pointer" checked>
+                <span>Include the bookers registered but who never came (no check-in)</span>
+            </label>
             <label class="flex items-center gap-2 text-sm mt-2 cursor-pointer select-none" id="event-email-throttled-row">
                 <input type="checkbox" id="event-email-throttled" class="h-4 w-4 cursor-pointer">
                 <span>Send gradually (50 emails per minute at most), to stay under the limits of the email provider</span>
@@ -434,7 +512,10 @@
         function openEventEmail(options) {
             eventEmail = options;
             document.getElementById("event-email-title").textContent = options.title;
-            document.getElementById("event-email-recipients").textContent = options.recipientsText;
+            // ② « all bookers »: with or without the ones who registered and never came
+            document.getElementById("event-email-no-shows-row").hidden = !options.recipientsFor;
+            document.getElementById("event-email-no-shows").checked = true;
+            updateEventEmailRecipients();
             document.getElementById("event-email-subject").value = options.subject;
             document.getElementById("event-email-body").value = options.body;
             document.getElementById("event-email-hint").textContent = options.hint;
@@ -448,6 +529,13 @@
             modal.classList.add("flex");
             (options.subject ? document.getElementById("event-email-body") : document.getElementById("event-email-subject")).focus();
         }
+
+        function updateEventEmailRecipients() {
+            document.getElementById("event-email-recipients").textContent = eventEmail.recipientsFor
+                ? eventEmail.recipientsFor(document.getElementById("event-email-no-shows").checked)
+                : eventEmail.recipientsText;
+        }
+        document.getElementById("event-email-no-shows").addEventListener("change", updateEventEmailRecipients);
 
         function closeEventEmail() {
             const modal = document.getElementById("event-email-modal");
@@ -475,7 +563,12 @@
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(Object.assign(
-                        { subject: subject, body: body, throttled: document.getElementById("event-email-throttled").checked },
+                        {
+                            subject: subject,
+                            body: body,
+                            throttled: document.getElementById("event-email-throttled").checked,
+                            includeNoShows: document.getElementById("event-email-no-shows").checked,
+                        },
                         eventEmail.payload
                     )),
                 });
@@ -499,9 +592,58 @@
                 const audience = button.dataset.audience;
                 const recipients = Number(button.dataset.recipients);
                 const defaults = id => document.getElementById("email-default-" + eventId + "-" + audience + "-" + id).value;
+                // the sendings of the Bookers and Volunteers pages, on the active event
+                const WORKFLOW = {
+                    NEVER_SEATED: {
+                        title: "① Contact first the bookers who never got a seat",
+                        recipientsText: recipients + " parent(s) whose children never got a seat (always on a waiting list, or never registered), the ones who waited first. Send it before ②.",
+                        url: "/admin/bookers/contactNeverSeatedBookers",
+                    },
+                    PROMOTION: {
+                        title: "② Contact all bookers for the active event",
+                        recipientsFor: includeNoShows => (includeNoShows ? recipients : recipients - Number(button.dataset.noShows))
+                            + " parent(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first.",
+                        url: "/admin/bookers/contactAllBookers",
+                    },
+                    WITHOUT_CHILD: {
+                        title: "③ Contact the 🚸 bookers without child",
+                        recipientsText: recipients + " parent(s) who left their email since the previous event, but have no child registered to this event (not the blacklisted nor the 🔕 unsubscribed ones).",
+                        url: "/admin/bookers/sendNoParticipantReminderEmail",
+                    },
+                    LAST_REMINDER: {
+                        title: "⑤ Send the last reminder",
+                        recipientsText: recipients + " parent(s) with children registered to this event, with their list of children and their QR code. Send it the day before.",
+                        url: "/admin/bookers/sendReminderEmail",
+                    },
+                    VOLUNTEERS_ALL: {
+                        title: "① Contact all volunteers",
+                        recipientsText: recipients + " volunteer(s) with an email, each with their personal page (morning / afternoon, workshop, meal).",
+                        url: "/admin/volunteers/send-email",
+                        payload: { audience: "ALL" },
+                    },
+                    VOLUNTEERS_CHECKED_IN: {
+                        title: "② Contact the checked-in volunteers",
+                        recipientsText: recipients + " volunteer(s) checked in to this event.",
+                        url: "/admin/volunteers/send-email",
+                        payload: { audience: "CHECKED_IN" },
+                    },
+                };
+                if (WORKFLOW[audience]) {
+                    openEventEmail(Object.assign(
+                        {
+                            recipients: recipients,
+                            subject: defaults("subject"),
+                            body: defaults("body"),
+                            hint: "Ready to send. {firstName}, {link}... are replaced for each person; [Text]({link}) is a button. Default texts: Emails page.",
+                            payload: {},
+                        },
+                        WORKFLOW[audience]
+                    ));
+                    return;
+                }
                 if (audience === "FEEDBACK") {
                     openEventEmail({
-                        title: "Ask the volunteers for their feedback",
+                        title: "③ Ask the volunteers for their feedback",
                         recipientsText: recipients + " volunteer(s) coming or checked in, one email each (with a button to the feedback form).",
                         recipients: recipients,
                         subject: defaults("subject"),
@@ -514,7 +656,7 @@
                 }
                 if (audience === "ATTENDANCE") {
                     openEventEmail({
-                        title: "Ask the parents to confirm the presence",
+                        title: "④ Ask the parents to confirm the presence",
                         recipientsText: recipients + " parent(s) of seated children not confirmed yet, one email each (with a button to confirm). Send it 3 days before the event.",
                         recipients: recipients,
                         subject: defaults("subject"),
@@ -527,7 +669,7 @@
                 }
                 if (audience === "CHECKED_IN") {
                     openEventEmail({
-                        title: "Ask the parents for their feedback",
+                        title: "⑥ Ask the parents for their feedback",
                         recipientsText: recipients + " parent(s) of children who came (checked in), blacklisted ones excluded, one email each (with a button to the feedback form).",
                         recipients: recipients,
                         subject: defaults("subject"),

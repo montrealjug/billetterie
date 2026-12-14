@@ -171,33 +171,8 @@ public class BookersController {
         model.addAttribute("withoutChildEmails", withoutChildEmails);
         // one ⚠️ per alert reported by a volunteer and not handled yet
         model.addAttribute("openAlerts", participantNoteService.openAlertsByBooker());
-        // the emails of the sending popups, with the active event's values (the parent's ones are set when sending)
-        var eventVariables = EmailModel.Email.eventVariables(activeEvent.orElse(null));
-        model.addAttribute(
-            "reminderTexts",
-            emailTemplateService.effective(EmailType.LAST_REMINDER).withVariables(eventVariables)
-        );
-        model.addAttribute(
-            "noParticipantTexts",
-            emailTemplateService.effective(EmailType.NO_PARTICIPANT_REMINDER).withVariables(eventVariables)
-        );
-        model.addAttribute(
-            "promotionTexts",
-            emailTemplateService.effective(EmailType.BOOKER_PROMOTION).withVariables(eventVariables)
-        );
-        // « contact all bookers »: everyone but the blacklisted, with or without the ones who never came
-        var allEvents = StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
-        var promotionRecipients = promotionRecipients(true);
-        model.addAttribute("promotionCount", promotionRecipients.size());
-        model.addAttribute(
-            "promotionNoShowCount",
-            promotionRecipients
-                .stream()
-                .filter(booker -> isNoShow(withParticipants(booker, allEvents)))
-                .count()
-        );
-        // contacted first when an event opens: the bookers whose children never got a seat
-        model.addAttribute("neverSeatedCount", neverSeatedRecipients().size());
+        // the sendings to the parents, in the order of the workflow (the same numbers as on the Events page)
+        model.addAttribute("sendings", parentSendings(activeEvent));
         model.addAttribute("throttlePerMinute", emailService.throttlePerMinute());
 
         return "bookers-list";
@@ -371,10 +346,8 @@ public class BookersController {
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("count", 0));
         }
         var baseUrl = retrieveBaseUrl(request);
-        var emails = recentBookersWithoutParticipants(activeEvent.get())
+        var emails = withoutChildRecipients(activeEvent.get())
             .stream()
-            // unsubscribed from the announcements
-            .filter(booker -> !booker.isUnsubscribed())
             .map(booker -> EmailModel.Email.noParticipantReminder(booker, activeEvent.get(), baseUrl))
             .toList();
         send(emails, EmailType.NO_PARTICIPANT_REMINDER, emailRequest);
@@ -453,6 +426,63 @@ public class BookersController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * The sendings to the parents for the active event, in the order of the workflow, with their number of recipients
+     * and their default texts (the event's values filled in): ① the bookers who never got a seat, ② everyone, ③ the
+     * bookers without child, ⑤ the last reminder. ④ (confirm the presence) and ⑥ (feedback) are sent from each event.
+     * Shown on the Bookers page and on the active event of the Events page.
+     */
+    public record ParentSendings(
+        int neverSeated,
+        int promotion,
+        long promotionNoShows,
+        int withoutChild,
+        long lastReminder,
+        EmailTexts neverSeatedTexts,
+        EmailTexts promotionTexts,
+        EmailTexts withoutChildTexts,
+        EmailTexts lastReminderTexts
+    ) {}
+
+    @Transactional(readOnly = true)
+    public ParentSendings parentSendings(Optional<Event> activeEvent) {
+        var eventVariables = EmailModel.Email.eventVariables(activeEvent.orElse(null));
+        var promotionTexts = emailTemplateService.effective(EmailType.BOOKER_PROMOTION).withVariables(eventVariables);
+        var events = StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
+        var promotionRecipients = promotionRecipients(true);
+        return new ParentSendings(
+            neverSeatedRecipients().size(),
+            promotionRecipients.size(),
+            promotionRecipients
+                .stream()
+                .filter(booker -> isNoShow(withParticipants(booker, events)))
+                .count(),
+            activeEvent.map(this::withoutChildRecipients).orElse(List.of()).size(),
+            // the bookers with children registered to the active event, seated or waiting (see `sendReminderEmail`)
+            activeEvent
+                .stream()
+                .flatMap(event -> event.getActivities().stream())
+                .flatMap(activity -> activity.getParticipants().stream())
+                .map(registration -> registration.getParticipant().getBooker().getEmail())
+                .distinct()
+                .count(),
+            // the same email as « contact all bookers »
+            promotionTexts,
+            promotionTexts,
+            emailTemplateService.effective(EmailType.NO_PARTICIPANT_REMINDER).withVariables(eventVariables),
+            emailTemplateService.effective(EmailType.LAST_REMINDER).withVariables(eventVariables)
+        );
+    }
+
+    // ③ the bookers without child registered to the active event (see `recentBookersWithoutParticipants`), but the
+    // unsubscribed ones
+    List<Booker> withoutChildRecipients(Event activeEvent) {
+        return recentBookersWithoutParticipants(activeEvent)
+            .stream()
+            .filter(booker -> !booker.isUnsubscribed())
+            .toList();
     }
 
     // the newest bookers first (the oldest ones were created before the creation time existed: last)

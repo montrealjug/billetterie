@@ -46,8 +46,11 @@ class BookersControllerTest {
 
     // see `src/test/resources/application.yml`
     static final String SESSION_COOKIE = "BILLETTERIE_SESSION";
-    // `EmailService.sendEmail` is `@Async`: the emails are sent after the HTTP response
-    static final long EMAIL_TIMEOUT_MS = 1000;
+    // `EmailService.sendEmail` is `@Async`: the emails are sent after the HTTP response; a maximum (the verification
+    // stops as soon as the emails are there), long enough for a shared database with many bookers
+    static final long EMAIL_TIMEOUT_MS = 10_000;
+    // how long to wait before saying that no email was sent (`after` always waits this long)
+    static final long NO_EMAIL_WAIT_MS = 1000;
 
     @LocalServerPort
     int port;
@@ -254,6 +257,39 @@ class BookersControllerTest {
     }
 
     @Test
+    void the_active_event_shows_every_sending_in_the_order_of_the_workflow() {
+        getOrCreateActiveEvent();
+        var board = given().spec(adminSession()).get("/admin/events").then().statusCode(200).extract().asString();
+        // from left to right: ① to ⑥, then the messages at any time; the volunteers: ① to ③
+        var parents = board.substring(board.indexOf("data-parent-workflow"));
+        assertThat(parents).containsSubsequence(
+            "data-audience=\"NEVER_SEATED\"",
+            "data-audience=\"PROMOTION\"",
+            "data-audience=\"WITHOUT_CHILD\"",
+            "data-audience=\"ATTENDANCE\"",
+            "data-audience=\"LAST_REMINDER\"",
+            "data-audience=\"CHECKED_IN\"",
+            "Anytime:",
+            "data-audience=\"PARTICIPANTS\"",
+            "data-audience=\"WAITING_LIST\""
+        );
+        var volunteers = board.substring(board.indexOf("data-volunteer-workflow"));
+        assertThat(volunteers).containsSubsequence(
+            "data-audience=\"VOLUNTEERS_ALL\"",
+            "👥 Workshops",
+            "data-audience=\"VOLUNTEERS_CHECKED_IN\"",
+            "data-audience=\"FEEDBACK\""
+        );
+        // the Bookers page: the same numbers, in the same order
+        assertThat(bookersPage("activeEventOnly=false")).containsSubsequence(
+            "① Contact first the bookers who never got a seat",
+            "② Contact all bookers",
+            "③ Contact the 🚸 bookers without child",
+            "⑤ Send the last reminder"
+        );
+    }
+
+    @Test
     void an_unsubscribed_booker_gets_no_announcement_and_can_subscribe_again() {
         getOrCreateActiveEvent();
         var booker = confirm(createBooker("unsubscribing@test.org", Instant.now()));
@@ -377,7 +413,7 @@ class BookersControllerTest {
 
         deleteParticipant(activity, waiting);
 
-        verify(emailService, after(EMAIL_TIMEOUT_MS).never()).sendEmail(any());
+        verify(emailService, after(NO_EMAIL_WAIT_MS).never()).sendEmail(any());
         assertThat(participantRepository.findById(waiting.getId())).isPresent();
         assertThat(bookersPage("activeEventOnly=true")).doesNotContain("waiting-booker@test.org");
     }
@@ -408,7 +444,7 @@ class BookersControllerTest {
             .delete("/admin/activities/" + otherActivity.getId() + "/participants/" + participant.getId())
             .then()
             .statusCode(HttpStatus.NOT_FOUND.value());
-        verify(emailService, after(EMAIL_TIMEOUT_MS).never()).sendEmail(any());
+        verify(emailService, after(NO_EMAIL_WAIT_MS).never()).sendEmail(any());
     }
 
     private void deleteParticipant(Activity activity, Participant participant) {

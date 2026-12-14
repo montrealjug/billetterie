@@ -15,15 +15,11 @@
 @param java.util.Set<String> withoutChildEmails = java.util.Set.of()
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
 @param java.util.Set<String> unsubscribedEmails = java.util.Set.of()
-@param int neverSeatedCount = 0
 <%-- number of open alerts (reported by the volunteers) of each booker: one ⚠️ each --%>
 @param java.util.Map<String, Long> openAlerts = java.util.Map.of()
 <%-- the emails of the sending popups (subject and body), with the active event's values --%>
-@param org.montrealjug.billetterie.email.EmailTexts reminderTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
-@param org.montrealjug.billetterie.email.EmailTexts noParticipantTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
-@param org.montrealjug.billetterie.email.EmailTexts promotionTexts = org.montrealjug.billetterie.email.EmailTexts.NONE
-@param int promotionCount = 0
-@param long promotionNoShowCount = 0
+<%-- the sendings to the parents for the active event, numbered as on the Events page (④ and ⑥ are sent from the event) --%>
+@param org.montrealjug.billetterie.ui.BookersController.ParentSendings sendings
 @param int throttlePerMinute = 50
 
 @template.layouts.admin_layout(title = "Booker List",content = @`
@@ -65,22 +61,26 @@
                    class="bg-green-500 text-white font-medium px-3 py-1.5 rounded hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
                     Add booker
                 </a>
-                <button type="button" onclick="openBookersEmail('neverSeated')" data-never-seated-count="${neverSeatedCount}"
-                   title="To send before contacting all bookers: the bookers whose children never got a seat (always on a waiting list, or never registered)"
-                   class="bg-orange-700 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-800 focus:outline-none focus:ring focus:ring-orange-300">
-                    ① Contact first the bookers who never got a seat (${neverSeatedCount})
+                <%-- in the order of the workflow, from left to right (④ Confirm and ⑥ Feedback: on the event, Events page) --%>
+                <button type="button" onclick="openBookersEmail('neverSeated')" data-never-seated-count="${sendings.neverSeated()}"
+                   title="① When the registrations open, before ②: the bookers whose children never got a seat (always on a waiting list, or never registered)"
+                   class="bg-orange-500 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
+                    ① Contact first the bookers who never got a seat (${sendings.neverSeated()})
                 </button>
                 <button type="button" onclick="openBookersEmail('promotion')"
+                   title="② Right after ①: every booker with a confirmed email"
                    class="bg-orange-500 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
-                    Contact all bookers for the active event
-                </button>
-                <button type="button" onclick="openBookersEmail('participants')"
-                   class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
-                    Send reminder to all bookers for active event
+                    ② Contact all bookers for the active event (${sendings.promotion()})
                 </button>
                 <button type="button" onclick="openBookersEmail('noParticipants')"
+                   title="③ About a week later: the bookers who left their email but registered no child"
                    class="bg-amber-500 text-white font-medium px-3 py-1.5 rounded hover:bg-amber-600 focus:outline-none focus:ring focus:ring-amber-300">
-                    ✉ Contact the 🚸 bookers without child (${withoutChildEmails.size()})
+                    ③ Contact the 🚸 bookers without child (${sendings.withoutChild()})
+                </button>
+                <button type="button" onclick="openBookersEmail('participants')"
+                   title="⑤ The day before (after ④ Confirm, on the Events page): the list of children and the QR code"
+                   class="bg-red-500 text-white font-medium px-3 py-1.5 rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300">
+                    ⑤ Send the last reminder (${sendings.lastReminder()})
                 </button>
             </div>
           </div>
@@ -180,13 +180,14 @@
 
 @template.layouts.volunteer_note_script()
 <%-- the emails sent from this page (see openBookersEmail) --%>
-<div hidden id="bookers-email-data" data-promotion-count="${promotionCount}" data-promotion-no-show-count="${promotionNoShowCount}"></div>
-<textarea hidden id="bookers-email-default-promotion-subject">${promotionTexts.subject()}</textarea>
-<textarea hidden id="bookers-email-default-promotion-body">${promotionTexts.body()}</textarea>
-<textarea hidden id="bookers-email-default-participants-subject">${reminderTexts.subject()}</textarea>
-<textarea hidden id="bookers-email-default-participants-body">${reminderTexts.body()}</textarea>
-<textarea hidden id="bookers-email-default-noParticipants-subject">${noParticipantTexts.subject()}</textarea>
-<textarea hidden id="bookers-email-default-noParticipants-body">${noParticipantTexts.body()}</textarea>
+<div hidden id="bookers-email-data" data-promotion-count="${sendings.promotion()}" data-promotion-no-show-count="${sendings.promotionNoShows()}"
+     data-without-child-count="${sendings.withoutChild()}" data-last-reminder-count="${sendings.lastReminder()}"></div>
+<textarea hidden id="bookers-email-default-promotion-subject">${sendings.promotionTexts().subject()}</textarea>
+<textarea hidden id="bookers-email-default-promotion-body">${sendings.promotionTexts().body()}</textarea>
+<textarea hidden id="bookers-email-default-participants-subject">${sendings.lastReminderTexts().subject()}</textarea>
+<textarea hidden id="bookers-email-default-participants-body">${sendings.lastReminderTexts().body()}</textarea>
+<textarea hidden id="bookers-email-default-noParticipants-subject">${sendings.withoutChildTexts().subject()}</textarea>
+<textarea hidden id="bookers-email-default-noParticipants-body">${sendings.withoutChildTexts().body()}</textarea>
 <div id="bookers-email-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-2">
     <div class="bg-white rounded shadow-lg w-full max-w-2xl max-h-[92vh] overflow-y-auto p-4 space-y-3">
         <h2 class="text-lg font-semibold text-gray-800" id="bookers-email-title"></h2>
@@ -304,31 +305,32 @@
     // the emails sent from this page: shown (and editable) before sending, as the ones of the Events page
     const BOOKER_EMAILS = {
         promotion: {
-            title: "Contact all bookers for the active event",
+            title: "② Contact all bookers for the active event",
             recipients: includeNoShows => (includeNoShows ? PROMOTION_COUNT : PROMOTION_COUNT - PROMOTION_NO_SHOW_COUNT)
                 + " booker(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first",
             url: "/admin/bookers/contactAllBookers",
             withNoShows: true,
         },
         neverSeated: {
-            title: "Contact first the bookers who never got a seat",
+            title: "① Contact first the bookers who never got a seat",
             recipients: () => document.querySelector("[data-never-seated-count]").dataset.neverSeatedCount
                 + " booker(s) whose children never got a seat (always on a waiting list, or never registered); the ones who waited on a list first."
-                + " Not the blacklisted, the 🔕 unsubscribed nor the unconfirmed emails. Send it before « Contact all bookers »",
+                + " Not the blacklisted, the 🔕 unsubscribed nor the unconfirmed emails. Send it before ②",
             url: "/admin/bookers/contactNeverSeatedBookers",
             withNoShows: false,
             // the same email as « Contact all bookers »
             texts: "promotion",
         },
         participants: {
-            title: "Send the last reminder",
-            recipients: () => "The bookers with children registered to the active event (with their list of children and their QR code)",
+            title: "⑤ Send the last reminder",
+            recipients: () => document.getElementById("bookers-email-data").dataset.lastReminderCount
+                + " booker(s) with children registered to the active event (with their list of children and their QR code). Send it the day before",
             url: "/admin/bookers/sendReminderEmail",
             withNoShows: false,
         },
         noParticipants: {
-            title: "Contact the bookers without child",
-            recipients: () => "The 🚸 bookers: they left their email since the previous event, but have no child registered to the active event (not the blacklisted nor the 🔕 unsubscribed ones)",
+            title: "③ Contact the 🚸 bookers without child",
+            recipients: () => document.getElementById("bookers-email-data").dataset.withoutChildCount + " 🚸 booker(s): they left their email since the previous event, but have no child registered to the active event (not the blacklisted nor the 🔕 unsubscribed ones)",
             url: "/admin/bookers/sendNoParticipantReminderEmail",
             withNoShows: false,
         },

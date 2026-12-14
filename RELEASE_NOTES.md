@@ -54,6 +54,12 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 
 ### Events board (admins)
 
+- **The emails in the order of the workflow**: on the active event, the sendings to the parents are numbered from
+  left to right in the order they are sent (all by hand): **① Never got a seat → ② All bookers → ③ 🚸 Without child
+  → ④ Confirm (3 days before) → ⑤ Last reminder with the QR code (the day before) → ⑥ Feedback (after)**, each with
+  its number of recipients, then « Anytime: » Participants and Waiting list. The volunteers: **① All volunteers →
+  👥 Workshops → 🍽 Meals → ② Checked in → ③ Feedback**. The Bookers and Volunteers pages keep the same numbers and
+  order; ①②③⑤ and the volunteers' ①② are on the active event only, for the admins.
 - **⚙ Defaults** (next to + Create Event): the **default workshops** every new event gets, on its date (box
   « Add the default workshops » of Create Event, checked). Each one has a **Français / English** tab (title and
   description), a time, seats, a waiting list, a workshop type and an **image** (https address). « Start from the

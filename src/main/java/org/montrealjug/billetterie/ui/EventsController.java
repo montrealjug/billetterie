@@ -9,8 +9,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailModel.EmailType;
 import org.montrealjug.billetterie.email.EmailTemplateService;
+import org.montrealjug.billetterie.email.EmailTexts;
 import org.montrealjug.billetterie.entity.Activity;
 import org.montrealjug.billetterie.entity.Booker;
 import org.montrealjug.billetterie.entity.Event;
@@ -20,6 +22,7 @@ import org.montrealjug.billetterie.exception.RedirectableNotFoundException;
 import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
+import org.montrealjug.billetterie.security.CurrentUser;
 import org.montrealjug.billetterie.service.BookerFeedbackService;
 import org.montrealjug.billetterie.service.DefaultWorkshopService;
 import org.montrealjug.billetterie.service.ParticipantNoteService;
@@ -43,6 +46,7 @@ public class EventsController {
     private final BookerRepository bookerRepository;
     private final BookerFeedbackService bookerFeedbackService;
     private final DefaultWorkshopService defaultWorkshopService;
+    private final BookersController bookersController;
 
     public EventsController(
         EventRepository eventRepository,
@@ -52,9 +56,11 @@ public class EventsController {
         VolunteerService volunteerService,
         BookerRepository bookerRepository,
         BookerFeedbackService bookerFeedbackService,
-        DefaultWorkshopService defaultWorkshopService
+        DefaultWorkshopService defaultWorkshopService,
+        BookersController bookersController
     ) {
         this.defaultWorkshopService = defaultWorkshopService;
+        this.bookersController = bookersController;
         this.bookerRepository = bookerRepository;
         this.bookerFeedbackService = bookerFeedbackService;
         this.eventRepository = eventRepository;
@@ -81,8 +87,27 @@ public class EventsController {
         model.addAttribute("participantsTexts", emailTemplateService.effective(EmailType.BOOKER_PARTICIPANTS));
         model.addAttribute("waitingListTexts", emailTemplateService.effective(EmailType.BOOKER_WAITING_LIST));
         model.addAttribute("translationsToCheck", translationsToCheck(events));
+        // the active event shows every sending of the workflow, in its order (the admins only: the parents and the
+        // volunteers are theirs)
+        if (CurrentUser.isAdmin()) {
+            var activeEvent = events.stream().filter(Event::isActive).findFirst();
+            model.addAttribute("parentSendings", bookersController.parentSendings(activeEvent));
+            var eventVariables = Email.eventVariables(activeEvent.orElse(null));
+            model.addAttribute(
+                "volunteerSendings",
+                new VolunteerSendings(
+                    volunteerService.recipients(VolunteerService.Audience.ALL).size(),
+                    volunteerService.recipients(VolunteerService.Audience.CHECKED_IN).size(),
+                    emailTemplateService.effective(EmailType.VOLUNTEER_ALL).withVariables(eventVariables),
+                    emailTemplateService.effective(EmailType.VOLUNTEER_CHECKED_IN).withVariables(eventVariables)
+                )
+            );
+        }
         return "events-list";
     }
+
+    /** The sendings to the volunteers of the active event (see the Volunteers page): everyone, then the checked in. */
+    public record VolunteerSendings(int all, int checkedIn, EmailTexts allTexts, EmailTexts checkedInTexts) {}
 
     /** A text split automatically in French and English (see `LanguageSplit`): its name and its edit form. */
     public record TranslationToCheck(String label, String link) {}
