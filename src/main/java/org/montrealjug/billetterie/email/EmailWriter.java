@@ -47,20 +47,19 @@ class EmailWriter {
             blocks.put("qrCode", qrCodeBlock(email.qrCode().isPresent()));
         }
         var body = EmailBody.render(email.bodyOverride().orElse(texts.body()), variables, blocks);
-        var params = Map.<String, Object>of(
-            "subject",
-            subject,
-            "heading",
-            heading == null || heading.isBlank() ? subject : heading,
-            "body",
-            body
-        );
+        var unsubscribeLink = email.unsubscribeLink();
+        var params = new java.util.HashMap<String, Object>();
+        params.put("subject", subject);
+        params.put("heading", heading == null || heading.isBlank() ? subject : heading);
+        params.put("body", body);
+        params.put("unsubscribeLink", unsubscribeLink.orElse(null));
         return new EmailToSend(
             email.to(),
             subject,
             writeTemplate(PLAIN_TEMPLATE, params),
             writeTemplate(HTML_TEMPLATE, params),
-            email.attachment()
+            email.attachment(),
+            unsubscribeLink
         );
     }
 

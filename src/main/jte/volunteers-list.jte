@@ -90,15 +90,18 @@
                 <p class="text-sm text-gray-500 px-2 py-3">${pendingReceiptsOnly ? "No receipt to review or reimburse." : "No volunteer yet: add the first one."}</p>
             @endif
             <p class="text-sm text-gray-500 hidden px-2 py-2" id="volunteer-search-empty">No volunteer matches this search.</p>
-            !{var firstOther = rows.stream().filter(r -> !r.isInActiveEvent()).findFirst().orElse(null); }
-            @for(VolunteerRow row : rows)
+            @for(var loopRow : gg.jte.support.ForSupport.of(rows))
+                !{var row = loopRow.get(); }
                 !{var volunteer = row.volunteer(); }
-                <%-- the volunteers of the active event come first: a title for each part --%>
-                @if(activeEvent != null && row == rows.getFirst() && row.isInActiveEvent())
-                    <p class="px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-green-700" data-volunteer-part>✓ In ${activeEvent.getTitle()}</p>
-                @endif
-                @if(activeEvent != null && row == firstOther && rows.getFirst().isInActiveEvent())
-                    <p class="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500" data-volunteer-part>Other volunteers</p>
+                <%-- with an active event: the ones who accepted, then no answer, then not coming; a title for each part --%>
+                @if(activeEvent != null && (loopRow.isFirst() || rows.get(loopRow.getIndex() - 1).part() != row.part()))
+                    @if(row.part() == 0)
+                        <p class="px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-green-700" data-volunteer-part>✓ Coming to ${activeEvent.getTitle()}</p>
+                    @elseif(row.part() == 1)
+                        <p class="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500" data-volunteer-part>? No answer yet</p>
+                    @else
+                        <p class="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-red-700" data-volunteer-part>✗ Not coming</p>
+                    @endif
                 @endif
                 <div class="grid grid-cols-1 md:grid-cols-[16rem_minmax(0,1fr)_auto] gap-x-4 gap-y-1 items-start px-2 py-1.5 border-b border-gray-200 hover:bg-gray-50"
                      data-volunteer="${volunteer.getFirstName()} ${volunteer.getLastName()} ${volunteer.getEmail()}">

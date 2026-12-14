@@ -115,6 +115,12 @@ public class BookersController {
             .filter(Booker::isBlacklisted)
             .map(Booker::getEmail)
             .collect(Collectors.toSet());
+        // unsubscribed from the announcements (link at the bottom of the emails)
+        var unsubscribedEmails = bookers
+            .stream()
+            .filter(Booker::isUnsubscribed)
+            .map(Booker::getEmail)
+            .collect(Collectors.toSet());
         List<Event> events = activeEventOnly
             ? activeEvent.stream().toList()
             : StreamSupport.stream(eventRepository.findAll().spliterator(), false).toList();
@@ -160,6 +166,7 @@ public class BookersController {
         model.addAttribute("noShowOnly", noShowOnly);
         model.addAttribute("blacklistedOnly", blacklistedOnly);
         model.addAttribute("blacklistedEmails", blacklistedEmails);
+        model.addAttribute("unsubscribedEmails", unsubscribedEmails);
         model.addAttribute("withoutChildOnly", withoutChildOnly);
         model.addAttribute("withoutChildEmails", withoutChildEmails);
         // one ⚠️ per alert reported by a volunteer and not handled yet
@@ -189,6 +196,8 @@ public class BookersController {
                 .filter(booker -> isNoShow(withParticipants(booker, allEvents)))
                 .count()
         );
+        // contacted first when an event opens: the bookers whose children never got a seat
+        model.addAttribute("neverSeatedCount", neverSeatedRecipients().size());
         model.addAttribute("throttlePerMinute", emailService.throttlePerMinute());
 
         return "bookers-list";
@@ -364,6 +373,8 @@ public class BookersController {
         var baseUrl = retrieveBaseUrl(request);
         var emails = recentBookersWithoutParticipants(activeEvent.get())
             .stream()
+            // unsubscribed from the announcements
+            .filter(booker -> !booker.isUnsubscribed())
             .map(booker -> EmailModel.Email.noParticipantReminder(booker, activeEvent.get(), baseUrl))
             .toList();
         send(emails, EmailType.NO_PARTICIPANT_REMINDER, emailRequest);
@@ -383,14 +394,44 @@ public class BookersController {
         if (activeEvent.isEmpty()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "There is no active event"));
         }
+        return sendPromotion(
+            promotionRecipients(!Boolean.FALSE.equals(emailRequest.includeNoShows())),
+            activeEvent.get(),
+            emailRequest,
+            request
+        );
+    }
+
+    // the bookers whose children never got a seat: contacted first, before everyone else (same email as above)
+    @PostMapping("/contactNeverSeatedBookers")
+    public ResponseEntity<Map<String, Object>> contactNeverSeatedBookers(
+        @RequestBody BulkEmailRequest emailRequest,
+        HttpServletRequest request
+    ) {
+        if (isBlank(emailRequest.subject()) || isBlank(emailRequest.body())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Subject and message are required"));
+        }
+        var activeEvent = eventRepository.findByActiveIsTrue();
+        if (activeEvent.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "There is no active event"));
+        }
+        return sendPromotion(neverSeatedRecipients(), activeEvent.get(), emailRequest, request);
+    }
+
+    private ResponseEntity<Map<String, Object>> sendPromotion(
+        List<Booker> recipients,
+        Event activeEvent,
+        BulkEmailRequest emailRequest,
+        HttpServletRequest request
+    ) {
         var baseUrl = retrieveBaseUrl(request);
-        var emails = promotionRecipients(!Boolean.FALSE.equals(emailRequest.includeNoShows()))
+        var emails = recipients
             .stream()
             .map(booker ->
                 EmailModel.Email.bookerMessage(
                     EmailType.BOOKER_PROMOTION,
                     booker,
-                    activeEvent.get(),
+                    activeEvent,
                     emailRequest.subject(),
                     emailRequest.body(),
                     baseUrl
@@ -420,8 +461,8 @@ public class BookersController {
         Comparator.nullsLast(Comparator.reverseOrder())
     );
 
-    // the bookers to promote the active event to: never the blacklisted ones, nor the addresses never confirmed (anyone
-    // can type someone else's address); the ones who never came, if asked. The ones without child registered to the
+    // the bookers to promote the active event to: never the blacklisted ones, nor the unsubscribed ones, nor the
+    // addresses never confirmed (anyone can type someone else's address); the ones who never came, if asked. The ones without child registered to the
     // active event come first (they are the ones waiting for a seat), then the newest
     @Transactional(readOnly = true)
     List<Booker> promotionRecipients(boolean includeNoShows) {
@@ -435,12 +476,42 @@ public class BookersController {
             .collect(Collectors.toSet());
         return StreamSupport.stream(bookerRepository.findAll().spliterator(), false)
             .filter(booker -> !booker.isBlacklisted())
+            .filter(booker -> !booker.isUnsubscribed())
             .filter(booker -> booker.getValidationTime() != null)
             .filter(booker -> includeNoShows || !isNoShow(withParticipants(booker, events)))
             .sorted(
                 Comparator.comparing((Booker booker) -> !withoutChild.contains(booker.getEmail())).thenComparing(
                     NEWEST_FIRST
                 )
+            )
+            .toList();
+    }
+
+    // the bookers to promote the active event to (see `promotionRecipients`) whose children never got a seat: always on
+    // a waiting list, or never registered to a workshop. A child checked in counts as a seat (a waiting child may get
+    // one on the day), and so does a seat to the active event. The ones who waited on a list first, then the newest
+    @Transactional(readOnly = true)
+    List<Booker> neverSeatedRecipients() {
+        var seated = new java.util.HashSet<String>();
+        var waited = new java.util.HashSet<String>();
+        for (var event : eventRepository.findAll()) {
+            for (var activity : event.getActivities()) {
+                var nonWaiting = activity.getNonWaitingParticipants();
+                for (var registration : activity.getParticipants()) {
+                    var email = registration.getParticipant().getBooker().getEmail();
+                    if (nonWaiting.contains(registration) || registration.getCheckInTime() != null) {
+                        seated.add(email);
+                    } else {
+                        waited.add(email);
+                    }
+                }
+            }
+        }
+        return promotionRecipients(true)
+            .stream()
+            .filter(booker -> !seated.contains(booker.getEmail()))
+            .sorted(
+                Comparator.comparing((Booker booker) -> !waited.contains(booker.getEmail())).thenComparing(NEWEST_FIRST)
             )
             .toList();
     }

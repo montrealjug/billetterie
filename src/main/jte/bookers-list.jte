@@ -14,6 +14,8 @@
 @param boolean withoutChildOnly = false
 @param java.util.Set<String> withoutChildEmails = java.util.Set.of()
 @param java.util.Set<String> blacklistedEmails = java.util.Set.of()
+@param java.util.Set<String> unsubscribedEmails = java.util.Set.of()
+@param int neverSeatedCount = 0
 <%-- number of open alerts (reported by the volunteers) of each booker: one ⚠️ each --%>
 @param java.util.Map<String, Long> openAlerts = java.util.Map.of()
 <%-- the emails of the sending popups (subject and body), with the active event's values --%>
@@ -63,6 +65,11 @@
                    class="bg-green-500 text-white font-medium px-3 py-1.5 rounded hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
                     Add booker
                 </a>
+                <button type="button" onclick="openBookersEmail('neverSeated')" data-never-seated-count="${neverSeatedCount}"
+                   title="To send before contacting all bookers: the bookers whose children never got a seat (always on a waiting list, or never registered)"
+                   class="bg-orange-700 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-800 focus:outline-none focus:ring focus:ring-orange-300">
+                    ① Contact first the bookers who never got a seat (${neverSeatedCount})
+                </button>
                 <button type="button" onclick="openBookersEmail('promotion')"
                    class="bg-orange-500 text-white font-medium px-3 py-1.5 rounded hover:bg-orange-600 focus:outline-none focus:ring focus:ring-orange-300">
                     Contact all bookers for the active event
@@ -107,6 +114,9 @@
                     !{var alerts = openAlerts.getOrDefault(booker.email(), 0L); }
                     <p class="text-sm font-medium truncate">
                         @if(blacklisted)<span title="Blacklisted: can't register children">⚫</span> @endif${booker.firstName() + " " + booker.lastName()}
+                        @if(unsubscribedEmails.contains(booker.email()))
+                            <span class="ml-1" title="Unsubscribed from the announcements (they still receive the emails about their children's registrations)">🔕</span>
+                        @endif
                         @if(withoutChildEmails.contains(booker.email()))
                             <%-- left their email for the active event, but no child registered to it --%>
                             <span class="ml-1 px-1.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold"
@@ -296,9 +306,19 @@
         promotion: {
             title: "Contact all bookers for the active event",
             recipients: includeNoShows => (includeNoShows ? PROMOTION_COUNT : PROMOTION_COUNT - PROMOTION_NO_SHOW_COUNT)
-                + " booker(s): everyone with a confirmed email, but the blacklisted ones; the 🚸 bookers without child first",
+                + " booker(s): everyone with a confirmed email, but the blacklisted and the 🔕 unsubscribed ones; the 🚸 bookers without child first",
             url: "/admin/bookers/contactAllBookers",
             withNoShows: true,
+        },
+        neverSeated: {
+            title: "Contact first the bookers who never got a seat",
+            recipients: () => document.querySelector("[data-never-seated-count]").dataset.neverSeatedCount
+                + " booker(s) whose children never got a seat (always on a waiting list, or never registered); the ones who waited on a list first."
+                + " Not the blacklisted, the 🔕 unsubscribed nor the unconfirmed emails. Send it before « Contact all bookers »",
+            url: "/admin/bookers/contactNeverSeatedBookers",
+            withNoShows: false,
+            // the same email as « Contact all bookers »
+            texts: "promotion",
         },
         participants: {
             title: "Send the last reminder",
@@ -308,7 +328,7 @@
         },
         noParticipants: {
             title: "Contact the bookers without child",
-            recipients: () => "The 🚸 bookers: they left their email since the previous event, but have no child registered to the active event (not the blacklisted ones)",
+            recipients: () => "The 🚸 bookers: they left their email since the previous event, but have no child registered to the active event (not the blacklisted nor the 🔕 unsubscribed ones)",
             url: "/admin/bookers/sendNoParticipantReminderEmail",
             withNoShows: false,
         },
@@ -321,8 +341,9 @@
     function openBookersEmail(key) {
         currentBookersEmail = { key, ...BOOKER_EMAILS[key] };
         document.getElementById("bookers-email-title").textContent = currentBookersEmail.title;
-        document.getElementById("bookers-email-subject").value = document.getElementById("bookers-email-default-" + key + "-subject").value;
-        document.getElementById("bookers-email-body").value = document.getElementById("bookers-email-default-" + key + "-body").value;
+        const texts = currentBookersEmail.texts || key;
+        document.getElementById("bookers-email-subject").value = document.getElementById("bookers-email-default-" + texts + "-subject").value;
+        document.getElementById("bookers-email-body").value = document.getElementById("bookers-email-default-" + texts + "-body").value;
         document.getElementById("bookers-email-no-shows-row").hidden = !currentBookersEmail.withNoShows;
         document.getElementById("bookers-email-no-shows").checked = true;
         document.getElementById("bookers-email-throttled").checked = false;

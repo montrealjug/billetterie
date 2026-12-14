@@ -91,6 +91,20 @@ public class VolunteerSpaceController {
         return "event-volunteers";
     }
 
+    // « Ma participation »: the signed-in volunteer answers on their personal page (the morning and/or the afternoon,
+    // their workshop, their meal), the one of the link of their emails
+    @GetMapping("/participation")
+    @Transactional(readOnly = true)
+    public String participation(Principal principal) {
+        return (
+            currentVolunteer(principal)
+                .map(Volunteer::getEmailSignature)
+                .map(signature -> "redirect:/volunteers/" + signature)
+                // an admin: the answers of the volunteers are in the Volunteers page
+                .orElse("redirect:/admin/volunteers")
+        );
+    }
+
     static boolean canCheckIn(Principal principal) {
         return (
             RoleBasedSuccessHandler.hasRole(principal, ADMIN_ROLE) ||

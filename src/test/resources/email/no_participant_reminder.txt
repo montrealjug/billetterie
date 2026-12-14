@@ -18,3 +18,6 @@ You no longer want to receive our emails, or you registered with another address
 Delete my address : https://billetterie.test/bookings/signature/delete
 
 The Devoxx4Kids Québec team
+
+---
+Se désabonner / Unsubscribe : https://billetterie.test/unsubscribe/signature

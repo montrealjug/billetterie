@@ -227,6 +227,19 @@ public class EmailModel {
             return Optional.empty();
         }
 
+        // the link at the bottom of the email (and in its `List-Unsubscribe` header) to stop receiving the
+        // announcements: in the emails to the parents
+        default Optional<String> unsubscribeLink() {
+            return Optional.empty();
+        }
+
+        static Optional<String> unsubscribeLinkOf(Booker booker, String baseUrl) {
+            if (baseUrl == null || booker.getEmailSignature() == null) {
+                return Optional.empty();
+            }
+            return Optional.of(baseUrl + "/unsubscribe/" + booker.getEmailSignature());
+        }
+
         // only the event's variables: lets a sending popup show the real values, the personal ones are kept
         static Map<String, String> eventVariables(Event event) {
             if (event == null) {
@@ -530,6 +543,11 @@ public class EmailModel {
         }
 
         @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
+        }
+
+        @Override
         public Map<String, String> variables() {
             return Email.bookerVariables(booker, null, registrationLink());
         }
@@ -554,6 +572,11 @@ public class EmailModel {
         @Override
         public InternetAddress to() {
             return Email.fromBooker(booker);
+        }
+
+        @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
         }
 
         @Override
@@ -591,6 +614,11 @@ public class EmailModel {
         }
 
         @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
+        }
+
+        @Override
         public Map<String, String> variables() {
             var variables = Email.bookerVariables(booker, event, registrationLink());
             variables.put("participant", Email.childLine(participant, false));
@@ -622,6 +650,11 @@ public class EmailModel {
         }
 
         @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
+        }
+
+        @Override
         public Map<String, String> variables() {
             return Email.bookerVariables(booker, null, registrationLink());
         }
@@ -649,6 +682,11 @@ public class EmailModel {
         }
 
         @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
+        }
+
+        @Override
         public Map<String, String> variables() {
             return Email.bookerVariables(booker, event, registrationLink());
         }
@@ -673,6 +711,11 @@ public class EmailModel {
         @Override
         public InternetAddress to() {
             return Email.fromBooker(booker);
+        }
+
+        @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
         }
 
         @Override
@@ -775,6 +818,11 @@ public class EmailModel {
         @Override
         public InternetAddress to() {
             return Email.fromBooker(booker);
+        }
+
+        @Override
+        public Optional<String> unsubscribeLink() {
+            return Email.unsubscribeLinkOf(booker, baseUrl);
         }
 
         // the feedback form or the presence confirmation of the event, else the booker's page to manage their
@@ -891,6 +939,17 @@ public class EmailModel {
         String subject,
         String plainText,
         String html,
-        Optional<Attachment> attachment
-    ) {}
+        Optional<Attachment> attachment,
+        Optional<String> unsubscribeLink
+    ) {
+        EmailToSend(
+            InternetAddress to,
+            String subject,
+            String plainText,
+            String html,
+            Optional<Attachment> attachment
+        ) {
+            this(to, subject, plainText, html, attachment, Optional.empty());
+        }
+    }
 }

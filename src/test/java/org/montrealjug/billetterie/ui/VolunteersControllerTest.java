@@ -124,22 +124,22 @@ class VolunteersControllerTest {
     }
 
     @Test
-    void the_volunteers_of_the_active_event_come_first_then_the_others() {
+    void the_volunteers_who_accepted_come_first_then_the_ones_without_answer_then_the_ones_who_declined() {
         var event = activeEvent();
-        // alphabetically « Aaron » would be first: not in the event, he comes after « Zoé »
-        var notComing = volunteerService.save(
-            null,
-            VolunteerForm.of("Aaron", "Aaa-Order", "order-not-coming@test.org")
-        );
-        createdVolunteerEmails.add("order-not-coming@test.org");
+        // alphabetically « Aaron » would be first: he said no, he comes last
+        var declined = volunteerService.save(null, VolunteerForm.of("Aaron", "Aaa-Order", "order-declined@test.org"));
+        createdVolunteerEmails.add("order-declined@test.org");
+        volunteerService.answer(declined, event, false);
+        volunteerService.save(null, VolunteerForm.of("Bob", "Bbb-Order", "order-no-answer@test.org"));
+        createdVolunteerEmails.add("order-no-answer@test.org");
         var coming = volunteerService.save(null, VolunteerForm.of("Zoé", "Zzz-Order", "order-coming@test.org"));
         createdVolunteerEmails.add("order-coming@test.org");
         volunteerService.answer(coming, event, true);
 
         var page = adminPage("/admin/volunteers");
-        assertThat(page.indexOf("order-coming@test.org")).isLessThan(page.indexOf("order-not-coming@test.org"));
-        assertThat(page).contains("Other volunteers");
-        assertThat(notComing.getId()).isNotNull();
+        assertThat(page.indexOf("order-coming@test.org")).isLessThan(page.indexOf("order-no-answer@test.org"));
+        assertThat(page.indexOf("order-no-answer@test.org")).isLessThan(page.indexOf("order-declined@test.org"));
+        assertThat(page).contains("No answer yet").contains("Not coming");
     }
 
     @Test

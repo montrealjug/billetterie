@@ -230,6 +230,79 @@ class VolunteerSpaceTest {
     }
 
     @Test
+    void a_signed_in_volunteer_chooses_their_workshop_on_their_participation_page() {
+        var event = activeEvent();
+        var lego = createActivity(event, 12);
+        lego.setWorkshopType(WorkshopType.LEGO_SPIKE);
+        activityRepository.save(lego);
+        var volunteer = createVolunteer("choosing-volunteer", "choosing-volunteer@test.org");
+        var link = "/volunteers/" + volunteer.getEmailSignature();
+
+        // « Ma participation » of the volunteer space: their personal page
+        given()
+            .spec(signIn(volunteer.getUsername(), PASSWORD))
+            .redirects()
+            .follow(false)
+            .get("/admin/volunteer-space/participation")
+            .then()
+            .statusCode(302)
+            .header("Location", org.hamcrest.Matchers.endsWith(link));
+
+        // the morning only, then the workshop
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("attending", true)
+            .formParam("morning", true)
+            .post(link + "/participation")
+            .then()
+            .statusCode(302);
+        assertThat(given().get(link).then().statusCode(200).extract().asString())
+            .contains("data-workshop-choice")
+            .contains("value=\"LEGO_SPIKE\"");
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("workshopType", "LEGO_SPIKE")
+            .post(link + "/workshop")
+            .then()
+            .statusCode(302);
+        var participation = volunteerService.findParticipation(volunteer, event).orElseThrow();
+        assertThat(participation.getWorkshopType()).isEqualTo(WorkshopType.LEGO_SPIKE);
+        assertThat(participation.isComingFor(true)).isTrue();
+        assertThat(participation.isComingFor(false)).isFalse();
+
+        // wherever the team needs them
+        given()
+            .redirects()
+            .follow(false)
+            .formParam("workshopType", "")
+            .post(link + "/workshop")
+            .then()
+            .statusCode(302);
+        assertThat(volunteerService.findParticipation(volunteer, event).orElseThrow().getWorkshopType()).isNull();
+
+        // a workshop that is not in the event
+        var types = volunteerService
+            .workshopChoices(event)
+            .stream()
+            .map(VolunteerService.WorkshopChoice::type)
+            .toList();
+        java.util.Arrays.stream(WorkshopType.values())
+            .filter(type -> !types.contains(type))
+            .findFirst()
+            .ifPresent(missing ->
+                given()
+                    .redirects()
+                    .follow(false)
+                    .formParam("workshopType", missing.name())
+                    .post(link + "/workshop")
+                    .then()
+                    .statusCode(400)
+            );
+    }
+
+    @Test
     void a_note_about_a_child_not_registered_to_the_event_is_refused() {
         activeEvent();
         var volunteer = createVolunteer("careful-volunteer", "careful-volunteer@test.org", VolunteerRole.WORKSHOP_LEAD);

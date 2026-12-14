@@ -28,6 +28,10 @@ public class Booker {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean blacklisted;
 
+    // set by the booker with the link at the bottom of the emails: no more announcements of the next events
+    // (the emails about their children's registrations are still sent); null: subscribed
+    private Instant unsubscribeTime;
+
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "booker")
     private Set<Participant> participants = new HashSet<>();
 
@@ -77,6 +81,18 @@ public class Booker {
 
     public void setBlacklisted(boolean blacklisted) {
         this.blacklisted = blacklisted;
+    }
+
+    public Instant getUnsubscribeTime() {
+        return unsubscribeTime;
+    }
+
+    public void setUnsubscribeTime(Instant unsubscribeTime) {
+        this.unsubscribeTime = unsubscribeTime;
+    }
+
+    public boolean isUnsubscribed() {
+        return unsubscribeTime != null;
     }
 
     public Instant getValidationTime() {

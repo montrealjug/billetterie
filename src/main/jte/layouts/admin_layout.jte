@@ -58,7 +58,7 @@
             @if(headerActions != null && !volunteerSpace && canManageEvents)
                 <li>${headerActions}</li>
             @endif
-            <%-- short labels: the 7 entries must fit on one line on desktop; a volunteer only has their space --%>
+            <%-- short labels: the entries must fit on one line on desktop; a volunteer only has their space --%>
             <%-- the sections of the user's role: an organizer has the events and their space, an admin everything --%>
             @for(var entry : isAdmin && !volunteerSpace
                     ? java.util.List.of(
@@ -71,9 +71,11 @@
                     ? java.util.List.of(
                         java.util.List.of("/admin/events", "Events"),
                         java.util.List.of("/admin/volunteer-space", "Event of the day"),
+                        java.util.List.of("/admin/volunteer-space/participation", "Ma participation"),
                         java.util.List.of("/admin/volunteer-space/expenses", "Notes de frais"))
                     : java.util.List.of(
                         java.util.List.of("/admin/volunteer-space", "Event of the day"),
+                        java.util.List.of("/admin/volunteer-space/participation", "Ma participation"),
                         java.util.List.of("/admin/volunteer-space/expenses", "Notes de frais")))
                 <li>
                     <a class="inline-block shadow-2xs font-semibold text-sm md:text-base px-2 py-1 md:px-3 md:py-2 rounded-md border-2 border-white hover:bg-white hover:text-d4k-orange"

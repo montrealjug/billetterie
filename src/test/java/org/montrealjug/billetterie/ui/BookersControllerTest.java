@@ -222,6 +222,68 @@ class BookersControllerTest {
         );
     }
 
+    @Test
+    void the_bookers_whose_children_never_got_a_seat_are_contacted_first() {
+        getOrCreateActiveEvent();
+        // one seat: the first child gets it, the second one waits
+        var pastActivity = createActivity(createPastEvent(LocalDate.now().minusDays(30)), 1);
+        register(confirm(createBooker("seat-got-one@test.org", Instant.now())), pastActivity, null);
+        register(confirm(createBooker("seat-waited@test.org", Instant.now().minusSeconds(60))), pastActivity, null);
+        // waiting, but checked in on the day: they got a seat
+        register(
+            confirm(createBooker("seat-waited-came@test.org", Instant.now())),
+            pastActivity,
+            Instant.now().minusSeconds(3600)
+        );
+        // never registered a child, the newest
+        confirm(createBooker("seat-never-tried@test.org", Instant.now()));
+
+        // the ones who waited on a list first, then the newest
+        assertThat(testBookers(bookersController.neverSeatedRecipients())).containsExactly(
+            "seat-waited@test.org",
+            "seat-never-tried@test.org"
+        );
+        assertThat(bookersPage("activeEventOnly=false")).contains("Contact first the bookers who never got a seat");
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", "Hi", "body", " "))
+            .post("/admin/bookers/contactNeverSeatedBookers")
+            .then()
+            .statusCode(400);
+    }
+
+    @Test
+    void an_unsubscribed_booker_gets_no_announcement_and_can_subscribe_again() {
+        getOrCreateActiveEvent();
+        var booker = confirm(createBooker("unsubscribing@test.org", Instant.now()));
+        var link = "/unsubscribe/" + booker.getEmailSignature();
+
+        // the link of the email only shows a confirmation (mail scanners open the links)
+        assertThat(given().get(link).then().statusCode(200).extract().asString()).contains("unsubscribing@test.org");
+        assertThat(bookerRepository.findById(booker.getEmail()).orElseThrow().isUnsubscribed()).isFalse();
+
+        assertThat(given().post(link).then().statusCode(200).extract().asString()).contains("data-unsubscribed");
+        assertThat(bookerRepository.findById(booker.getEmail()).orElseThrow().isUnsubscribed()).isTrue();
+        assertThat(testBookers(bookersController.promotionRecipients(true))).doesNotContain("unsubscribing@test.org");
+        assertThat(testBookers(bookersController.neverSeatedRecipients())).doesNotContain("unsubscribing@test.org");
+        assertThat(bookersPage("activeEventOnly=false")).contains("🔕");
+
+        assertThat(
+            given()
+                .post(link + "/resubscribe")
+                .then()
+                .statusCode(200)
+                .extract()
+                .asString()
+        ).contains("data-resubscribed");
+        assertThat(testBookers(bookersController.promotionRecipients(true))).contains("unsubscribing@test.org");
+        // an unknown link
+        assertThat(
+            given().get("/unsubscribe/unknown-signature").then().statusCode(200).extract().asString()
+        ).doesNotContain("data-unsubscribed");
+    }
+
     private Booker confirm(Booker booker) {
         booker.setValidationTime(Instant.now());
         return bookerRepository.save(booker);

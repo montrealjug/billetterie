@@ -38,6 +38,10 @@ public class VolunteerPageController {
             event == null ? null : volunteerService.findParticipation(volunteer, event).orElse(null)
         );
         model.addAttribute("mealOptions", event == null ? java.util.List.of() : volunteerService.mealOptions(event));
+        model.addAttribute(
+            "workshopChoices",
+            event == null ? java.util.List.of() : volunteerService.workshopChoices(event)
+        );
         model.addAttribute("saved", Boolean.TRUE.equals(saved));
         model.addAttribute("noPeriod", Boolean.TRUE.equals(noPeriod));
         return "volunteer-page";
@@ -60,6 +64,24 @@ public class VolunteerPageController {
             .ifPresent(event ->
                 volunteerService.answer(volunteer, event, attending && morning, attending && afternoon)
             );
+        return "redirect:/volunteers/" + signature + "?saved=true";
+    }
+
+    // where the volunteer helps at the active event; empty: wherever the team needs them
+    @PostMapping("/workshop")
+    public String workshop(
+        @PathVariable String signature,
+        @RequestParam(required = false) org.montrealjug.billetterie.entity.WorkshopType workshopType
+    ) {
+        var volunteer = volunteer(signature);
+        try {
+            volunteerService
+                .activeEvent()
+                .ifPresent(event -> volunteerService.chooseWorkshop(volunteer, event, workshopType));
+        } catch (IllegalArgumentException e) {
+            // a workshop that is not in the event
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
         return "redirect:/volunteers/" + signature + "?saved=true";
     }
 

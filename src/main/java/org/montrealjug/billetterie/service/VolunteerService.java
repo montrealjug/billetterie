@@ -350,6 +350,59 @@ public class VolunteerService {
         return participationRepository.save(participation);
     }
 
+    // a workshop of an event a volunteer can choose: its type, its title in both languages and its ages (null: no limit)
+    public record WorkshopChoice(WorkshopType type, String title, String titleEn, Integer minAge, Integer maxAge) {
+        public String title(boolean english) {
+            return english && titleEn != null && !titleEn.isBlank() ? titleEn : title;
+        }
+    }
+
+    // the kinds of workshop of an event (the same in the morning and the afternoon), in the order of the types
+    @Transactional(readOnly = true)
+    public List<WorkshopChoice> workshopChoices(Event event) {
+        var choices = new java.util.EnumMap<WorkshopType, WorkshopChoice>(WorkshopType.class);
+        // the title of the first workshop (activities sorted by id) of each type
+        eventRepository
+            .findById(event.getId())
+            .stream()
+            .flatMap(found -> found.getActivities().stream())
+            .forEach(activity ->
+                activity
+                    .getEffectiveWorkshopType()
+                    .ifPresent(type ->
+                        choices.putIfAbsent(
+                            type,
+                            new WorkshopChoice(
+                                type,
+                                activity.getTitle(),
+                                activity.title(true),
+                                activity.getEffectiveMinAge(),
+                                activity.getEffectiveMaxAge()
+                            )
+                        )
+                    )
+            );
+        return List.copyOf(choices.values());
+    }
+
+    // the volunteer chooses where they help at this event (their personal page), among its workshops;
+    // null: wherever the team needs them (their default workshop)
+    @Transactional
+    public VolunteerParticipation chooseWorkshop(Volunteer volunteer, Event event, WorkshopType workshopType) {
+        if (
+            workshopType != null &&
+            workshopChoices(event)
+                .stream()
+                .noneMatch(choice -> choice.type() == workshopType)
+        ) {
+            throw new IllegalArgumentException("There is no such workshop at this event");
+        }
+        var participation = participation(volunteer, event);
+        participation.setWorkshopType(workshopType);
+        participation.setUpdateTime(Instant.now());
+        return participationRepository.save(participation);
+    }
+
     // an admin changes the role of a volunteer; their roles are read when they sign in, so their sessions end:
     // a removed right stops at once, a new one comes with their next sign in
     @Transactional

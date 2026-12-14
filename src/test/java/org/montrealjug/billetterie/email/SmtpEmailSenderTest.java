@@ -104,6 +104,34 @@ class SmtpEmailSenderTest {
     }
 
     @Test
+    void send_should_add_the_unsubscribe_headers_of_an_email_to_a_parent() throws Exception {
+        var link = "https://billetterie.test/unsubscribe/signature";
+        emailSender.send(
+            new EmailToSend(
+                TEST_DATA.to(),
+                TEST_DATA.subject(),
+                TEST_DATA.plainText(),
+                TEST_DATA.html(),
+                Optional.empty(),
+                Optional.of(link)
+            )
+        );
+
+        verify(mimeMessage).addHeader("List-Unsubscribe", "<" + link + ">");
+        verify(mimeMessage).addHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+    }
+
+    @Test
+    void send_should_not_add_unsubscribe_headers_without_link() throws Exception {
+        emailSender.send(TEST_DATA);
+
+        verify(mimeMessage, org.mockito.Mockito.never()).addHeader(
+            eq("List-Unsubscribe"),
+            org.mockito.ArgumentMatchers.anyString()
+        );
+    }
+
+    @Test
     void send_should_set_expected_subject() throws Exception {
         emailSender.send(TEST_DATA);
 

@@ -88,6 +88,11 @@ events board, email tools, data and print pages, and the sign in follows the OWA
   separator; a live preview on sample data (the real values of the active event, no `{placeholders}` left).
 - Every email popup has a **Delay sending** checkbox: at most 50 emails per minute, to stay under the limits of
   the free email plan.
+- **Unsubscribe**: every email to a parent ends with a « Se désabonner / Unsubscribe » link (and the
+  `List-Unsubscribe` headers, for the unsubscribe button of the email clients). The parent confirms on a page and can
+  subscribe again; they no longer receive the announcements (« Contact all bookers », « contact the bookers without
+  child » and « never got a seat ») but still get the emails about their children's registrations. A 🔕 marks them
+  in the Bookers page.
 
 ### Bookers (admins)
 
@@ -103,6 +108,9 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - **Contact all bookers for the active event**: a popup with a ready-made, editable promotion email, sent to
   every confirmed parent **except the blacklisted ones**, with or without the ones who registered and never came.
 - *Send reminder* and *Contact recent bookers* show the email in a popup before sending, like in Events.
+- **① Contact first the bookers who never got a seat**: the same promotion email, to send before « Contact all
+  bookers », to the parents whose children never had a seat (always on a waiting list, or never registered; a child
+  checked in counts as a seat); the ones who waited on a list first.
 
 ### Presence confirmation
 
@@ -143,6 +151,11 @@ events board, email tools, data and print pages, and the sign in follows the OWA
 - **Diet**: none, vegetarian, vegan, the main allergies and a note; edited by the admins or by the volunteer.
 - **Personal link** (no account needed): the volunteer says whether they come to the next event and chooses their
   meal. The **Meals** page sums the choices, grouped or by person.
+- On that page the volunteer who comes also chooses **their workshop** among the ones of the event (or « wherever
+  the team needs me »); an admin can still change it on the 👥 Volunteers page. The signed-in volunteers reach the
+  page from **« Ma participation »** in the header of their space.
+- The Volunteers page lists, with an active event, the ones who **accepted** first, then the ones who **did not
+  answer**, then the ones who said **no**, each part with its title.
 - **Default workshop** of a volunteer: chosen under their name on the Volunteers page, at any time (an active event
   or not). A new event uses it for every volunteer.
 - **👥 Volunteers** page of an event: the volunteers of each workshop against its minimum (5-7: 3, 8-10: 3,
@@ -230,6 +243,7 @@ sessions*):
   `email_template`: created by Hibernate at startup. A local database of a previous build may keep an unused
   `receipt_file` table and `intro` / `outro` columns: harmless.
 - The emails customized with a previous build of this branch (intro / outro texts) go back to their defaults.
+- New column `booker.unsubscribe_time` (null: subscribed), created by Hibernate at startup.
 - Set long random values for `ADMIN_PASSWORD` and `ACTUATOR_PASSWORD` in production.
 - The logout is now a `POST` (the *Logout* button of the header); an old `GET /admin/logout` bookmark no
   longer signs out.

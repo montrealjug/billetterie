@@ -10,6 +10,7 @@
 @param Event event = null
 @param VolunteerParticipation participation = null
 @param List<MealOption> mealOptions
+@param List<org.montrealjug.billetterie.service.VolunteerService.WorkshopChoice> workshopChoices = List.of()
 @param boolean saved = false
 <%-- « I'm coming » sent without a period --%>
 @param boolean noPeriod = false
@@ -98,7 +99,35 @@
             </script>
         </section>
 
-        <%-- 2. meal choice, for the volunteers who come --%>
+        <%-- 2. the workshop where they help, for the volunteers who come --%>
+        @if(Boolean.TRUE.equals(attending) && !workshopChoices.isEmpty())
+            !{var chosenWorkshop = participation.getWorkshopType(); }
+            <section class="mt-6" data-workshop-choice>
+                <h3 class="text-lg font-semibold mb-2">${I18n.t("volunteer.workshop")}</h3>
+                <form method="POST" action="${base}/workshop" class="space-y-2">
+                    @for(var choice : workshopChoices)
+                        <label class="flex items-center gap-2 p-2 border border-gray-300 rounded-md cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="workshopType" value="${choice.type().name()}"
+                                   checked="${chosenWorkshop == choice.type()}">
+                            <span>${choice.title(I18n.isEnglish())}
+                                @if(choice.minAge() != null && choice.maxAge() != null)
+                                    <span class="text-sm text-gray-500">(${I18n.t("workshop.ages", choice.minAge().toString(), choice.maxAge().toString())})</span>
+                                @endif
+                            </span>
+                        </label>
+                    @endfor
+                    <label class="flex items-center gap-2 p-2 border border-gray-300 rounded-md cursor-pointer hover:bg-gray-50">
+                        <input type="radio" name="workshopType" value="" checked="${chosenWorkshop == null}">
+                        <span>${I18n.t("volunteer.workshopAny")}</span>
+                    </label>
+                    <button type="submit" class="bg-blue-600 text-white font-medium px-4 py-2 rounded-md hover:bg-blue-700">
+                        ${I18n.t("volunteer.confirmChoice")}
+                    </button>
+                </form>
+            </section>
+        @endif
+
+        <%-- 3. meal choice, for the volunteers who come --%>
         @if(Boolean.TRUE.equals(attending))
             <section class="mt-6">
                 <h3 class="text-lg font-semibold mb-2">${I18n.t("volunteer.meal")}</h3>
@@ -129,7 +158,7 @@
         @endif
     @endif
 
-    <%-- 3. dietary needs, kept for every event --%>
+    <%-- 4. dietary needs, kept for every event --%>
     <section class="mt-8 border-t border-gray-200 pt-4">
         <h3 class="text-lg font-semibold mb-2">${I18n.t("volunteer.diet")}</h3>
         <form method="POST" action="${base}/diet" class="space-y-4">

@@ -69,6 +69,14 @@ public class VolunteersController {
         public boolean isInActiveEvent() {
             return participation != null && participation.isComing();
         }
+
+        // the part of the list, with an active event: 0 coming (or checked in), 1 no answer yet, 2 not coming
+        public int part() {
+            if (isInActiveEvent()) {
+                return 0;
+            }
+            return Boolean.FALSE.equals(attending()) ? 2 : 1;
+        }
     }
 
     @GetMapping("")
@@ -93,9 +101,9 @@ public class VolunteersController {
                     counts.getOrDefault(volunteer.getId(), 0L)
                 )
             )
-            // the volunteers of the active event first (coming or checked in), then the others; each part in the
-            // alphabetical order of the list (last name, first name)
-            .sorted(java.util.Comparator.comparing((VolunteerRow row) -> !row.isInActiveEvent()))
+            // the volunteers who accepted the active event first (coming or checked in), then the ones who did not
+            // answer, then the ones who said no; each part in the alphabetical order of the list (last name, first name)
+            .sorted(java.util.Comparator.comparingInt(VolunteerRow::part))
             .toList();
         model.addAttribute("rows", rows);
         model.addAttribute("receiptsToHandle", receiptsToHandle);

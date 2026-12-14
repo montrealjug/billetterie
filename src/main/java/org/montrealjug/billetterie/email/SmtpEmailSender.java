@@ -35,6 +35,11 @@ class SmtpEmailSender implements EmailSender {
         helper.setReplyTo(this.replyTo);
         helper.setSubject(email.subject());
         helper.setText(email.plainText(), email.html());
+        // the unsubscribe button of the email clients (one click: a POST on the same link, see `UnsubscribeController`)
+        if (email.unsubscribeLink().isPresent()) {
+            msg.addHeader("List-Unsubscribe", "<" + email.unsubscribeLink().get() + ">");
+            msg.addHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+        }
         if (email.attachment().isPresent()) {
             var attachment = email.attachment().get();
             // the QR code is also shown in the email (`{qrCode}` block)

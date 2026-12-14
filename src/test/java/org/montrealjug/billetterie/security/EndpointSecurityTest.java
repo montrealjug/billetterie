@@ -62,6 +62,12 @@ class EndpointSecurityTest {
         "POST /volunteers/{signature}/participation",
         "POST /volunteers/{signature}/meal",
         "POST /volunteers/{signature}/diet",
+        "POST /volunteers/{signature}/workshop",
+        // the link at the bottom of the emails to the parents (and the one-click unsubscribe of the email clients),
+        // authorized by the signed personal link
+        "GET /unsubscribe/{signature}",
+        "POST /unsubscribe/{signature}",
+        "POST /unsubscribe/{signature}/resubscribe",
         "GET /volunteer-account/{token}",
         "POST /volunteer-account/{token}",
         "GET /admin/login",
