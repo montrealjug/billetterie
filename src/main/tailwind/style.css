@@ -3,6 +3,55 @@
 @theme {
   --color-d4k-orange: #f0690a;
 }
+/* event and workshop descriptions (markdown rendered as html): readable for the parents */
+@layer components {
+  .event-description p {
+    @apply mb-3;
+  }
+  .event-description p:last-child {
+    @apply mb-0;
+  }
+  .event-description ul {
+    @apply list-disc mb-3;
+  }
+  .event-description a {
+    @apply text-d4k-orange underline;
+  }
+  .event-description h1, .event-description h2, .event-description h3 {
+    @apply font-bold mt-2 mb-1;
+  }
+  /* the important words: bold, darker */
+  .event-description strong {
+    @apply font-bold text-gray-900;
+  }
+  /* the description of the event: section titles with an orange line, rules as numbered cards */
+  #event-description h3 {
+    @apply text-lg text-d4k-orange border-b-2 border-orange-200 pb-1 mt-6 mb-3;
+  }
+  #event-description ol {
+    @apply list-none grid gap-3 my-4 ml-0 pl-0;
+    counter-reset: rule;
+  }
+  #event-description ol > li {
+    @apply relative ml-0 rounded-lg border border-orange-200 bg-orange-50 py-3 pr-3 pl-14;
+    counter-increment: rule;
+  }
+  #event-description ol > li::before {
+    @apply absolute left-3 top-3 flex items-center justify-center size-8 rounded-full bg-d4k-orange text-white font-bold;
+    content: counter(rule);
+  }
+  #event-description ol > li > p {
+    @apply mb-0;
+  }
+}
+/* the "Français / English" workshop titles: the part of the selected tab only (both without tabs) */
+html[data-show-lang="fr"] [data-lang="en"],
+html[data-show-lang="en"] [data-lang="fr"] {
+  display: none;
+}
+html:not([data-show-lang]) [data-lang="en"]::before {
+  content: " / ";
+}
 @layer base {
   ol{
     @apply list-decimal mt-2;

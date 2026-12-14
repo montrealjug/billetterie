@@ -2,12 +2,10 @@
 package org.montrealjug.billetterie.security;
 
 import static io.restassured.RestAssured.given;
-import static io.restassured.matcher.RestAssuredMatchers.detailedCookie;
-import static org.hamcrest.Matchers.lessThan;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import java.util.Date;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,85 +46,172 @@ public class SecurityTest {
     @Test
     void admin_credentials_should_be_set_by_admin_properties_with_expected_redirects() {
         // login success -> `/admin/events`
+        var success = TestSessions.postLogin(adminProperties.adminUsername(), adminProperties.adminPassword());
+        assertThat(success.statusCode()).isEqualTo(302);
+        assertThat(success.header("Location")).isEqualTo("http://localhost:" + port + "/admin/events");
+        // login failed -> back to the sign in page, with a message
+        var failure = TestSessions.postLogin(adminProperties.adminUsername(), "not-expected-password");
+        assertThat(failure.statusCode()).isEqualTo(302);
+        assertThat(failure.header("Location")).isEqualTo("http://localhost:" + port + "/admin/login?error");
+        // which shows the error (the page is public, whatever its parameters)
         given()
-            .contentType(ContentType.URLENC)
+            .get("/admin/login?error")
+            .then()
+            .statusCode(200)
+            .body(org.hamcrest.Matchers.containsString("Identifiant ou mot de passe incorrect"));
+    }
+
+    @Test
+    void the_sign_in_form_needs_the_csrf_token_of_the_session() {
+        var csrf = TestSessions.csrf(null);
+
+        // a sign in posted from another site (login CSRF) has no token
+        given()
+            .cookie(TestSessions.SESSION_COOKIE, csrf.session())
             .formParam("username", adminProperties.adminUsername())
             .formParam("password", adminProperties.adminPassword())
+            .redirects()
+            .follow(false)
             .post("/admin/login")
             .then()
-            .statusCode(302)
-            .header("Location", "http://localhost:" + port + "/admin/events");
-        // login failed -> to `/`
+            .statusCode(403);
+    }
+
+    @Test
+    void a_username_is_locked_after_too_many_failures_even_with_the_right_password() {
+        // the volunteers and the admin share the sign in form: a username that does not exist is locked too
+        var username = "brute-forced-" + System.nanoTime();
+        for (int i = 1; i < LoginAttemptService.MAX_FAILURES_PER_CLIENT; i++) {
+            assertThat(TestSessions.postLogin(username, "guess-" + i).header("Location")).endsWith(
+                "/admin/login?error"
+            );
+        }
+        assertThat(TestSessions.postLogin(username, "last-guess").header("Location")).endsWith("/admin/login?locked");
+        assertThat(TestSessions.postLogin(username, "any").header("Location")).endsWith("/admin/login?locked");
         given()
-            .contentType(ContentType.URLENC)
+            .get("/admin/login?locked")
+            .then()
+            .statusCode(200)
+            .body(org.hamcrest.Matchers.containsString("réessayez dans 15 minutes"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "/admin/bookers", "/admin/logout" })
+    void signing_in_should_go_back_to_the_page_asked_but_never_to_the_logout(String asked) {
+        var anonymous = TestSessions.csrf(null);
+        given()
+            .cookie(TestSessions.SESSION_COOKIE, anonymous.session())
+            .accept("text/html")
+            .redirects()
+            .follow(false)
+            .get(asked)
+            .then()
+            .statusCode(302);
+
+        var location = given()
+            .cookie(TestSessions.SESSION_COOKIE, anonymous.session())
             .formParam("username", adminProperties.adminUsername())
-            .formParam("password", "not-expected-password")
+            .formParam("password", adminProperties.adminPassword())
+            .formParam("_csrf", anonymous.token())
+            .redirects()
+            .follow(false)
             .post("/admin/login")
             .then()
             .statusCode(302)
-            .header("Location", "http://localhost:" + port + "/");
+            .extract()
+            .header("Location");
+
+        assertThat(location).startsWith(
+            "http://localhost:" + port + (asked.equals("/admin/logout") ? "/admin/events" : asked)
+        );
     }
 
     @Test
     void admin_session_cookie_should_be_secured_and_with_given_name() {
-        given()
-            .contentType(ContentType.URLENC)
+        var response = TestSessions.postLogin(adminProperties.adminUsername(), adminProperties.adminPassword());
+        var cookie = response.detailedCookie(adminProperties.sessionCookieName());
+
+        assertThat(response.statusCode()).isEqualTo(302);
+        assertThat(cookie.isSecured()).isTrue();
+        assertThat(cookie.isHttpOnly()).isTrue();
+        assertThat(cookie.getPath()).isEqualTo("/admin");
+        assertThat(cookie.getSameSite()).isEqualTo("Strict");
+    }
+
+    @Test
+    void signing_in_should_give_a_new_session_id() {
+        var anonymous = TestSessions.csrf(null);
+        var response = given()
+            .cookie(TestSessions.SESSION_COOKIE, anonymous.session())
             .formParam("username", adminProperties.adminUsername())
             .formParam("password", adminProperties.adminPassword())
+            .formParam("_csrf", anonymous.token())
+            .redirects()
+            .follow(false)
             .post("/admin/login")
             .then()
             .statusCode(302)
-            .cookie(
-                adminProperties.sessionCookieName(),
-                detailedCookie().secured(true).httpOnly(true).path("/admin").sameSite("Strict")
-            );
+            .extract();
+
+        // session fixation: the id known before signing in is worthless
+        assertThat(response.cookie(TestSessions.SESSION_COOKIE)).isNotBlank().isNotEqualTo(anonymous.session());
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "bookers", "events" })
     void admin_should_access_admin_page(String adminPage) {
-        var sessionCookie = given()
-            .contentType(ContentType.URLENC)
-            .formParam("username", adminProperties.adminUsername())
-            .formParam("password", adminProperties.adminPassword())
-            .post("/admin/login")
-            .then()
-            .extract()
-            .cookie(adminProperties.sessionCookieName());
-
         given()
-            .cookie(adminProperties.sessionCookieName(), sessionCookie)
+            .spec(TestSessions.admin())
             .get("http://localhost:" + port + "/admin/%s".formatted(adminPage))
             .then()
             .statusCode(200);
     }
 
     @Test
+    void the_pages_should_send_the_security_headers() {
+        for (var page : new String[] { "/", "/admin/login" }) {
+            given()
+                .get(page)
+                .then()
+                .statusCode(200)
+                .header("Content-Security-Policy", SecurityConfiguration.CONTENT_SECURITY_POLICY)
+                .header("X-Frame-Options", "SAMEORIGIN")
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Referrer-Policy", "same-origin")
+                .header("Strict-Transport-Security", org.hamcrest.Matchers.startsWith("max-age=31536000"))
+                .header("Permissions-Policy", org.hamcrest.Matchers.containsString("camera=()"));
+        }
+    }
+
+    @Test
     void logout_should_logout_and_redirect_to_index() {
-        // login
-        var sessionCookie = given()
-            .contentType(ContentType.URLENC)
-            .formParam("username", adminProperties.adminUsername())
-            .formParam("password", adminProperties.adminPassword())
-            .post("/admin/login")
-            .then()
-            .extract()
-            .cookie(adminProperties.sessionCookieName());
-        // logout
+        var session = TestSessions.admin();
+        // a link (GET) can't sign out
         given()
-            .cookie(adminProperties.sessionCookieName(), sessionCookie)
+            .spec(session)
             .redirects()
             .follow(false)
             .get("/admin/logout")
             .then()
+            .statusCode(org.hamcrest.Matchers.not(302));
+        given().spec(session).get("/admin/events").then().statusCode(200);
+        // logout, posted with the token
+        var logout = given()
+            .spec(session)
+            .redirects()
+            .follow(false)
+            .post("/admin/logout")
+            .then()
             .statusCode(302)
             .header("Location", "http://localhost:" + port + "/")
-            .cookie(
-                adminProperties.sessionCookieName(),
-                detailedCookie().path("/").expiryDate(lessThan(new Date())).value("")
-            );
-        // `/admin/events` -> `/admin/login`
+            .extract()
+            .detailedCookie(adminProperties.sessionCookieName());
+        assertThat(logout.getPath()).isEqualTo("/admin");
+        assertThat(logout.getValue()).isEmpty();
+        assertThat(logout.getExpiryDate()).isBefore(new Date());
+        // `/admin/events` -> `/admin/login`: the session is gone
         given()
+            .spec(session)
             .redirects()
             .follow(false)
             .get("/admin/events")
@@ -176,16 +261,8 @@ public class SecurityTest {
             .then()
             .statusCode(200);
         // 403 with admin credentials
-        var sessionCookie = given()
-            .contentType(ContentType.URLENC)
-            .formParam("username", adminProperties.adminUsername())
-            .formParam("password", adminProperties.adminPassword())
-            .post("/admin/login")
-            .then()
-            .extract()
-            .cookie(adminProperties.sessionCookieName());
         given()
-            .cookie(adminProperties.sessionCookieName(), sessionCookie)
+            .spec(TestSessions.admin())
             .get("http://localhost:" + port + "/actuator")
             .then()
             .statusCode(403);

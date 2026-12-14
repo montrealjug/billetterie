@@ -5,11 +5,11 @@ import static org.montrealjug.billetterie.ui.Utils.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import org.montrealjug.billetterie.email.EmailModel.Email;
 import org.montrealjug.billetterie.email.EmailService;
@@ -76,6 +76,10 @@ public class RegistrationController {
         return bookerRepository
             .findById(bookerCheck.email().toLowerCase().trim())
             .map(booker -> {
+                if (booker.isBlacklisted()) {
+                    // no link: they can't register anymore (same answer as for the others)
+                    return ResponseEntity.noContent().build();
+                }
                 var baseUrl = retrieveBaseUrl(request);
                 // someone is trying to use a known but not confirmed email
                 // send the email for confirmation again
@@ -123,7 +127,8 @@ public class RegistrationController {
     public record ParticipantSubmission(
         @NotBlank String firstName,
         @NotBlank String lastName,
-        @Min(2005) int yearOfBirth,
+        // checked by `registerParticipants`: a child (see `MAX_AGE`)
+        int yearOfBirth,
         @NotNull Long activityId,
         @NotBlank String bookerEmailSignature
     ) {
@@ -137,6 +142,13 @@ public class RegistrationController {
                 activityId
             );
         }
+    }
+
+    // a booker blacklisted by an admin can't register children anymore
+    private static ResponseEntity<String> registrationRefused() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+            "{\"message\":\"Registration is not possible, please contact Devoxx4Kids Québec\"}"
+        );
     }
 
     static boolean isAlreadyRegistered(Activity activity, Participant participant) {
@@ -164,6 +176,13 @@ public class RegistrationController {
             Booker booker = bookerRepository
                 .findByEmailSignature(participantSub.bookerEmailSignature())
                 .orElseThrow(() -> new EntityNotFoundException("Booker not found"));
+            if (booker.isBlacklisted()) {
+                return registrationRefused();
+            }
+            var refusal = refusal(eventId, booker, List.of(participantSub));
+            if (refusal != null) {
+                return ResponseEntity.badRequest().body(Map.of("message", refusal));
+            }
 
             Participant participant = booker
                 .getParticipants()
@@ -219,6 +238,15 @@ public class RegistrationController {
         }
     }
 
+    // the oldest child a parent can register, in years
+    public static final int MAX_AGE = 18;
+
+    // a field left empty: a message for the parent, not the technical one of the validation
+    @ExceptionHandler(org.springframework.web.method.annotation.HandlerMethodValidationException.class)
+    public ResponseEntity<Map<String, String>> invalidSubmission() {
+        return ResponseEntity.badRequest().body(Map.of("message", I18n.t("form.allFields")));
+    }
+
     @PostMapping("/events/{eventId}/registerParticipants")
     public ResponseEntity<?> registerParticipants(
         @PathVariable Long eventId,
@@ -235,14 +263,34 @@ public class RegistrationController {
         if (participantSubs.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"message\":\"No participants provided\"}");
         }
+        // a child: born in the last MAX_AGE years (the page has the same limits)
+        var thisYear = java.time.LocalDate.now(Event.ZONE).getYear();
+        if (
+            participantSubs.stream().anyMatch(p -> p.yearOfBirth() < thisYear - MAX_AGE || p.yearOfBirth() > thisYear)
+        ) {
+            return ResponseEntity.badRequest().body(
+                Map.of(
+                    "message",
+                    I18n.t("form.yearOfBirth", String.valueOf(thisYear - MAX_AGE), String.valueOf(thisYear))
+                )
+            );
+        }
 
         Booker booker = bookerRepository
             .findByEmailSignature(participantSubs.getFirst().bookerEmailSignature())
             .orElseThrow(() -> new EntityNotFoundException("Booker not found"));
+        if (booker.isBlacklisted()) {
+            return registrationRefused();
+        }
 
         Event event = eventRepository
             .findById(eventId)
             .orElseThrow(() -> new EntityNotFoundException("Event not found"));
+        // nothing saved when one child can not be registered
+        var refusal = refusal(eventId, booker, participantSubs);
+        if (refusal != null) {
+            return ResponseEntity.badRequest().body(Map.of("message", refusal));
+        }
         try {
             // Process each participant
             for (ParticipantSubmission participantSub : participantSubs) {
@@ -474,15 +522,9 @@ public class RegistrationController {
             var bookerParticipants = booker.getParticipants();
 
             // Create presentation event
-            PresentationEvent presentationEvent = new PresentationEvent(
-                event.getId(),
-                event.getTitle(),
-                markdownToHtml(event.getDescription()),
-                event.getDate(),
-                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants),
-                event.isActive(),
-                event.getImagePath(),
-                event.getLocation()
+            PresentationEvent presentationEvent = Utils.toPublicEvent(
+                event,
+                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants)
             );
 
             // Add attributes to model
@@ -495,15 +537,9 @@ public class RegistrationController {
             // or the Booker is missing, or there is no active Event, so we go to `index`
             if (event != null) {
                 // add the Event for index, if any
-                PresentationEvent presentationEvent = new PresentationEvent(
-                    event.getId(),
-                    event.getTitle(),
-                    event.getDescription(),
-                    event.getDate(),
-                    toPresentationActivities(event.getActivities()),
-                    event.isActive(),
-                    event.getImagePath(),
-                    event.getLocation()
+                PresentationEvent presentationEvent = Utils.toPublicEvent(
+                    event,
+                    toPresentationActivities(event.getActivities())
                 );
                 model.addAttribute("event", presentationEvent);
             }
@@ -561,11 +597,79 @@ public class RegistrationController {
         return "booker-delete";
     }
 
+    // the configured address of the site (`APP_BASE_URL`, see `BaseUrlFilter`), else the one of the request
     static String retrieveBaseUrl(HttpServletRequest request) {
+        if (request.getAttribute(BaseUrlFilter.ATTRIBUTE) instanceof String configured) {
+            return configured;
+        }
         String requestURL = request.getRequestURL().toString();
         String requestURI = request.getRequestURI();
 
         return requestURL.substring(0, requestURL.length() - requestURI.length()) + request.getContextPath();
+    }
+
+    /**
+     * Why these children can not be registered (in the language of the page), else null: a child is in the ages of
+     * its workshop (when the workshop has a type) and in one workshop only per event, waiting lists included.
+     */
+    String refusal(long eventId, Booker booker, List<ParticipantSubmission> submissions) {
+        var registered = activityParticipantRepository.findAllActivityParticipantByEventIdAndBookerEmail(
+            eventId,
+            booker.getEmail()
+        );
+        var english = I18n.isEnglish();
+        // the workshop of each child of the submissions, by child
+        var workshops = new java.util.LinkedHashMap<String, Activity>();
+        for (var submission : submissions) {
+            var activity = activityRepository.findById(submission.activityId()).orElse(null);
+            if (activity == null || activity.getEvent() == null || activity.getEvent().getId() != eventId) {
+                continue;
+            }
+            if (!activity.acceptsBornIn(submission.yearOfBirth())) {
+                return ageRefusal(activity, submission, english);
+            }
+            // the same child in another workshop: already registered, or in the same submission
+            var other = registered
+                .stream()
+                .filter(r -> isSameParticipant(r.getParticipant(), submission))
+                .map(ActivityParticipant::getActivity)
+                .filter(a -> a.getId() != activity.getId())
+                .findFirst()
+                .orElse(null);
+            var key =
+                (submission.firstName() + "|" + submission.lastName()).toLowerCase(java.util.Locale.ROOT) +
+                "|" +
+                submission.yearOfBirth();
+            var previous = workshops.putIfAbsent(key, activity);
+            if (other == null && previous != null && previous.getId() != activity.getId()) {
+                other = previous;
+            }
+            if (other != null) {
+                return I18n.t("form.oneWorkshop", submission.firstName(), other.title(english));
+            }
+        }
+        return null;
+    }
+
+    // « Léa will be 13 in 2026: “Robotics” is for children aged 8 to 10 » (strings: no « 2,026 »)
+    private static String ageRefusal(Activity activity, ParticipantSubmission submission, boolean english) {
+        var min = activity.getEffectiveMinAge();
+        var max = activity.getEffectiveMaxAge();
+        var key = min != null && max != null ? "form.ageRange" : min != null ? "form.ageMin" : "form.ageMax";
+        var ages =
+            min != null && max != null
+                ? new String[] { String.valueOf(min), String.valueOf(max) }
+                : new String[] { String.valueOf(min != null ? min : max) };
+        var args = new java.util.ArrayList<Object>(
+            List.of(
+                submission.firstName(),
+                String.valueOf(activity.ageInYearOfEvent(submission.yearOfBirth())),
+                String.valueOf(activity.getEvent().getDate().getYear()),
+                activity.title(english)
+            )
+        );
+        args.addAll(List.of(ages));
+        return I18n.t(key, args.toArray());
     }
 
     static boolean isSameParticipant(Participant p, ParticipantSubmission participantSub) {

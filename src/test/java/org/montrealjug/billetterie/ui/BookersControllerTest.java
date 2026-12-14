@@ -11,6 +11,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +34,7 @@ import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
 import org.montrealjug.billetterie.repository.ParticipantRepository;
+import org.montrealjug.billetterie.security.TestSessions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -44,14 +46,20 @@ class BookersControllerTest {
 
     // see `src/test/resources/application.yml`
     static final String SESSION_COOKIE = "BILLETTERIE_SESSION";
-    // `EmailService.sendEmail` is `@Async`: the emails are sent after the HTTP response
-    static final long EMAIL_TIMEOUT_MS = 1000;
+    // `EmailService.sendEmail` is `@Async`: the emails are sent after the HTTP response; a maximum (the verification
+    // stops as soon as the emails are there), long enough for a shared database with many bookers
+    static final long EMAIL_TIMEOUT_MS = 10_000;
+    // how long to wait before saying that no email was sent (`after` always waits this long)
+    static final long NO_EMAIL_WAIT_MS = 1000;
 
     @LocalServerPort
     int port;
 
     @Autowired
     BookerRepository bookerRepository;
+
+    @Autowired
+    BookersController bookersController;
 
     @Autowired
     EventRepository eventRepository;
@@ -103,7 +111,7 @@ class BookersControllerTest {
         register(registered, activity, null);
 
         var count = given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .contentType(ContentType.JSON)
             .when()
             .post("/admin/bookers/sendNoParticipantReminderEmail")
@@ -129,7 +137,9 @@ class BookersControllerTest {
 
     @Test
     void sendNoParticipantReminderEmail_should_require_admin_authentication() {
+        // an anonymous session with its CSRF token: the change is refused for the missing authentication
         given()
+            .spec(TestSessions.csrf(null).spec())
             .redirects()
             .follow(false)
             .when()
@@ -162,6 +172,239 @@ class BookersControllerTest {
     }
 
     @Test
+    void contactAllBookers_should_email_everyone_but_the_blacklisted_and_optionally_the_no_shows() {
+        getOrCreateActiveEvent();
+        var pastActivity = createActivity(createPastEvent(LocalDate.now().minusDays(30)));
+        confirm(createBooker("promo-booker@test.org", Instant.now()));
+        register(confirm(createBooker("promo-no-show@test.org", Instant.now())), pastActivity, null);
+        // never confirmed: maybe someone else's address
+        createBooker("promo-unconfirmed@test.org", Instant.now());
+        var blacklisted = confirm(createBooker("promo-blacklisted@test.org", Instant.now()));
+        blacklisted.setBlacklisted(true);
+        bookerRepository.save(blacklisted);
+        // the recipients (the shared database has many bookers: nothing is sent)
+        assertThat(testBookers(bookersController.promotionRecipients(true)))
+            .contains("promo-booker@test.org", "promo-no-show@test.org")
+            .doesNotContain("promo-blacklisted@test.org", "promo-unconfirmed@test.org");
+        assertThat(testBookers(bookersController.promotionRecipients(false)))
+            .contains("promo-booker@test.org")
+            .doesNotContain("promo-no-show@test.org", "promo-blacklisted@test.org");
+        // a subject and a message are required
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", " ", "body", "Hi"))
+            .post("/admin/bookers/contactAllBookers")
+            .then()
+            .statusCode(400);
+    }
+
+    @Test
+    void the_bookers_without_child_are_marked_filtered_and_contacted_first() {
+        var activeEvent = getOrCreateActiveEvent();
+        var activity = createActivity(activeEvent);
+        // the oldest one has a child; the newer one, none
+        var withChild = confirm(createBooker("marker-with-child@test.org", Instant.now().minusSeconds(60)));
+        register(withChild, activity, null);
+        confirm(createBooker("marker-without-child@test.org", Instant.now()));
+
+        // the newest first, with the 🚸 marker
+        var page = bookersPage("activeEventOnly=false");
+        assertThat(page.indexOf("marker-without-child@test.org")).isLessThan(
+            page.indexOf("marker-with-child@test.org")
+        );
+        assertThat(page).contains("🚸 No child");
+        // the filter: only them
+        assertThat(bookersPage("withoutChildOnly=true"))
+            .contains("marker-without-child@test.org")
+            .doesNotContain("marker-with-child@test.org");
+        // « contact all »: the ones without child first
+        assertThat(testBookers(bookersController.promotionRecipients(true))).containsSubsequence(
+            "marker-without-child@test.org",
+            "marker-with-child@test.org"
+        );
+    }
+
+    @Test
+    void the_bookers_whose_children_never_got_a_seat_are_contacted_first() {
+        getOrCreateActiveEvent();
+        // one seat: the first child gets it, the second one waits
+        var pastActivity = createActivity(createPastEvent(LocalDate.now().minusDays(30)), 1);
+        register(confirm(createBooker("seat-got-one@test.org", Instant.now())), pastActivity, null);
+        register(confirm(createBooker("seat-waited@test.org", Instant.now().minusSeconds(60))), pastActivity, null);
+        // waiting, but checked in on the day: they got a seat
+        register(
+            confirm(createBooker("seat-waited-came@test.org", Instant.now())),
+            pastActivity,
+            Instant.now().minusSeconds(3600)
+        );
+        // never registered a child, the newest
+        confirm(createBooker("seat-never-tried@test.org", Instant.now()));
+
+        // the ones who waited on a list first, then the newest
+        assertThat(testBookers(bookersController.neverSeatedRecipients())).containsExactly(
+            "seat-waited@test.org",
+            "seat-never-tried@test.org"
+        );
+        assertThat(bookersPage("activeEventOnly=false")).contains("Contact first the bookers who never got a seat");
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", "Hi", "body", " "))
+            .post("/admin/bookers/contactNeverSeatedBookers")
+            .then()
+            .statusCode(400);
+    }
+
+    @Test
+    void the_bookers_contacted_first_do_not_get_the_same_email_again_with_all_bookers() {
+        var activeEvent = getOrCreateActiveEvent();
+        confirm(createBooker("first-never-seated@test.org", Instant.now()));
+        var seated = confirm(createBooker("first-seated@test.org", Instant.now()));
+        register(seated, createActivity(createPastEvent(LocalDate.now().minusDays(30)), 5), null);
+
+        // ① not sent yet: ② includes everyone
+        assertThat(testBookers(promotionSent("contactAllBookers"))).contains(
+            "first-never-seated@test.org",
+            "first-seated@test.org"
+        );
+
+        // ①: once per booker for the event, remembered
+        assertThat(testBookers(promotionSent("contactNeverSeatedBookers"))).containsExactly(
+            "first-never-seated@test.org"
+        );
+        assertThat(
+            bookerRepository.findById("first-never-seated@test.org").orElseThrow().isContactedFirstFor(activeEvent)
+        ).isTrue();
+        assertThat(testBookers(promotionSent("contactNeverSeatedBookers"))).isEmpty();
+
+        // ②: everyone but the ones of ①
+        assertThat(testBookers(promotionSent("contactAllBookers")))
+            .contains("first-seated@test.org")
+            .doesNotContain("first-never-seated@test.org");
+        assertThat(bookersPage("activeEventOnly=false")).contains("② Contact all bookers for the active event, but ①");
+    }
+
+    // the promotion emails a sending of the Bookers page sends: their bookers
+    @SuppressWarnings("unchecked")
+    private List<Booker> promotionSent(String sending) {
+        org.mockito.Mockito.clearInvocations(emailService);
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", "Hi", "body", "Come!"))
+            .post("/admin/bookers/" + sending)
+            .then()
+            .statusCode(HttpStatus.CREATED.value());
+        var captor = ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(emailService, timeout(EMAIL_TIMEOUT_MS)).sendEmails(
+            captor.capture(),
+            any(),
+            org.mockito.ArgumentMatchers.anyBoolean()
+        );
+        var emails = (java.util.Collection<Email>) captor.getValue();
+        // the emails are sent in the background: all of them before the next sending (or the next test)
+        verify(emailService, timeout(EMAIL_TIMEOUT_MS).times(emails.size())).sendEmail(any(Email.class));
+        return emails
+            .stream()
+            .map(email -> bookerRepository.findById(email.to().getAddress()).orElseThrow())
+            .toList();
+    }
+
+    @Test
+    void the_active_event_shows_every_sending_in_the_order_of_the_workflow() {
+        getOrCreateActiveEvent();
+        var board = given().spec(adminSession()).get("/admin/events").then().statusCode(200).extract().asString();
+        // from left to right: ① to ⑥, then the messages at any time; the volunteers: ① to ③
+        var parents = board.substring(board.indexOf("data-parent-workflow"));
+        assertThat(parents).containsSubsequence(
+            "data-audience=\"NEVER_SEATED\"",
+            "data-audience=\"PROMOTION\"",
+            "data-audience=\"WITHOUT_CHILD\"",
+            "data-audience=\"ATTENDANCE\"",
+            "data-audience=\"LAST_REMINDER\"",
+            "data-audience=\"CHECKED_IN\"",
+            "Anytime:",
+            "data-audience=\"PARTICIPANTS\"",
+            "data-audience=\"WAITING_LIST\""
+        );
+        var volunteers = board.substring(board.indexOf("data-volunteer-workflow"));
+        assertThat(volunteers).containsSubsequence(
+            "data-audience=\"VOLUNTEERS_ALL\"",
+            "👥 Workshops",
+            "data-audience=\"VOLUNTEERS_CHECKED_IN\"",
+            "data-audience=\"FEEDBACK\""
+        );
+        // the Bookers page: the same numbers, in the same order
+        assertThat(bookersPage("activeEventOnly=false")).containsSubsequence(
+            "① Contact first the bookers who never got a seat",
+            "② Contact all bookers",
+            "③ Contact the 🚸 bookers without child",
+            "⑤ Send the last reminder"
+        );
+    }
+
+    @Test
+    void an_unsubscribed_booker_gets_no_announcement_and_can_subscribe_again() {
+        getOrCreateActiveEvent();
+        var booker = confirm(createBooker("unsubscribing@test.org", Instant.now()));
+        var link = "/unsubscribe/" + booker.getEmailSignature();
+
+        // the link of the email only shows a confirmation (mail scanners open the links)
+        assertThat(given().get(link).then().statusCode(200).extract().asString()).contains("unsubscribing@test.org");
+        assertThat(bookerRepository.findById(booker.getEmail()).orElseThrow().isUnsubscribed()).isFalse();
+
+        assertThat(given().post(link).then().statusCode(200).extract().asString()).contains("data-unsubscribed");
+        assertThat(bookerRepository.findById(booker.getEmail()).orElseThrow().isUnsubscribed()).isTrue();
+        assertThat(testBookers(bookersController.promotionRecipients(true))).doesNotContain("unsubscribing@test.org");
+        assertThat(testBookers(bookersController.neverSeatedRecipients())).doesNotContain("unsubscribing@test.org");
+        assertThat(bookersPage("activeEventOnly=false")).contains("🔕");
+
+        assertThat(
+            given()
+                .post(link + "/resubscribe")
+                .then()
+                .statusCode(200)
+                .extract()
+                .asString()
+        ).contains("data-resubscribed");
+        assertThat(testBookers(bookersController.promotionRecipients(true))).contains("unsubscribing@test.org");
+        // an unknown link
+        assertThat(
+            given().get("/unsubscribe/unknown-signature").then().statusCode(200).extract().asString()
+        ).doesNotContain("data-unsubscribed");
+    }
+
+    private Booker confirm(Booker booker) {
+        booker.setValidationTime(Instant.now());
+        return bookerRepository.save(booker);
+    }
+
+    private List<String> testBookers(List<Booker> bookers) {
+        return bookers.stream().map(Booker::getEmail).filter(createdBookerEmails::contains).toList();
+    }
+
+    @Test
+    void the_reminders_should_be_sent_with_the_texts_edited_in_the_popup() {
+        var activeEvent = getOrCreateActiveEvent();
+        createActivity(activeEvent);
+        createBooker("edited-reminder@test.org", Instant.now());
+
+        given()
+            .spec(adminSession())
+            .contentType(ContentType.JSON)
+            .body(java.util.Map.of("subject", "Edited {firstName}", "body", "Edited body", "throttled", false))
+            .post("/admin/bookers/sendNoParticipantReminderEmail")
+            .then()
+            .statusCode(HttpStatus.CREATED.value());
+
+        var texts = ArgumentCaptor.forClass(org.montrealjug.billetterie.email.EmailTexts.class);
+        verify(emailService, timeout(EMAIL_TIMEOUT_MS).atLeastOnce()).sendEmail(any(), texts.capture());
+        assertThat(texts.getValue().subject()).isEqualTo("Edited {firstName}");
+        assertThat(texts.getValue().body()).isEqualTo("Edited body");
+    }
+
+    @Test
     void bookers_should_only_list_bookers_whose_children_never_came_when_filtered() {
         var pastActivity = createActivity(createPastEvent(LocalDate.now().minusDays(30)));
         register(createBooker("no-show-booker@test.org", Instant.now()), pastActivity, null);
@@ -177,6 +420,24 @@ class BookersControllerTest {
     }
 
     @Test
+    void bookers_should_show_check_in_and_no_show_counts_of_past_events() {
+        var booker = createBooker("attendance-booker@test.org", Instant.now());
+        var pastEvent = createPastEvent(LocalDate.now().minusDays(30));
+        // 1 seat: the first child is seated and checked in, the second is waiting and not checked in (not a no-show)
+        var smallActivity = createActivity(pastEvent, 1);
+        register(booker, smallActivity, Instant.now());
+        register(booker, smallActivity, null);
+        // seated, not checked in: a no-show
+        register(booker, createActivity(pastEvent), null);
+        // upcoming event: not counted yet (explicit future date: the shared active event may be in the past)
+        register(booker, createActivity(createPastEvent(LocalDate.now().plusDays(10))), null);
+
+        assertThat(bookersPage("activeEventOnly=false")).containsPattern(
+            "data-booker=\"[^\"]*attendance-booker@test.org[^\"]*\"\\s+data-checked-in=\"1\" data-not-checked-in=\"1\""
+        );
+    }
+
+    @Test
     void checkInPage_should_offer_to_remove_regular_and_waiting_participants() {
         var activity = createActivity(getOrCreateActiveEvent(), 1);
         var booker = createBooker("check-in-booker@test.org", Instant.now());
@@ -184,7 +445,7 @@ class BookersControllerTest {
         var waiting = register(booker, activity, null);
 
         var page = given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .get("/admin/bookings/" + booker.getEmailSignature())
             .then()
@@ -207,7 +468,7 @@ class BookersControllerTest {
 
         deleteParticipant(activity, waiting);
 
-        verify(emailService, after(EMAIL_TIMEOUT_MS).never()).sendEmail(any());
+        verify(emailService, after(NO_EMAIL_WAIT_MS).never()).sendEmail(any());
         assertThat(participantRepository.findById(waiting.getId())).isPresent();
         assertThat(bookersPage("activeEventOnly=true")).doesNotContain("waiting-booker@test.org");
     }
@@ -233,17 +494,17 @@ class BookersControllerTest {
         var otherActivity = createActivity(getOrCreateActiveEvent(), 1);
 
         given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .delete("/admin/activities/" + otherActivity.getId() + "/participants/" + participant.getId())
             .then()
             .statusCode(HttpStatus.NOT_FOUND.value());
-        verify(emailService, after(EMAIL_TIMEOUT_MS).never()).sendEmail(any());
+        verify(emailService, after(NO_EMAIL_WAIT_MS).never()).sendEmail(any());
     }
 
     private void deleteParticipant(Activity activity, Participant participant) {
         given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .delete("/admin/activities/" + activity.getId() + "/participants/" + participant.getId())
             .then()
@@ -252,7 +513,7 @@ class BookersControllerTest {
 
     private String bookersPage(String query) {
         return given()
-            .cookie(SESSION_COOKIE, adminSession())
+            .spec(adminSession())
             .when()
             .get("/admin/bookers?" + query)
             .then()
@@ -261,16 +522,8 @@ class BookersControllerTest {
             .asString();
     }
 
-    private String adminSession() {
-        return given()
-            .contentType(ContentType.URLENC)
-            .formParam("username", "admin")
-            .formParam("password", "password")
-            .post("/admin/login")
-            .then()
-            .statusCode(302)
-            .extract()
-            .cookie(SESSION_COOKIE);
+    private RequestSpecification adminSession() {
+        return TestSessions.admin();
     }
 
     private Event getOrCreateActiveEvent() {

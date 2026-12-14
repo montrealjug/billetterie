@@ -13,7 +13,7 @@ class EmailTestHelper {
     static EmailProperties emailProperties() {
         var from = new EmailAddress("from@test.org", "From Test");
         var replyTo = new EmailAddress("reply-to@test.org", "Reply To Test");
-        return new EmailProperties(EmailMode.NO_OP, from, replyTo);
+        return new EmailProperties(EmailMode.NO_OP, from, replyTo, 50);
     }
 
     static String loadResourceContent(String resourceName) {

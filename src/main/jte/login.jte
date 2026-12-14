@@ -1,13 +1,37 @@
+@import org.montrealjug.billetterie.ui.I18n
+@param boolean error = false
+@param boolean locked = false
+@param boolean created = false
+
 @template.layouts.guest_layout(title = "Admin Login", content = @`
   <div class="flex items-center justify-center">
     <form class="max-w-md w-full rounded bg-white p-8 shadow-md space-y-8" action="/admin/login" method="POST">
       <fieldset class="space-y-8 bg-gray-100 p-4 rounded-md shadow">
-        <h1 class="text-center text-3xl font-bold">Sign in to access Admin</h1>
+        <h1 class="text-center text-2xl md:text-3xl font-bold">${I18n.t("login.title")}</h1>
+        <p class="text-center text-sm text-gray-600">${I18n.t("login.who")}</p>
+        @if(error)
+            <p class="text-center text-sm bg-red-100 text-red-700 px-3 py-2 rounded" role="alert">
+                ${I18n.t("login.error")}
+            </p>
+        @endif
+        @if(created)
+            <p class="text-center text-sm bg-green-100 text-green-800 px-3 py-2 rounded" role="status">
+                ${I18n.t("login.created")}
+            </p>
+        @endif
+        @if(locked)
+            <p class="text-center text-sm bg-red-100 text-red-700 px-3 py-2 rounded" role="alert">
+                ${I18n.t("login.locked")}
+            </p>
+        @endif
         <label for="username" class="hidden">Username:</label>
         <input type="text"
                name="username"
                required
                id="username"
+               autocomplete="username"
+               autocapitalize="none"
+               maxlength="100"
                class="rounded-md w-full px-3 py-2 border border-gray-400 bg-white"
                placeholder="Username">
         <label for="password" class="hidden">Password:</label>
@@ -15,6 +39,7 @@
                name="password"
                required
                id="password"
+               autocomplete="current-password"
                class="rounded-md w-full px-3 py-2 border border-gray-400 bg-white"
                placeholder="Password">
       </fieldset>
@@ -31,4 +56,5 @@
       </div>
     </form>
   </div>
+  @template.layouts.csrf_script()
 `)

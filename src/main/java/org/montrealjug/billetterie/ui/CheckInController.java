@@ -11,6 +11,7 @@ import org.montrealjug.billetterie.exception.EntityNotFoundException;
 import org.montrealjug.billetterie.repository.ActivityRepository;
 import org.montrealjug.billetterie.repository.BookerRepository;
 import org.montrealjug.billetterie.repository.EventRepository;
+import org.montrealjug.billetterie.security.SecurityConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -51,15 +52,9 @@ public class CheckInController {
             var bookerParticipants = booker.getParticipants();
             var event = optionalEvent.get();
             // Create presentation event
-            PresentationEvent presentationEvent = new PresentationEvent(
-                event.getId(),
-                event.getTitle(),
-                markdownToHtml(event.getDescription()),
-                event.getDate(),
-                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants),
-                event.isActive(),
-                event.getImagePath(),
-                event.getLocation()
+            PresentationEvent presentationEvent = Utils.toPublicEvent(
+                event,
+                toPresentationActivitiesLimitedToBooker(event.getActivities(), bookerParticipants)
             );
 
             // Add attributes to model
@@ -75,9 +70,21 @@ public class CheckInController {
 
     @PutMapping("/admin/bookings/checkin")
     public ResponseEntity<?> checkInParticipant(@RequestBody CheckInRequest checkInRequest) {
+        return checkIn(checkInRequest, false);
+    }
+
+    // the check-in volunteers (and above) from the volunteer space: only the children of the active event, the one
+    // they see (the role is checked by `SecurityConfiguration`)
+    @PutMapping(SecurityConfiguration.VOLUNTEER_SPACE_CHECKIN)
+    public ResponseEntity<?> checkInFromVolunteerSpace(@RequestBody CheckInRequest checkInRequest) {
+        return checkIn(checkInRequest, true);
+    }
+
+    private ResponseEntity<?> checkIn(CheckInRequest checkInRequest, boolean activeEventOnly) {
         try {
             Activity activity = activityRepository
                 .findById(checkInRequest.activityId())
+                .filter(found -> !activeEventOnly || found.getEvent().isActive())
                 .orElseThrow(() -> new EntityNotFoundException("Activity not found"));
 
             // Find the participant in the activity
@@ -111,6 +118,8 @@ public class CheckInController {
             } else {
                 return ResponseEntity.ok().body("{\"message\":\"Participant successfully UNchecked\"}");
             }
+        } catch (EntityNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("{\"message\":\"" + e.getMessage() + "\"}");
         } catch (Exception e) {
             LOGGER.error("Error checking in participant: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(

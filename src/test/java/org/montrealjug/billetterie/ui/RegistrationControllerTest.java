@@ -305,6 +305,28 @@ class RegistrationControllerTest {
     }
 
     @Test
+    void the_booking_page_asks_the_parent_to_agree_before_adding_a_child() {
+        createBooker("agreeing-parent@test.org", true);
+        getOrCreateActiveEvent();
+
+        var page = given()
+            .pathParam("signature", SIGNATURE)
+            .when()
+            .get("/bookings/{signature}")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .extract()
+            .asString();
+
+        // the « Add » button of the popup stays disabled until the box is checked
+        assertThat(page).contains(
+            "id=\"responsibility\" name=\"responsibility\" required",
+            "je suis responsable de sa présence à l'atelier",
+            "id=\"participant-submit\" disabled"
+        );
+    }
+
+    @Test
     void startBooking_should_not_update_validationTime_if_already_set() {
         // create an already validated Booker
         var email = "start-booking@test.org";
@@ -398,6 +420,50 @@ class RegistrationControllerTest {
     }
 
     @Test
+    void the_confirmation_email_adds_the_event_to_the_calendars_and_the_family_gets_its_ics_file() {
+        var email = "calendar-parent@test.org";
+        createBooker(email, true);
+        var event = createEventWithActivity();
+        var activityId = event.getActivities().getFirst().getId();
+
+        given()
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission("Léa", "Calendrier", 2018, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.OK.value());
+
+        // the confirmation email: the Google, Outlook and .ics buttons
+        verify(emailService, timeout(5000)).sendEmail(emailCaptor.capture());
+        var calendar = emailCaptor.getValue().blocks().get("calendar");
+        assertThat(calendar.html()).contains(
+            "https://calendar.google.com/calendar/render?action=TEMPLATE",
+            "https://outlook.live.com/calendar/0/deeplink/compose",
+            "/bookings/" + SIGNATURE + "/calendar/" + event.getId() + ".ics"
+        );
+
+        var response = given()
+            .when()
+            .get("/bookings/{signature}/calendar/{eventId}.ics", SIGNATURE, event.getId())
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .contentType("text/calendar")
+            .header("Content-Disposition", org.hamcrest.Matchers.containsString("attachment"))
+            .extract()
+            .asString();
+        assertThat(response)
+            .contains("BEGIN:VEVENT", "SUMMARY:Devoxx4Kids Québec", "Léa – ")
+            .doesNotContain(SIGNATURE + "@");
+        // an unknown personal link: nothing
+        given()
+            .when()
+            .get("/bookings/{signature}/calendar/{eventId}.ics", "unknown-signature", event.getId())
+            .then()
+            .statusCode(HttpStatus.NOT_FOUND.value());
+    }
+
+    @Test
     void registerParticipants_should_ignore_a_participant_already_registered_in_the_activity() {
         var email = "register-twice@test.org";
         createBooker(email, true);
@@ -445,6 +511,53 @@ class RegistrationControllerTest {
                 "register-invalid@test.org"
             )
         ).isEmpty();
+    }
+
+    @Test
+    void registerParticipants_should_explain_a_refused_year_or_an_empty_field() {
+        createBooker("register-old@test.org", true);
+        var event = createEventWithActivity();
+        var activityId = event.getActivities().getFirst().getId();
+        var thisYear = LocalDate.now(Event.ZONE).getYear();
+
+        // an adult: refused, with the limits in the message (not the technical one of the validation)
+        given()
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission("Grown", "Up", thisYear - 26, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body(
+                "message",
+                equalTo("L'année de naissance doit être entre %d et %d.".formatted(thisYear - 18, thisYear))
+            );
+        // in the language of the page (the fetch carries the `lang` cookie)
+        given()
+            .cookie("lang", "en")
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission("Grown", "Up", thisYear - 26, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body(
+                "message",
+                equalTo("The year of birth must be between %d and %d.".formatted(thisYear - 18, thisYear))
+            );
+        given()
+            .contentType(ContentType.JSON)
+            .body(List.of(new ParticipantSubmission(" ", "Empty", 2018, activityId, SIGNATURE)))
+            .when()
+            .post("/events/{eventId}/registerParticipants", event.getId())
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("message", equalTo("Merci de remplir tous les champs."));
+        // the booking page has the same limits
+        // (it shows the form only while an event is active: the test DB may have none)
+        getOrCreateActiveEvent();
+        var page = given().pathParam("signature", SIGNATURE).get("/bookings/{signature}").then().extract().asString();
+        assertThat(page).contains("min=\"" + (thisYear - 18) + "\" max=\"" + thisYear + "\"");
     }
 
     @Test
@@ -508,7 +621,7 @@ class RegistrationControllerTest {
             .extract()
             .asString();
 
-        assertThat(html).contains("has been deleted from our system");
+        assertThat(html).contains("a été supprimée de notre système");
         assertFalse(bookerRepository.existsById("delete-me@test.org"));
     }
 
@@ -533,7 +646,7 @@ class RegistrationControllerTest {
             .extract()
             .asString();
 
-        assertThat(html).contains("can't be deleted");
+        assertThat(html).contains("ne peut pas être supprimée");
         assertTrue(bookerRepository.existsById("delete-registered@test.org"));
     }
 
@@ -547,7 +660,7 @@ class RegistrationControllerTest {
             .extract()
             .asString();
 
-        assertThat(html).contains("doesn't exist (anymore) in our system");
+        assertThat(html).contains("(ou plus) dans notre système");
     }
 
     private Event createEventWithActivity() {

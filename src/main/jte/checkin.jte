@@ -1,3 +1,4 @@
+@import org.montrealjug.billetterie.ui.I18n
 @import org.montrealjug.billetterie.entity.ActivityParticipant
 @import org.montrealjug.billetterie.ui.PresentationEvent
 @import org.montrealjug.billetterie.ui.PresentationActivity
@@ -34,7 +35,7 @@ content = @`
                         <h2 class="text-lg font-semibold text-gray-700">${event.title()}</h2>
                         <p class="mt-1">${Utils.DATE_FORMAT.format(event.date())}</p>
                         <p class="mt-1 text-sm md:text-base">
-                            <span class="font-semibold text-gray-700">Lieu / Location:&nbsp;</span>
+                            <span class="font-semibold text-gray-700">${I18n.t("checkin.location")}:&nbsp;</span>
                             <span>${event.location()}</span>
                         </p>
                     </div>
@@ -52,12 +53,13 @@ content = @`
                                     <div class="size-12 shrink-0 mr-2 md:size-16 md:mr-4">
                                         @template.layouts.image_with_fallback(
                                             entityType = "activity",
+                                            imageUrl = activity.imageUrl(),
                                             cssClass = "object-cover object-center size-full rounded-lg",
                                             id = activity.id()
                                         )
                                     </div>
                                     <div class="grow-1 flex flex-col justify-between mt-2 md:mt-0">
-                                        <h4 class="font-semibold">${activity.title()}</h4>
+                                        <h4 class="font-semibold">@template.layouts.bilingual_text(text = activity.title(), english = activity.titleEn())</h4>
                                     </div>
                                     <div class="flex flex-col justify-between items-end mx-2 self-stretch md:mx-4 mt-2 md:mt-0">
                                         <time>${activity.time().format(DateTimeFormatter.ofPattern("H:mm a"))}</time>
@@ -87,11 +89,13 @@ content = @`
                                                                class="mr-2 checkin-checkbox"
                                                                data-activity-id="${activity.id()}"
                                                                data-participant-id="${participant.getId()}"
+                                                               data-child-name="${participant.getFirstName()} ${participant.getLastName()}"
                                                                checked="${activityParticipant.getCheckInTime() != null}"
                                                         >
                                                         <label for="checkin-${activity.id()}-${participant.getId()}">
                                                             ${participant.getFirstName()} ${participant.getLastName()}, born in ${participant.getYearOfBirth()}
                                                         </label>
+                                                        @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                                         <button type="button"
                                                                 class="remove-participant-button ml-auto bg-red-500 text-white px-2 py-1 text-xs rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300"
                                                                 data-activity-id="${activity.id()}"
@@ -99,6 +103,7 @@ content = @`
                                                                 data-participant-name="${participant.getFirstName()} ${participant.getLastName()}">
                                                             Remove
                                                         </button>
+                                                        @endif
                                                     </li>
                                                 @endfor
                                             </div>
@@ -116,11 +121,13 @@ content = @`
                                                                class="mr-2 checkin-checkbox"
                                                                data-activity-id="${activity.id()}"
                                                                data-participant-id="${participant.getId()}"
+                                                               data-child-name="${participant.getFirstName()} ${participant.getLastName()}"
                                                                checked="${activityParticipant.getCheckInTime() != null}"
                                                                >
                                                         <label for="checkin-${activity.id()}-${participant.getId()}">
                                                             ${participant.getFirstName()} ${participant.getLastName()}, born in ${participant.getYearOfBirth()} (waiting)
                                                         </label>
+                                                        @if(org.montrealjug.billetterie.security.CurrentUser.isAdmin())
                                                         <button type="button"
                                                                 class="remove-participant-button ml-auto bg-red-500 text-white px-2 py-1 text-xs rounded hover:bg-red-600 focus:outline-none focus:ring focus:ring-red-300"
                                                                 data-activity-id="${activity.id()}"
@@ -128,6 +135,7 @@ content = @`
                                                                 data-participant-name="${participant.getFirstName()} ${participant.getLastName()}">
                                                             Remove
                                                         </button>
+                                                        @endif
                                                     </li>
                                                 @endfor
                                             </div>
@@ -148,6 +156,7 @@ content = @`
     @endif
 </div>
 
+@template.layouts.csrf_script()
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Add event listeners to all checkboxes
@@ -193,6 +202,12 @@ content = @`
         const activityId = checkbox.getAttribute('data-activity-id');
         const participantId = checkbox.getAttribute('data-participant-id');
         const isChecked = checkbox.checked;
+        // undoing a check-in is asked first: a tap by mistake changes nothing
+        if (!isChecked) {
+            checkbox.checked = true;
+            if (!(await confirmUndoCheckIn(checkbox.getAttribute('data-child-name')))) return;
+            checkbox.checked = false;
+        }
 
         try {
             const response = await fetch('/admin/bookings/checkin', {
@@ -224,4 +239,5 @@ content = @`
         }
     }
 </script>
+@template.layouts.undo_checkin_dialog()
 `)

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.montrealjug.billetterie.ui;
 
-import static org.montrealjug.billetterie.ui.Utils.markdownToHtml;
 import static org.montrealjug.billetterie.ui.Utils.toPresentationActivities;
 
 import java.util.Optional;
@@ -26,15 +25,9 @@ public class IndexController {
 
         if (optionalEvent.isPresent()) {
             Event event = optionalEvent.get();
-            PresentationEvent presentationEvent = new PresentationEvent(
-                event.getId(),
-                event.getTitle(),
-                markdownToHtml(event.getDescription()),
-                event.getDate(),
-                toPresentationActivities(event.getActivities()),
-                event.isActive(),
-                event.getImagePath(),
-                event.getLocation()
+            PresentationEvent presentationEvent = Utils.toPublicEvent(
+                event,
+                toPresentationActivities(event.getActivities())
             );
             model.addAttribute("event", presentationEvent);
         }

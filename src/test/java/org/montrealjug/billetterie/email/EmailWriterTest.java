@@ -117,7 +117,7 @@ class EmailWriterTest {
         booker.setEmailSignature("signature");
         // 10:05 in Montréal
         booker.setCreationTime(Instant.parse("2026-09-02T14:05:00Z"));
-        return Email.noParticipantReminder(booker, event, "base_url");
+        return Email.noParticipantReminder(booker, event, "https://billetterie.test");
     }
 
     static Email forReturningBooker() {
@@ -126,7 +126,7 @@ class EmailWriterTest {
         booker.setFirstName("booker-firstName");
         booker.setLastName("booker-lastName");
         booker.setEmailSignature("signature");
-        var baseUrl = "base_url";
+        var baseUrl = "https://billetterie.test";
         return Email.returningBooker(booker, baseUrl);
     }
 }

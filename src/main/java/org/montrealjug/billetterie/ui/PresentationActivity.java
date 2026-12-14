@@ -19,5 +19,15 @@ public record PresentationActivity(
     List<ActivityParticipant> participants,
     Activity.RegistrationStatus registrationStatus,
     LocalTime time,
-    String imagePath
-) {}
+    String imagePath,
+    // the English title (null: the French `title`, see `bilingual_text.jte`)
+    String titleEn,
+    // the ages of the children (see `Activity.acceptsBornIn`); null: no limit
+    Integer minAge,
+    Integer maxAge
+) {
+    // the image chosen by an admin (an https address), else null: the image of the site for this workshop
+    public String imageUrl() {
+        return imagePath != null && imagePath.startsWith("https://") ? imagePath : null;
+    }
+}

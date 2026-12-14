@@ -2,6 +2,8 @@
 @param String h1
 @param gg.jte.Content mainContent
 @param gg.jte.Content additionalHeadContent = null
+<%-- the link to stop receiving the announcements (emails to the parents) --%>
+@param String unsubscribeLink = null
 <!DOCTYPE html>
 <html lang="fr-CA">
 <head>
@@ -129,11 +131,6 @@
                   <h1>${h1}</h1>
                 </td>
               </tr>
-              <tr>
-                <td>
-                  <span class="italic-grey">The English version will follow</span>
-                </td>
-              </tr>
             </tbody>
           </table>
         </header>
@@ -183,7 +180,13 @@
                     </tbody>
                   </table>
                 </td>
-              </tr>
+              </tr>@if(unsubscribeLink != null)
+              <tr>
+                <td colspan="2" style="padding-top: 0.8em; font-size: 12px; color: #777;">
+                  Vous ne souhaitez plus recevoir nos annonces ? <a href="${unsubscribeLink}" style="color: #777;">Se désabonner</a>
+                  · Don't want our announcements anymore? <a href="${unsubscribeLink}" style="color: #777;">Unsubscribe</a>
+                </td>
+              </tr>@endif
             </tbody>
           </table>
         </footer>

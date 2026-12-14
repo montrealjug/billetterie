@@ -6,6 +6,11 @@ gg:
 spring:
   application:
     name: billetterie
+  # the photos of the volunteers' receipts (see `ExpenseService.MAX_FILE_BYTES`)
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   datasource:
     driverClassName: org.postgresql.Driver
     url: jdbc:postgresql://host/mydb?user=username&password=password
@@ -27,6 +32,8 @@ spring:
     # if `on`, the app will fail to launch if the connection to the SMTP server fails
     test-connection: off
   messages:
+    # messages: the default texts of the emails; ui (and ui_en): the texts of the public pages (see I18n)
+    basename: messages,ui
     fallback-to-system-locale: false
   mvc:
     static-path-pattern: /static/**
@@ -55,6 +62,11 @@ management:
         enabled: on
 
 app:
+  # the team's inbox: the volunteers' PDF receipts are emailed there (the site does not keep them)
+  expenses:
+    receipts-email: ${EXPENSES_EMAIL:quebec@devoxx4kids.org}
+  # the address of the site in the emails' links; set it in production (never taken from the request's Host)
+  base-url: ${APP_BASE_URL:}
   admin:
     actuator-password: ${ACTUATOR_PASSWORD:actuator} # the user is hardcoded as `actuator`
     admin-username: ${ADMIN_USER:admin}
@@ -67,6 +79,8 @@ app:
     reply-to:
       address: devoxx4kidsqc@montreal-jug.org
       name: Devoxx4Kids Québec
+    # the most emails per minute when an admin delays a bulk sending (free plans of the email providers)
+    throttle-per-minute: ${MAIL_THROTTLE_PER_MINUTE:50}
   # prod key will be different ;-)
   rsaKey: |
     -----BEGIN PRIVATE KEY-----

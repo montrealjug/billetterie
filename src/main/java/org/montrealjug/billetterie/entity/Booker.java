@@ -24,6 +24,18 @@ public class Booker {
 
     private Instant validationTime;
 
+    // set by an admin: a blacklisted booker can't register children anymore
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean blacklisted;
+
+    // set by the booker with the link at the bottom of the emails: no more announcements of the next events
+    // (the emails about their children's registrations are still sent); null: subscribed
+    private Instant unsubscribeTime;
+
+    // the event whose announcement they got first, with « ① never got a seat »: « ② all bookers » skips them for that
+    // event (the same email); null: never contacted first
+    private Long firstContactEventId;
+
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "booker")
     private Set<Participant> participants = new HashSet<>();
 
@@ -65,6 +77,39 @@ public class Booker {
 
     public void setCreationTime(Instant creationTime) {
         this.creationTime = creationTime;
+    }
+
+    public boolean isBlacklisted() {
+        return blacklisted;
+    }
+
+    public void setBlacklisted(boolean blacklisted) {
+        this.blacklisted = blacklisted;
+    }
+
+    public Instant getUnsubscribeTime() {
+        return unsubscribeTime;
+    }
+
+    public void setUnsubscribeTime(Instant unsubscribeTime) {
+        this.unsubscribeTime = unsubscribeTime;
+    }
+
+    public Long getFirstContactEventId() {
+        return firstContactEventId;
+    }
+
+    public void setFirstContactEventId(Long firstContactEventId) {
+        this.firstContactEventId = firstContactEventId;
+    }
+
+    /** Got the announcement of this event with « ① never got a seat ». */
+    public boolean isContactedFirstFor(Event event) {
+        return firstContactEventId != null && firstContactEventId == event.getId();
+    }
+
+    public boolean isUnsubscribed() {
+        return unsubscribeTime != null;
     }
 
     public Instant getValidationTime() {
